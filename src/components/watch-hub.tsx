@@ -256,7 +256,9 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
       if (!response.ok) {
         const missing = result.error === 'catalog_not_connected';
         if (!webtoon) setManual(missing);
-        if (result.error === 'catalog_limited') setMessage('조회 한도에 도달했어요. 잠시 뒤 다시 시도해주세요.');
+        if (webtoon && result.error === 'catalog_key_rejected') {
+          setMessage('만화규장각에서 인증키를 거절했어요. 승인된 키가 Sites의 KMAS_API_KEY에 저장됐는지 확인해주세요.');
+        } else if (result.error === 'catalog_limited') setMessage('조회 한도에 도달했어요. 잠시 뒤 다시 시도해주세요.');
         else setMessage(missing
           ? webtoon ? '만화규장각 API 키를 Sites 시크릿에 연결하면 검색할 수 있어요. 제목을 직접 입력해 저장할 수 있어요.'
             : 'TMDB 연결이 필요해요. 제목을 직접 저장하거나 TMDB에서 작품을 찾아볼 수 있어요.'

@@ -7,6 +7,11 @@ const json = (body, status = 200) => Response.json(body, {
   status, headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie', 'X-Content-Type-Options': 'nosniff' },
 });
 
+function failure(stage, details = {}, error = 'catalog_unavailable', status = 502) {
+  console.warn('kmas_catalog_failure', { stage, ...details });
+  return json({ error }, status);
+}
+
 function candidate(row) {
   const platform = text(row?.pltfomCdNm, 100);
   const kind = text(row?.listSeCdNm, 60);
@@ -32,12 +37,7 @@ function candidate(row) {
   return { title, platform, creator, cover, id: /^[\w-]{1,80}$/.test(id) ? id : undefined };
 }
 
-function catalogResults(payload, query, platform, mode) {
-  const result = payload?.result;
-  const rows = payload?.itemlist ?? result?.itemlist;
-  if (String(result?.resultState).toLowerCase() !== 'success' || !Array.isArray(rows) || rows.length > 25) {
-    throw new Error('invalid_catalog_response');
-  }
+function catalogResults(rows, totalCount, query, platform, mode) {
   const options = rows.map(candidate).filter(Boolean);
   if (mode === 'register') {
     const queryKey = webtoonMatchKey(query);
@@ -51,7 +51,7 @@ function catalogResults(payload, query, platform, mode) {
   }
   const matches = platform ? options.filter(option => webtoonMatchKey(option.title) === webtoonMatchKey(query) &&
     webtoonMatchKey(option.platform) === webtoonMatchKey(platform)) : [];
-  const recommended = Number(result.totalCount) === rows.length && matches.length === 1 && matches[0].cover ? matches[0] : null;
+  const recommended = Number(totalCount) === rows.length && matches.length === 1 && matches[0].cover ? matches[0] : null;
   const available = options.filter(option => option.cover);
   if (recommended) available.splice(available.indexOf(recommended), 1);
   const covers = available.map(({ title, platform, creator, cover }) => ({ title, platform, creator, cover }));
@@ -74,16 +74,38 @@ export async function handleWebtoonSearch(request, env, fetcher = fetch) {
   if (!key) return json({ error: 'catalog_not_connected' }, 503);
   const url = new URL('/openapi/search/bookAndWebtoonList', origin);
   url.search = new URLSearchParams({ prvKey: key, title: query, pageNo: '0', viewItemCnt: '25' });
+  let response;
   try {
-    const response = await fetcher(url, {
+    response = await fetcher(url, {
       headers: { Accept: 'application/json' },
       redirect: 'manual',
       signal: AbortSignal.any([request.signal, AbortSignal.timeout(8000)]),
     });
-    if (!response.ok) {
-      await response.body?.cancel();
-      return response.status === 429 ? json({ error: 'catalog_limited' }, 503) : json({ error: 'catalog_unavailable' }, 502);
-    }
-    return json(catalogResults(await boundedJson(response, 500_000), query, platform, mode));
-  } catch { return json({ error: 'catalog_unavailable' }, 502); }
+  } catch (error) {
+    if (request.signal.aborted) return json({ error: 'catalog_unavailable' }, 502);
+    return failure('fetch', { reason: error?.name === 'TimeoutError' ? 'timeout' : 'network' });
+  }
+  if (!response.ok) {
+    await response.body?.cancel().catch(() => {});
+    if (response.status === 429) return json({ error: 'catalog_limited' }, 503);
+    return failure('http', { status: response.status });
+  }
+
+  let payload;
+  try { payload = await boundedJson(response, 500_000); }
+  catch (error) { return failure('body', { reason: error?.message === 'too_large' ? 'too_large' : 'invalid_json' }); }
+  const result = payload?.result;
+  const state = text(result?.resultState, 20).toLowerCase();
+  const message = text(result?.resultMessage, 300).replace(/\s+/g, '');
+  if (state === 'error' && message.includes('잘못된키값입니다')) {
+    return failure('authentication', {}, 'catalog_key_rejected', 503);
+  }
+  const total = result?.totalCount;
+  const rows = payload?.itemlist ?? result?.itemlist ?? (total === 0 || total === '0' ? [] : undefined);
+  if (state !== 'success' || !Array.isArray(rows) || rows.length > 25) {
+    return failure('result', { state: state === 'success' || state === 'error' ? state : 'unknown',
+      rowKind: Array.isArray(rows) ? 'array' : rows == null ? 'missing' : typeof rows,
+      ...(Array.isArray(rows) && { rows: rows.length }) });
+  }
+  return json(catalogResults(rows, total, query, platform, mode));
 }

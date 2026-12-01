@@ -47,6 +47,9 @@ export default function WebtoonCovers({ entries, onClose, onSave }: {
           if (result.error === 'catalog_not_connected') {
             setConnected(false);
             setMessage('만화규장각 API 키를 Sites 시크릿에 연결하면 표지를 찾을 수 있어요.');
+          } else if (result.error === 'catalog_key_rejected') {
+            setConnected(false);
+            setMessage('만화규장각에서 인증키를 거절했어요. 승인된 키가 Sites의 KMAS_API_KEY에 저장됐는지 확인해주세요.');
           } else {
             setMessage(result.error === 'catalog_limited' ? '조회 한도에 도달했어요. 잠시 뒤 다시 시도해주세요.' : '표지 검색이 중단됐어요. 남은 작품부터 다시 조회할 수 있어요.');
           }

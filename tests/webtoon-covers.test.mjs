@@ -26,6 +26,18 @@ test('search is owner-scoped and requires a configured KMAS secret', async () =>
   assert.equal((await handleWebtoonSearch(lookup('unknown'), secret, never)).status, 400);
 });
 
+test('distinguishes the provider’s HTTP 200 key rejection from an empty catalog', async () => {
+  const rejected = await handleWebtoonSearch(lookup(), secret, async () => Response.json({
+    result: { resultState: 'error', resultMessage: '잘못된 키 값 입니다. ' },
+  }));
+  assert.equal(rejected.status, 503);
+  assert.deepEqual(await rejected.json(), { error: 'catalog_key_rejected' });
+  const empty = await handleWebtoonSearch(lookup(), secret, async () => Response.json({
+    result: { resultState: 'success', totalCount: 0 },
+  }));
+  assert.deepEqual(await empty.json(), { items: [], recommended: null });
+});
+
 test('search excludes print editions and preselects a unique exact title and platform', async () => {
   const response = await handleWebtoonSearch(lookup(), secret, async (url, init) => {
     assert.equal(url.origin + url.pathname, 'https://www.kmas.or.kr/openapi/search/bookAndWebtoonList');

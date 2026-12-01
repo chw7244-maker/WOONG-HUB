@@ -192,7 +192,6 @@ export default function WatchHub({ entries, type, onTypeChange, onAdd, onEdit, o
   const terms = searchTerms(query);
   const matches = collection.filter(item => (type === 'all' || item.watch.type === type) &&
     matchesSearch([item.title, item.detail, watchTypes[item.watch.type], item.watch.webtoonCatalog?.platform ?? '', item.watch.webtoonCatalog?.creator ?? ''], terms));
-  const needsCover = type === 'webtoon' && collection.some(entry => entry.watch.type === 'webtoon' && !entry.watch.webtoonCover);
 
   function openAction(action: (entry: Entry) => void, entry: Entry) {
     setSelectedId(null);
@@ -213,7 +212,7 @@ export default function WatchHub({ entries, type, onTypeChange, onAdd, onEdit, o
         {types.map(value => <button key={value} type="button" aria-pressed={type === value} onClick={() => onTypeChange(value)}>{watchTypes[value]}</button>)}
       </div>
       <label className="watch-library-search"><Search size={16} aria-hidden="true"/><input type="search" aria-label="내 작품 검색" placeholder="내 작품 검색" value={query} onChange={event => setQuery(event.target.value)}/></label>
-      {needsCover && <button type="button" className="button secondary watch-cover-manager" onClick={() => setCoverDialog(true)}>빈 표지 채우기</button>}
+      {type === 'webtoon' && <button type="button" className="button secondary watch-cover-manager" aria-haspopup="dialog" onClick={() => setCoverDialog(true)}><Search size={15} aria-hidden="true"/>표지 찾기</button>}
     </header>
     {linked && <button type="button" className="watch-news-link" aria-haspopup="dialog" onClick={() => setSelectedId(linked.id)}><span>뉴스에서 연 작품</span><strong>{linked.title}</strong><ChevronRight size={16} aria-hidden="true"/></button>}
     {linkedId && !linked && <p className="watch-feedback" role="status">연결된 작품 기록을 찾을 수 없어요.</p>}

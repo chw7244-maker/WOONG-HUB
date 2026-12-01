@@ -134,9 +134,12 @@
 .webtoon-cover-row legend { max-width: 100%; padding-inline: 6px; font-weight: 650; overflow-wrap: anywhere; }
 .webtoon-cover-link { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-block: 8px; }
 .webtoon-cover-link :is(input, button) { min-height: 44px; }
+.webtoon-cover-selection { display: grid; gap: 5px; font-size: 14px; }
+.webtoon-cover-selection select { min-height: 44px; font-size: 16px; }
 .webtoon-cover-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 8px; }
 .webtoon-cover-option { display: grid; grid-template-columns: auto 48px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 60px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
 .webtoon-cover-option:has(:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.webtoon-cover-option:has(:disabled) { cursor: default; }
 .webtoon-cover-option input { margin: 0; accent-color: var(--accent); }
 .webtoon-preview-image { display: grid; place-items: center; width: 48px; aspect-ratio: 3 / 4; overflow: hidden; border-radius: 6px; background: var(--hover); }
 .webtoon-preview-image img { display: block; width: 100%; height: 100%; object-fit: cover; }

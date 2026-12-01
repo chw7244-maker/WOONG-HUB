@@ -10,6 +10,11 @@ type ResultRow = { entry: WatchEntry; items: WebtoonCoverCandidate[]; selected: 
 const sourceUrl = 'https://www.kmas.or.kr/guide/openapi';
 const batchSize = 20;
 
+function coverResult(entry: WatchEntry, items: WebtoonCoverCandidate[], recommended: number | null): ResultRow {
+  const recommendation = recommended === null ? undefined : items[recommended];
+  return { entry, items, selected: recommendation && recommendation.cover.imageUrl !== entry.watch.webtoonCover?.imageUrl ? recommended : null };
+}
+
 async function lookupOfficial(entry: WatchEntry, url: string, signal: AbortSignal) {
   const params = new URLSearchParams({ mode: 'official', q: entry.title, url });
   const response = await fetch(`/api/watch/webtoons?${params}`, { signal });
@@ -30,13 +35,16 @@ export default function WebtoonCovers({ entries, onClose, onSave }: {
   onClose: () => void;
   onSave: (entries: WatchEntry[], message: string) => boolean;
 }) {
-  const [queue] = useState(() => entries.filter(entry => entry.watch.type === 'webtoon' && !entry.watch.webtoonCover));
+  const [webtoons] = useState(() => entries.filter(entry => entry.watch.type === 'webtoon'));
+  const [selectedId, setSelectedId] = useState('');
   const [rows, setRows] = useState<ResultRow[]>([]);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [connected, setConnected] = useState(true);
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
+  const missing = webtoons.filter(entry => !entry.watch.webtoonCover);
+  const queue = selectedId ? webtoons.filter(entry => entry.id === selectedId) : missing;
 
   async function lookup() {
     if (request.current) return;
@@ -55,7 +63,7 @@ export default function WebtoonCovers({ entries, onClose, onSave }: {
           const official = await lookupOfficial(entry, entry.url, controller.signal).catch(() => null);
           if (controller.signal.aborted) return;
           if (official?.ok && official.result.items.length > 0) {
-            setRows(current => [...current, { entry, items: official.result.items, selected: official.result.recommended }]);
+            setRows(current => [...current, coverResult(entry, official.result.items, official.result.recommended)]);
             continue;
           }
         }
@@ -74,8 +82,7 @@ export default function WebtoonCovers({ entries, onClose, onSave }: {
           }
         }
         const items = response?.ok ? result.items : [];
-        const selected = response?.ok ? result.recommended : null;
-        setRows(current => [...current, { entry, items, selected }]);
+        setRows(current => [...current, coverResult(entry, items, response?.ok ? result.recommended : null)]);
       }
     } catch {
       if (!controller.signal.aborted) setMessage('연결이 끊겼어요. 남은 작품부터 다시 조회할 수 있어요.');
@@ -98,7 +105,7 @@ export default function WebtoonCovers({ entries, onClose, onSave }: {
       if (controller.signal.aborted) return;
       if (ok && result.items.length > 0) {
         setRows(current => current.map(row => row.entry.id === entry.id
-          ? { entry, items: result.items, selected: result.recommended } : row));
+          ? coverResult(entry, result.items, result.recommended) : row));
       } else {
         showError(result.error === 'invalid_official_link' ? '네이버웹툰의 작품 링크를 입력해주세요.'
           : result.error === 'official_title_mismatch' ? '링크의 작품 제목이 보관함의 제목과 달라요.'
@@ -122,7 +129,9 @@ export default function WebtoonCovers({ entries, onClose, onSave }: {
     const updates = rows.flatMap((row) => {
       const entry = latest.get(row.entry.id);
       const cover = row.selected === null ? undefined : row.items[row.selected]?.cover;
-      if (!entry || !cover || entry.watch.type !== 'webtoon' || entry.watch.webtoonCover ||
+      if (!entry || !cover || entry.watch.type !== 'webtoon' ||
+        entry.watch.webtoonCover?.imageUrl !== row.entry.watch.webtoonCover?.imageUrl ||
+        cover.imageUrl === entry.watch.webtoonCover?.imageUrl ||
         entry.title !== row.entry.title || entry.url !== row.entry.url) return [];
       return [{ ...entry, watch: { ...entry.watch, webtoonCover: cover } }];
     });
@@ -131,25 +140,52 @@ export default function WebtoonCovers({ entries, onClose, onSave }: {
       return;
     }
     const skipped = selectedCount - updates.length;
-    const notice = `웹툰 ${updates.length}개의 표지를 채웠어요.${skipped ? ` 바뀐 기록 ${skipped}개는 건너뛰었어요.` : ''}`;
+    const action = rows.some(row => row.selected !== null && row.entry.watch.webtoonCover) ? '바꿨어요' : '채웠어요';
+    const notice = `웹툰 ${updates.length}개의 표지를 ${action}.${skipped ? ` 바뀐 기록 ${skipped}개는 건너뛰었어요.` : ''}`;
     if (onSave(updates, notice)) onClose();
     else setMessage('표지를 저장하지 못했어요. 다시 시도해주세요.');
   }
 
-  return <Dialog title="빈 표지 채우기" onClose={onClose} className="webtoon-cover-dialog" focusField={false}>
+  return <Dialog title="웹툰 표지 찾기" onClose={onClose} className="webtoon-cover-dialog" focusField={false}>
     <div className="webtoon-cover-content">
-      <p className="watch-feedback"><a href={sourceUrl} target="_blank" rel="noreferrer">만화규장각</a>에서 제목으로 표지를 찾아요. 후보가 없으면 네이버웹툰 작품 링크로 공식 표지를 찾을 수 있어요.</p>
-      <div className="webtoon-cover-toolbar">
+      {webtoons.length ? <>
+        <p className="watch-feedback"><a href={sourceUrl} target="_blank" rel="noreferrer">만화규장각</a>에서 제목으로 표지를 찾아요. 후보가 없으면 네이버웹툰 작품 링크로 공식 표지를 찾을 수 있어요.</p>
+        <label className="webtoon-cover-selection">표지를 찾을 작품
+          <select value={selectedId} disabled={busy} onChange={event => {
+            setSelectedId(event.target.value);
+            setRows([]);
+            setMessage('');
+          }}>
+            <option value="" disabled={!missing.length}>{missing.length ? `표지 없는 작품 모두 (${missing.length}개)` : '작품을 선택하세요'}</option>
+            {webtoons.map(entry => <option key={entry.id} value={entry.id}>{entry.title}{entry.watch.webtoonCover ? ' (표지 있음)' : ''}</option>)}
+          </select>
+        </label>
+      </> : <p className="watch-feedback">웹툰을 등록하면 표지를 찾을 수 있어요.</p>}
+      {queue.length > 0 && <div className="webtoon-cover-toolbar">
         <span role="status">{rows.length} / {queue.length}개 조회</span>
         {remaining > 0 && <button className="button secondary" type="button" disabled={busy} onClick={() => void lookup()}>
           <Search size={15} aria-hidden="true"/>{busy ? '조회 중' : rows.length ? '남은 작품 조회' : '표지 찾기'}
         </button>}
-      </div>
+      </div>}
       {message && <p className="watch-feedback" role="status">{message}</p>}
-      {rows.map(({ entry, items, selected, officialError }) => <fieldset key={entry.id} className="webtoon-cover-row">
-        <legend>{entry.title}</legend>
-        {!items.length ? <>
-          <p className="watch-feedback">찾은 표지가 없어요. 네이버웹툰 작품 링크로 다시 찾아보세요.</p>
+      {rows.map(({ entry, items, selected, officialError }) => {
+        const currentImageUrl = entry.watch.webtoonCover?.imageUrl;
+        const hasNewCover = items.some(item => item.cover.imageUrl !== currentImageUrl);
+        return <fieldset key={entry.id} className="webtoon-cover-row">
+          <legend>{entry.title}</legend>
+          {items.length > 0 && <div className="webtoon-cover-options">
+            {items.map((item, index) => {
+              const isCurrent = item.cover.imageUrl === currentImageUrl;
+              const source = item.cover.source === 'naver' ? '공식 표지' : item.creator;
+              return <label key={index} className="webtoon-cover-option">
+                <input type="radio" name={`webtoon-${entry.id}`} disabled={isCurrent} checked={selected === index} onChange={() => choose(entry.id, index)}/>
+                <WebtoonCandidateImage key={item.cover.imageUrl} cover={item.cover} saved={isCurrent}/>
+                <span className="webtoon-option-title"><strong>{item.title}</strong><small>{[item.platform, isCurrent ? '현재 표지' : source].filter(Boolean).join(' · ')}</small></span>
+              </label>;
+          })}
+        </div>}
+        {!hasNewCover && <>
+          <p className="watch-feedback">{items.length ? '찾은 표지가 현재 표지와 같아요.' : '찾은 표지가 없어요.'} 네이버웹툰 작품 링크로 다시 찾아보세요.</p>
           <form className="webtoon-cover-link" onSubmit={event => {
             event.preventDefault();
             const url = String(new FormData(event.currentTarget).get('officialUrl') ?? '').trim();
@@ -160,22 +196,15 @@ export default function WebtoonCovers({ entries, onClose, onSave }: {
             <button type="submit" className="button secondary" disabled={busy}>공식 표지 찾기</button>
           </form>
           {officialError && <p className="watch-feedback" role="alert">{officialError}</p>}
-        </> : <>
-          <div className="webtoon-cover-options">
-            {items.map((item, index) => <label key={index} className="webtoon-cover-option">
-              <input type="radio" name={`webtoon-${entry.id}`} checked={selected === index} onChange={() => choose(entry.id, index)}/>
-              <WebtoonCandidateImage key={item.cover.imageUrl} cover={item.cover}/>
-              <span className="webtoon-option-title"><strong>{item.title}</strong><small>{[item.platform, item.cover.source === 'naver' ? '공식 표지' : item.creator].filter(Boolean).join(' · ')}</small></span>
-            </label>)}
-          </div>
-          {selected !== null && <button type="button" className="text-button muted" onClick={() => choose(entry.id, null)}>이 작품 건너뛰기</button>}
         </>}
-      </fieldset>)}
+        {selected !== null && <button type="button" className="text-button muted" onClick={() => choose(entry.id, null)}>이 작품 건너뛰기</button>}
+      </fieldset>;
+      })}
     </div>
     <div className="dialog-footer">
       {!busy && !selectedCount && rows.length > 0 && <span role="status">선택한 표지가 있어야 적용할 수 있어요.</span>}
       <button className="button secondary" type="button" onClick={onClose}>취소</button>
-      <button className="button primary" type="button" disabled={busy || !selectedCount} onClick={apply}>{selectedCount ? `${selectedCount}개 표지 적용` : '표지 적용'}</button>
+      {webtoons.length > 0 && <button className="button primary" type="button" disabled={busy || !selectedCount} onClick={apply}>{selectedCount ? `${selectedCount}개 표지 적용` : '표지 적용'}</button>}
     </div>
   </Dialog>;
 }

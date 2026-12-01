@@ -3,18 +3,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { BookOpen, Search } from 'lucide-react';
 import type { WatchEntry } from '@/lib/watch';
-import { webtoonPlatform, type WebtoonCoverCandidate } from '@/lib/webtoon';
+import { webtoonEntryPlatform, type WebtoonCover, type WebtoonCoverCandidate } from '@/lib/webtoon';
 import Dialog from './dialog';
 
 type ResultRow = { entry: WatchEntry; items: WebtoonCoverCandidate[]; selected: number | null };
 const sourceUrl = 'https://www.kmas.or.kr/guide/openapi';
 const batchSize = 20;
 
-function CandidateImage({ candidate }: { candidate: WebtoonCoverCandidate }) {
+export function WebtoonCandidateImage({ cover }: { cover?: WebtoonCover }) {
   const [failed, setFailed] = useState(false);
-  return <span className="webtoon-preview-image" aria-hidden="true">{failed
+  return <span className="webtoon-preview-image" aria-hidden="true">{!cover || failed
     ? <BookOpen size={18}/>
-    : <img src={candidate.cover.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)}/>}
+    : <img src={cover.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)}/>}
   </span>;
 }
 
@@ -39,7 +39,7 @@ export default function WebtoonCovers({ entries, onClose, onSave }: {
     setMessage('');
     try {
       for (const entry of queue.slice(rows.length, rows.length + batchSize)) {
-        const params = new URLSearchParams({ q: entry.title, platform: webtoonPlatform(entry.url) });
+        const params = new URLSearchParams({ q: entry.title, platform: webtoonEntryPlatform(entry) });
         const response = await fetch(`/api/watch/webtoons?${params}`, { signal: controller.signal });
         const result = await response.json();
         if (controller.signal.aborted) return;
@@ -102,7 +102,7 @@ export default function WebtoonCovers({ entries, onClose, onSave }: {
           <div className="webtoon-cover-options">
             {items.map((item, index) => <label key={index} className="webtoon-cover-option">
               <input type="radio" name={`webtoon-${entry.id}`} checked={selected === index} onChange={() => choose(entry.id, index)}/>
-              <CandidateImage candidate={item}/>
+              <WebtoonCandidateImage key={item.cover.imageUrl} cover={item.cover}/>
               <span className="webtoon-option-title"><strong>{item.title}</strong><small>{[item.platform, item.creator].filter(Boolean).join(' · ')}</small></span>
             </label>)}
           </div>

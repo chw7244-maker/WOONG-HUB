@@ -3,7 +3,7 @@ import test from 'node:test';
 import { hobbyCards } from '../src/lib/hobby-library.ts';
 import { initial, validateData } from '../src/lib/store.ts';
 import { advanceWatch } from '../src/lib/watch.ts';
-import { validateWebtoonCover, webtoonPlatform } from '../src/lib/webtoon.ts';
+import { existingWebtoon, validateWebtoonCover, webtoonEntryPlatform, webtoonPlatform } from '../src/lib/webtoon.ts';
 import { handleWebtoonSearch } from '../worker/webtoon.mjs';
 
 const secret = { KMAS_API_KEY: 'test-key' };
@@ -61,6 +61,38 @@ test('ambiguous, incomplete and platform-less matches require review', async () 
   }
   const limited = await handleWebtoonSearch(lookup(), secret, async () => new Response(null, { status: 429 }));
   assert.deepEqual(await limited.json(), { error: 'catalog_limited' });
+});
+
+test('registration finds catalog webtoons with or without covers and ranks exact titles first', async () => {
+  const url = new URL(lookup().url);
+  url.searchParams.set('mode', 'register');
+  const response = await handleWebtoonSearch(new Request(url, lookup()), secret, async () => payload([
+    row({ title: '예시작품 특별편', mastrId: 'special', imageDownloadUrl: '' }),
+    row({ mastrId: 123, imageDownloadUrl: '' }),
+    row({ mastrId: 123, title: '중복 자료', imageDownloadUrl: '' }),
+    row({ mastrId: 'other', pltfomCdNm: '카카오웹툰' }),
+    row({ listSeCd: '2', isbn: '9780000000000' }),
+  ]));
+  const { items } = await response.json();
+  assert.deepEqual(items.map(item => item.catalog.id), ['123', 'other', 'special']);
+  assert.deepEqual(items[0], { title: '예시작품', catalog: { source: 'kmas', id: '123', platform: '네이버웹툰', creator: '예시 작가' } });
+  assert.equal(items[1].cover.source, 'kmas');
+});
+
+test('catalog metadata preserves linked webtoons and distinguishes same-name works on different platforms', () => {
+  const now = '2026-12-01T01:00:00.000Z';
+  const catalog = { source: 'kmas', id: '123', platform: '네이버 웹툰', creator: '예시 작가' };
+  const entry = { id: 'linked', kind: 'watch', title: '예시 작품', detail: '', category: '', status: '', url: '',
+    date: '', done: false, createdAt: now, watch: { type: 'webtoon', status: 'watching', updatedAt: now, webtoonCatalog: catalog } };
+  const saved = validateData(JSON.parse(JSON.stringify({ ...initial, entries: [entry] }))).entries[0];
+  assert.deepEqual(advanceWatch(saved).watch.webtoonCatalog, catalog);
+  assert.equal(webtoonEntryPlatform(saved), '네이버웹툰');
+  assert.equal(existingWebtoon([saved], { title: '다른 표시명', catalog })?.id, 'linked');
+  assert.equal(existingWebtoon([saved], { title: '예시작품', catalog: { ...catalog, id: '456', platform: '카카오웹툰' } }), undefined);
+  const legacy = { ...entry, url: 'https://comic.naver.com/webtoon/list?titleId=100', watch: { ...entry.watch, webtoonCatalog: undefined } };
+  assert.equal(existingWebtoon([legacy], { title: '예시작품', catalog })?.id, 'linked');
+  assert.equal(existingWebtoon([legacy], { title: '예시작품', catalog: { ...catalog, platform: '카카오웹툰' } }), undefined);
+  assert.equal(existingWebtoon([saved], { title: '예시작품', catalog }, 'linked'), undefined);
 });
 
 test('official links identify only known platforms and cover data survives backup and progress', () => {

@@ -187,6 +187,21 @@
 .watch-search-results { list-style: none; padding: 0; margin: 0; }
 .watch-search-results button { display: flex; gap: 6px; justify-content: space-between; align-items: center; width: 100%; min-height: 44px; padding: 7px 10px; border-bottom: 1px solid var(--border); text-align: start; }
 .watch-search-results button:hover { background: var(--accent-soft); }
+.webtoon-search-results button, .webtoon-selected { gap: 12px; }
+.webtoon-search-results button:disabled { opacity: 1; color: var(--muted); cursor: default; }
+.webtoon-search-results button:disabled:hover { background: transparent; }
+.webtoon-search-results .webtoon-preview-image, .webtoon-selected .webtoon-preview-image { flex: none; width: 40px; }
+.webtoon-search-results .webtoon-option-title, .webtoon-selected .webtoon-option-title {
+  flex: 1; min-width: 0; overflow-wrap: anywhere;
+}
+.webtoon-selected {
+  display: flex; align-items: center; padding: 9px 10px; border-radius: 10px; background: var(--panel-soft);
+}
+.webtoon-selected button { flex: none; min-height: 36px; }
+.webtoon-add-dialog .dialog-footer {
+  position: sticky; bottom: 0; z-index: 1; background: var(--panel);
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
 .webtoon-cover-fallback { display: grid; gap: 5px; justify-items: center; width: 100%; max-height: 100%; padding: 4px; text-align: center; overflow: hidden; }
 .webtoon-cover-fallback strong { font-size: 12px; line-height: 1.3; overflow-wrap: anywhere; }
 .dialog.webtoon-cover-dialog { width: min(100%, 720px); }

@@ -74,6 +74,7 @@ export default function Hub({section}:{section:string}) {
   const [toast,setToast]=useState<HubToast|null>(null);
   const [modal,setModal]=useState<{kind:Kind;entry?:Entry;watchType?:WatchType;workType?:WorkType;workCategory?:string}|null>(null),[searchOpen,setSearchOpen]=useState(false),[query,setQuery]=useState(''),[pendingImport,setPendingImport]=useState<HubData|null>(null),[deleteEntry,setDeleteEntry]=useState<Entry|null>(null),[notificationOpen,setNotificationOpen]=useState(false),[editWidgets,setEditWidgets]=useState(false);
   const [workView,setWorkView]=useState(initialWorkView);
+  const [watchTab,setWatchTab]=useState<WatchType|'all'>('all');
   const fileRef=useRef<HTMLInputElement>(null);
   useEffect(()=>{
     const refresh=()=>setNow(new Date());
@@ -85,6 +86,11 @@ export default function Hub({section}:{section:string}) {
   },[]);
   useEffect(()=>{if(!ready)return;document.documentElement.dataset.theme=data.preferences.theme;rememberTheme(data.preferences.theme);const color=getComputedStyle(document.documentElement).getPropertyValue('--theme-color').trim();if(color)document.querySelector('meta[name="theme-color"]')?.setAttribute('content',color);},[ready,data.preferences.theme]);
   useEffect(()=>{setToast(null);setWorkView(initialWorkView);},[sync.userId]);
+  useEffect(()=>{
+    if(section!=='watch')return;
+    const type=new URLSearchParams(window.location.search).get('type');
+    setWatchTab(type==='webtoon'||type==='movie'||type==='tv'?type:'all');
+  },[section]);
   useEffect(()=>{if(!toast)return;const t=setTimeout(()=>setToast(null),toast.undo||toast.revert||toast.revertMany?12000:4500);return()=>clearTimeout(t);},[toast]);
   useEffect(()=>{const handle=(event:KeyboardEvent)=>{if(document.querySelector('[role="dialog"]'))return;if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='k'){event.preventDefault();setSearchOpen(true);}if(event.key==='Escape')setNotificationOpen(false);};document.addEventListener('keydown',handle);return()=>document.removeEventListener('keydown',handle);},[]);
   function persist(next:HubData) {return sync.client.change(next);}
@@ -271,9 +277,9 @@ export default function Hub({section}:{section:string}) {
           <div className="hub-home-panels home-bento">{homeOrder.map(id=><Fragment key={id}>{homePanels[id]}</Fragment>)}</div>
         </>:<>
           {hobbyOf(section)&&<HobbyTabs section={section}/>}
-          {section!=='news'&&section!=='hobbies'&&section!=='work'&&!gameSection&&<div className="page-heading section-heading"><div><h1>{currentInfo?.title}</h1><p>{section==='music'&&entries('music').length&&today?musicSummary(entries('music'),today):currentInfo?.description}</p></div>{section==='watch'?<WatchQuickAdd entries={entries('watch')} onAdd={quickAdd}/>:section==='music'?<AlbumQuickAdd entries={entries('music')} onAdd={quickAdd}/>:null}{currentInfo?.kind&&!['audio','music','calendar','library'].includes(section)&&<button className="button primary" onClick={()=>setModal({kind:activeKind})}><Plus size={15}/>{kindLabels[activeKind]} 추가</button>}</div>}
+          {section!=='news'&&section!=='hobbies'&&section!=='work'&&!gameSection&&<div className="page-heading section-heading"><div><h1>{currentInfo?.title}</h1><p>{section==='music'&&entries('music').length&&today?musicSummary(entries('music'),today):currentInfo?.description}</p></div>{section==='watch'&&watchTab!=='webtoon'?<WatchQuickAdd entries={entries('watch')} onAdd={quickAdd}/>:section==='music'?<AlbumQuickAdd entries={entries('music')} onAdd={quickAdd}/>:null}{currentInfo?.kind&&!['audio','music','calendar','library'].includes(section)&&<button className="button primary" onClick={()=>setModal({kind:activeKind})}><Plus size={15}/>{kindLabels[activeKind]} 추가</button>}</div>}
           {section==='hobbies'?<HobbyLibrary entries={data.entries} favoriteIds={data.preferences.hobbyFavoriteIds} onFavorite={toggleHobbyFavorite} onOpen={openEntry} match={<HobbyMatch now={now} football={football}/>} setup={selectedSetup}/>:section==='football'?<FootballHub saved={savedFixtureIds} onSave={addFixture}/>:section==='watch'?
-            <WatchHub key={sync.userId} entries={entries('watch')} today={today} onProgress={recordWatchProgress}
+            <WatchHub key={sync.userId} entries={entries('watch')} today={today} type={watchTab} onTypeChange={setWatchTab} onProgress={recordWatchProgress}
               onAdd={watchType=>setModal({kind:'watch',watchType})} onEdit={openEntry} onDelete={setDeleteEntry} onSave={save}
               onSaveCovers={(list,message)=>bulkSave(list,message,true)}/>
           :section==='settings'?<div className="settings-grid settings-sections">
@@ -311,7 +317,7 @@ export default function Hub({section}:{section:string}) {
     {modal?.kind==='work'&&<WorkEditor key={JSON.stringify([sync.userId,modal.entry?.id,modal.workType,modal.workCategory])}
       userId={sync.userId} entry={modal.entry} entries={workEntries} initialType={modal.workType} initialCategory={modal.workCategory}
       today={today} onClose={()=>setModal(null)} onOpen={openEntry} onSave={saveWork} onDelete={setDeleteEntry}/>}
-    {modal&&modal.kind!=='work'&&(modal.kind==='watch'?<WatchEntryModal entry={modal.entry} defaultType={modal.watchType} onClose={()=>setModal(null)} onSave={save}/>:modal.kind==='audio'?<AudioEntryModal entry={modal.entry} entries={entries('audio')} onClose={()=>setModal(null)} onSave={save}/>:modal.kind==='games'?<GameEntryModal entry={modal.entry} isNew={!data.entries.some(e=>e.id===modal.entry?.id)} onClose={()=>setModal(null)} onSave={save}/>:modal.kind==='music'?<MusicEntryModal entry={modal.entry} onClose={()=>setModal(null)} onSave={save}/>:modal.kind==='note'?<NoteEditor key={JSON.stringify([sync.userId,modal.entry?.id])} userId={sync.userId} entry={modal.entry} latest={data.entries.find(e=>e.id===modal.entry?.id)} onClose={()=>setModal(null)} onSave={save}/>:<EntryModal kind={modal.kind} entry={modal.entry} onClose={()=>setModal(null)} onSave={save}/>)}
+    {modal&&modal.kind!=='work'&&(modal.kind==='watch'?<WatchEntryModal entries={entries('watch')} entry={modal.entry} defaultType={modal.watchType} onClose={()=>setModal(null)} onSave={save}/>:modal.kind==='audio'?<AudioEntryModal entry={modal.entry} entries={entries('audio')} onClose={()=>setModal(null)} onSave={save}/>:modal.kind==='games'?<GameEntryModal entry={modal.entry} isNew={!data.entries.some(e=>e.id===modal.entry?.id)} onClose={()=>setModal(null)} onSave={save}/>:modal.kind==='music'?<MusicEntryModal entry={modal.entry} onClose={()=>setModal(null)} onSave={save}/>:modal.kind==='note'?<NoteEditor key={JSON.stringify([sync.userId,modal.entry?.id])} userId={sync.userId} entry={modal.entry} latest={data.entries.find(e=>e.id===modal.entry?.id)} onClose={()=>setModal(null)} onSave={save}/>:<EntryModal kind={modal.kind} entry={modal.entry} onClose={()=>setModal(null)} onSave={save}/>)}
     {editWidgets&&<Dialog title="홈 위젯 설정" onClose={()=>setEditWidgets(false)} className="home-widget-dialog" focusField={false}>{widgetsEditor}<div className="dialog-footer"><button className="button primary" type="button" onClick={()=>setEditWidgets(false)}>닫기</button></div></Dialog>}
     {searchOpen&&ready&&<UnifiedSearch key={sync.userId} entries={data.entries} query={query} onQuery={setQuery} onClose={()=>setSearchOpen(false)} onEdit={entry=>{setSearchOpen(false);setModal({kind:entry.kind,entry});}}/>}
     {pendingImport&&<Dialog title="백업을 가져올까요?" onClose={()=>setPendingImport(null)}><p className="dialog-description">현재 {data.entries.length}개의 기록을 백업 파일의 {pendingImport.entries.length}개 기록과 설정으로 교체합니다. 현재 데이터를 먼저 내보내두는 것을 권장합니다.</p><div className="button-row dialog-actions"><button className="button secondary" onClick={exportData}>현재 데이터 내보내기</button><button className="button primary" onClick={()=>{if(persist(pendingImport)){setPendingImport(null);notify('백업을 가져왔어요.');}}}>교체하여 가져오기</button></div></Dialog>}

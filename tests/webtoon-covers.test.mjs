@@ -38,6 +38,22 @@ test('distinguishes the provider’s HTTP 200 key rejection from an empty catalo
   assert.deepEqual(await empty.json(), { items: [], recommended: null });
 });
 
+test('reads case variants and identifies a single list of catalog records', async () => {
+  const result = { resultState: 'success', totalCount: '1' };
+  for (const body of [
+    { result, itemList: [row()] },
+    { result: { ...result, itemList: [row()] } },
+    { result, rows: [row()], unrelated: ['ignored'] },
+  ]) {
+    const response = await handleWebtoonSearch(lookup(), secret, async () => Response.json(body));
+    const { items, recommended } = await response.json();
+    assert.equal(recommended, 0);
+    assert.equal(items[0].title, '예시작품');
+  }
+  const unexpected = await handleWebtoonSearch(lookup(), secret, async () => Response.json({ result, unrelated: ['ignored'] }));
+  assert.equal(unexpected.status, 502);
+});
+
 test('search excludes print editions and preselects a unique exact title and platform', async () => {
   const response = await handleWebtoonSearch(lookup(), secret, async (url, init) => {
     assert.equal(url.origin + url.pathname, 'https://www.kmas.or.kr/openapi/search/bookAndWebtoonList');

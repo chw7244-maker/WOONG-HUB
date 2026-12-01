@@ -62,6 +62,19 @@ function catalogResults(rows, totalCount, query, platform, mode) {
   return { items: ordered.slice(0, 8), recommended: recommended ? 0 : null };
 }
 
+function catalogRows(payload, result) {
+  const containers = [payload, result];
+  const fields = containers.flatMap(container => Object.entries(container ?? {}));
+  const named = fields.find(([key, value]) => key.toLowerCase() === 'itemlist' && Array.isArray(value));
+  if (named) return named[1];
+
+  const arrays = fields.filter(([, value]) => Array.isArray(value));
+  const lists = arrays.filter(([, rows]) => rows.length > 0 && rows.every(row =>
+    row && typeof row === 'object' && (typeof row.prdctNm === 'string' || typeof row.title === 'string')));
+  if (lists.length === 1) return lists[0][1];
+  if (result?.totalCount === 0 || result?.totalCount === '0') return [];
+}
+
 export async function handleWebtoonSearch(request, env, fetcher = fetch) {
   const user = request.headers.get('oai-authenticated-user-id');
   if (!user || user.length > 200) return json({ error: 'authentication_required' }, 401);
@@ -101,10 +114,13 @@ export async function handleWebtoonSearch(request, env, fetcher = fetch) {
     return failure('authentication', {}, 'catalog_key_rejected', 503);
   }
   const total = result?.totalCount;
-  const rows = payload?.itemlist ?? result?.itemlist ?? (total === 0 || total === '0' ? [] : undefined);
+  const rows = catalogRows(payload, result);
   if (state !== 'success' || !Array.isArray(rows) || rows.length > 25) {
     return failure('result', { state: state === 'success' || state === 'error' ? state : 'unknown',
-      rowKind: Array.isArray(rows) ? 'array' : rows == null ? 'missing' : typeof rows,
+      rowKind: Array.isArray(rows) ? 'array' : 'missing',
+      ...(Number.isSafeInteger(Number(total)) && total !== '' && total != null && { totalCount: Number(total) }),
+      arrayLengths: [...Object.values(payload ?? {}), ...Object.values(result ?? {})]
+        .filter(Array.isArray).slice(0, 8).map(list => list.length),
       ...(Array.isArray(rows) && { rows: rows.length }) });
   }
   return json(catalogResults(rows, total, query, platform, mode));

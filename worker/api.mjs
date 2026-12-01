@@ -13,6 +13,7 @@ import { handleSpotifyData } from './spotify-data.mjs';
 import { footballSnapshot, handleCrest, handleFootball } from './football.mjs';
 import { handleWatchSearch } from './watch.mjs';
 import { handleWebtoonSearch } from './webtoon.mjs';
+import { archiveNewWebtoonCovers, handleWebtoonCover } from './webtoon-cover.mjs';
 import { handleWeather, weatherForecast } from './weather.mjs';
 import { defaultWeatherCity } from '../src/lib/weather-cities.ts';
 
@@ -53,7 +54,7 @@ export async function handleApi(request, env, ctx) {
       await env.DB.prepare('SELECT revision FROM notion_calendar_snapshots LIMIT 1').first();
       await env.DB.prepare('SELECT checked_at FROM xbox_history_snapshots LIMIT 1').first();
     } catch {return json({ok:false,error:'database_unavailable'},503);}
-    const health={ok:true,storage:'d1',schema:3,news:true,calendar:true};
+    const health={ok:true,storage:'d1',schema:3,news:true,calendar:true,webtoonCoverStorage:!!env.WEBTOON_COVERS};
     if(url.searchParams.get('integrations')!=='1')return json(health);
     const [football,weather]=await Promise.all([
       footballSnapshot(request,ctx,'full'),weatherForecast(request,ctx,defaultWeatherCity)
@@ -66,6 +67,10 @@ export async function handleApi(request, env, ctx) {
   if(path==='/api/football/crest')return handleCrest(request,ctx);
   if(path==='/api/watch/search')return handleWatchSearch(request,env);
   if(path==='/api/watch/webtoons')return handleWebtoonSearch(request,env);
+  if(path==='/api/watch/webtoon-cover')return handleWebtoonCover(request,env.WEBTOON_COVERS,async user=>{
+    const document=await readDocument(env.DB,user);
+    return document?JSON.parse(document.data).entries:[];
+  });
   if(path==='/api/weather')return handleWeather(request,ctx);
   if(path==='/api/games/steam')return handleSteam(request,env,ctx);
   if(path==='/api/games/steam/search')return handleSteamSearch(request,env,ctx);
@@ -106,6 +111,9 @@ export async function handleApi(request, env, ctx) {
       ?await env.DB.prepare('INSERT OR IGNORE INTO hub_documents (user_id, revision, data, mutation_id, updated_at) VALUES (?, ?, ?, ?, ?)').bind(userId,revision,serialized,input.mutationId,updatedAt).run()
       :await env.DB.prepare('UPDATE hub_documents SET revision = ?, data = ?, mutation_id = ?, updated_at = ? WHERE user_id = ? AND revision = ?').bind(revision,serialized,input.mutationId,updatedAt,userId,input.expectedRevision).run();
     if(result.meta.changes!==1)return json({error:'revision_conflict',...documentResponse(await readDocument(env.DB,userId),userId)},409);
+    if(env.WEBTOON_COVERS&&ctx?.waitUntil)ctx.waitUntil(Promise.resolve().then(()=>(
+      archiveNewWebtoonCovers(env.WEBTOON_COVERS,userId,before?JSON.parse(before.data).entries:[],data.entries)
+    )).catch(()=>{}));
     return json({userId,revision,data,updatedAt});
   } catch {
     // Do not return SQL, account identifiers, or record contents in an error response.

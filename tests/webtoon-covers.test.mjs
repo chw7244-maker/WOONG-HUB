@@ -3,8 +3,9 @@ import test from 'node:test';
 import { hobbyCards } from '../src/lib/hobby-library.ts';
 import { initial, validateData } from '../src/lib/store.ts';
 import { advanceWatch } from '../src/lib/watch.ts';
-import { existingWebtoon, validateWebtoonCover, webtoonEntryPlatform, webtoonPlatform } from '../src/lib/webtoon.ts';
+import { existingWebtoon, savedWebtoonCoverUrl, validateWebtoonCover, webtoonEntryPlatform, webtoonPlatform } from '../src/lib/webtoon.ts';
 import { handleWebtoonSearch } from '../worker/webtoon.mjs';
+import { archiveNewWebtoonCovers, handleWebtoonCover } from '../worker/webtoon-cover.mjs';
 
 const secret = { KMAS_API_KEY: 'test-key' };
 const lookup = (platform = '네이버웹툰') => new Request(
@@ -139,6 +140,59 @@ test('official links identify only known platforms and cover data survives backu
   const data = validateData(JSON.parse(JSON.stringify({ ...initial, entries: [entry] })));
   assert.deepEqual(data.entries, [entry]);
   assert.deepEqual(advanceWatch(data.entries[0]).watch.webtoonCover, webtoonCover);
-  assert.equal(hobbyCards(data.entries, 'all', new Set())[0].poster, imageUrl);
+  assert.equal(hobbyCards(data.entries, 'all', new Set())[0].poster, savedWebtoonCoverUrl(webtoonCover));
   assert.throws(() => validateData({ ...data, entries: [{ ...entry, watch: { type: 'movie', status: 'planned', updatedAt: now, webtoonCover } }] }));
+});
+
+function storedImages() {
+  const files = new Map();
+  return {
+    files,
+    head: async key => files.get(key),
+    get: async key => files.get(key),
+    put: async (key, body, { httpMetadata }) => files.set(key, { body, httpMetadata }),
+  };
+}
+
+const coverUrl = 'https://www.kmas.or.kr/common/file/atchmnflDownload.ajax?fileImageId=cover-one';
+const storedEntry = { kind: 'watch', watch: { type: 'webtoon', webtoonCover: { source: 'kmas', imageUrl: coverUrl } } };
+const gif = Uint8Array.from(atob('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'), char => char.charCodeAt(0));
+const coverRequest = (user, source = coverUrl) => new Request('https://hub.test' + savedWebtoonCoverUrl({ source: 'kmas', imageUrl: source }), {
+  headers: user ? { 'oai-authenticated-user-id': user } : {},
+});
+
+test('an imported cover stays available without the provider and is isolated by account', async () => {
+  const bucket = storedImages();
+  let calls = 0;
+  const fetcher = async (url, options) => {
+    calls++;
+    assert.equal(url, coverUrl);
+    assert.equal(options.redirect, 'manual');
+    return new Response(gif, { headers: { 'Content-Type': 'application/octet-stream' } });
+  };
+  await archiveNewWebtoonCovers(bucket, 'owner', [], [storedEntry], fetcher);
+  await archiveNewWebtoonCovers(bucket, 'owner', [storedEntry], [storedEntry], fetcher);
+  assert.equal(calls, 1);
+  assert.equal(bucket.files.size, 1);
+  const unavailable = () => assert.fail('must not depend on the provider or document for a stored image');
+  const saved = await handleWebtoonCover(coverRequest('owner'), bucket, unavailable, unavailable);
+  assert.equal(saved.headers.get('Content-Type'), 'image/gif');
+  assert.equal(saved.headers.get('Cache-Control'), 'private, no-store');
+  assert.deepEqual(new Uint8Array(await saved.arrayBuffer()), gif);
+  assert.equal((await handleWebtoonCover(coverRequest('visitor'), bucket, async () => [], unavailable)).status, 404);
+  assert.equal((await handleWebtoonCover(coverRequest(), bucket, unavailable, unavailable)).status, 401);
+  assert.equal((await handleWebtoonCover(coverRequest('owner', 'https://other.test/cover.gif'), bucket, unavailable, unavailable)).status, 400);
+});
+
+test('a legacy saved cover can retry after an upstream failure and persists only raster data', async () => {
+  const bucket = storedImages();
+  const read = async () => [storedEntry];
+  const error = await handleWebtoonCover(coverRequest('owner'), bucket, read,
+    async () => new Response('<html>provider error</html>', { headers: { 'Content-Type': 'application/octet-stream' } }));
+  assert.equal(error.status, 502);
+  assert.equal(bucket.files.size, 0);
+  const valid = await handleWebtoonCover(coverRequest('owner'), bucket, read,
+    async () => new Response(gif, { headers: { 'Content-Type': 'image/gif' } }));
+  assert.equal(valid.status, 200);
+  assert.equal(bucket.files.size, 1);
 });

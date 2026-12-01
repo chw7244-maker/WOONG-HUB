@@ -1,6 +1,6 @@
 import type { Entry } from './store.ts';
 import { addCalendarDays, isCalendarDay } from './calendar.ts';
-import { validateWebtoonCatalog, validateWebtoonCover, type WebtoonCatalog, type WebtoonCover } from './webtoon.ts';
+import { savedWebtoonCoverUrl, validateWebtoonCatalog, validateWebtoonCover, type WebtoonCatalog, type WebtoonCover } from './webtoon.ts';
 
 export const watchTypes = { movie: '영화', tv: '드라마', webtoon: '웹툰' } as const;
 export const watchStatuses = { planned: '볼 예정', watching: '보는 중', completed: '완료' } as const;
@@ -27,7 +27,7 @@ export type WatchDetails = {
 export type WatchCatalogItem = { id: number; title: string; year?: string; posterPath?: string };
 export const watchPosterUrl = (path?: string) => path ? `https://image.tmdb.org/t/p/w342${path}` : '';
 export const watchCoverUrl = (watch: WatchDetails) => watch.type === 'webtoon'
-  ? watch.webtoonCover?.imageUrl ?? ''
+  ? watch.webtoonCover ? savedWebtoonCoverUrl(watch.webtoonCover) : ''
   : watchPosterUrl(watch.catalog?.posterPath);
 export type WatchEntry = Entry & { kind: 'watch'; watch: WatchDetails };
 

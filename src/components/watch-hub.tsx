@@ -25,7 +25,7 @@ export function TmdbCredit() {
   </section>;
 }
 
-function KmasCredit() {
+export function KmasCredit() {
   return <p className="watch-feedback">웹툰 데이터 <a href="https://www.kmas.or.kr/guide/openapi" target="_blank" rel="noreferrer">한국만화영상진흥원 만화규장각</a></p>;
 }
 
@@ -354,7 +354,7 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
         })}
       </ul>}
       {type === 'webtoon' && (webtoonCatalog || webtoonCover) && <div className="webtoon-selected">
-        <WebtoonCandidateImage key={webtoonCover?.imageUrl} cover={webtoonCover}/>
+        <WebtoonCandidateImage key={webtoonCover?.imageUrl} cover={webtoonCover} saved={old?.webtoonCover?.imageUrl === webtoonCover?.imageUrl}/>
         <span className="webtoon-option-title"><strong>만화규장각 {webtoonCatalog ? '연결됨' : '표지'}</strong>
           <small>{[webtoonCatalog?.platform, webtoonCatalog?.creator].filter(Boolean).join(' · ')}</small></span>
         <button type="button" className="text-button muted" onClick={unlinkWebtoon}>{webtoonCatalog ? '연결 해제' : '표지 제거'}</button>

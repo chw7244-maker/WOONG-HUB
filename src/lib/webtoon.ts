@@ -11,6 +11,8 @@ export type WebtoonCatalog = { source: 'kmas'; id?: string; platform: string; cr
 export type WebtoonCandidate = { title: string; catalog: WebtoonCatalog; cover?: WebtoonCover };
 export const webtoonPlatforms = ['네이버웹툰', '카카오웹툰', '카카오페이지'];
 
+export const savedWebtoonCoverUrl = (cover: WebtoonCover) => `/api/watch/webtoon-cover?${new URLSearchParams({ src: cover.imageUrl })}`;
+
 export function validateWebtoonCatalog(value: unknown): WebtoonCatalog {
   if (!value || typeof value !== 'object') throw new Error('만화규장각 작품 정보를 확인해주세요.');
   const { source, id, platform, creator } = value as WebtoonCatalog;

@@ -3,18 +3,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { BookOpen, Search } from 'lucide-react';
 import type { WatchEntry } from '@/lib/watch';
-import { webtoonEntryPlatform, type WebtoonCover, type WebtoonCoverCandidate } from '@/lib/webtoon';
+import { savedWebtoonCoverUrl, webtoonEntryPlatform, type WebtoonCover, type WebtoonCoverCandidate } from '@/lib/webtoon';
 import Dialog from './dialog';
 
 type ResultRow = { entry: WatchEntry; items: WebtoonCoverCandidate[]; selected: number | null };
 const sourceUrl = 'https://www.kmas.or.kr/guide/openapi';
 const batchSize = 20;
 
-export function WebtoonCandidateImage({ cover }: { cover?: WebtoonCover }) {
+export function WebtoonCandidateImage({ cover, saved = false }: { cover?: WebtoonCover; saved?: boolean }) {
   const [failed, setFailed] = useState(false);
   return <span className="webtoon-preview-image" aria-hidden="true">{!cover || failed
     ? <BookOpen size={18}/>
-    : <img src={cover.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)}/>}
+    : <img src={saved ? savedWebtoonCoverUrl(cover) : cover.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)}/>}
   </span>;
 }
 

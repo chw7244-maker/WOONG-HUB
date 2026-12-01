@@ -76,6 +76,16 @@ test('웹툰 소식 설정은 작품 백업과 회차 변경에 저장된다', (
   assert.equal(validateData({ ...initial, entries:[{ ...entry, watch:{ ...entry.watch, newsEvents:[] } }] }).entries[0].watch.newsEvents,undefined);
 });
 
+test('작품 별점은 0점과 0.5점 단위를 백업에 유지한다', () => {
+  const snapshot = rating => validateData(JSON.parse(JSON.stringify({
+    ...initial, entries: [{ ...watch, watch: { ...watch.watch, rating } }],
+  })));
+  for (const rating of [undefined, 0, 0.5, 3.5, 5]) {
+    assert.equal(snapshot(rating).entries[0].watch.rating, rating);
+  }
+  for (const rating of [-0.5, 3.25, 5.5, '3.5']) assert.throws(() => snapshot(rating), /별점/);
+});
+
 test('주간 감상 계획은 KST 새해의 월~일과 완료 상태를 구분하고 백업에 남는다', () => {
   const work = (id, details) => ({ ...watch, id, watch: { updatedAt:watch.createdAt,status:'planned',...details } });
   const entries = [

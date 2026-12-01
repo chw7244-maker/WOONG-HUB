@@ -48,9 +48,10 @@ export function validateWatch(value: unknown): WatchDetails {
   if (!value || typeof value !== 'object') throw new Error('작품 기록을 확인해주세요.');
   const { type, status, progress, season, rating, weekday, plannedDate, updatedAt, catalog, newsEvents, webtoonCover, webtoonCatalog } = value as WatchDetails;
   const integer = (number: number | undefined, min: number, max: number) => number === undefined || (Number.isInteger(number) && number >= min && number <= max);
+  const validRating = rating === undefined || (typeof rating === 'number' && rating >= 0 && rating <= 5 && Number.isInteger(rating * 2));
   if (!Object.hasOwn(watchTypes, type) || !Object.hasOwn(watchStatuses, status) ||
     typeof updatedAt !== 'string' || updatedAt.length > 50 || !Number.isFinite(Date.parse(updatedAt)) ||
-    !integer(progress, 0, 99999) || !integer(season, 1, 999) || !integer(rating, 0, 5) || !integer(weekday, 0, 6) ||
+    !integer(progress, 0, 99999) || !integer(season, 1, 999) || !validRating || !integer(weekday, 0, 6) ||
     (type !== 'tv' && season !== undefined) || (type === 'movie' && progress !== undefined) ||
     (type !== 'webtoon' && (weekday !== undefined || webtoonCover !== undefined || webtoonCatalog !== undefined)) ||
     (type === 'webtoon' && catalog !== undefined)) {

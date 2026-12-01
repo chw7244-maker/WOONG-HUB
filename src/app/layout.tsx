@@ -22,6 +22,7 @@ import '../components/hobbies.css';
 import '../components/home-journal.css';
 import '../components/pages-journal.css';
 import '../components/work.css';
+import '../components/watch.css';
 import { SyncProvider } from '@/components/sync-provider';
 import { SpotifyProvider } from '@/components/spotify-provider';
 import { SpotifyPlaybackProvider } from '@/components/spotify-playback';

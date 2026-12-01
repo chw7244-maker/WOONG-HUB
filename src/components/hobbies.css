@@ -72,14 +72,14 @@
 .home-match-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem .625rem; margin-top: auto; }
 .home-match-actions > .text-button { min-height: 44px; font-size: 13px; }
 .match-calendar-action { min-height: 44px; justify-self: start; color: var(--accent); font-weight: 650; font-size: 13px; }
-.football-hub, .watch-hub { display: grid; gap: 16px; min-width: 0; }
+.football-hub { display: grid; gap: 16px; min-width: 0; }
 .football-overview { display: grid; grid-template-columns: minmax(0,2.2fr) minmax(0,1fr); gap: 12px; }
 .football-overview > :only-child { grid-column: 1 / -1; }
 .home-match time { font-variant-numeric: tabular-nums; }
 .football-feature .football-source { margin-top: 14px; }
-.football-toolbar, .watch-toolbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; }
-.football-toolbar .tabs, .watch-toolbar .tabs { display: inline-flex; flex-wrap: wrap; }
-.football-toolbar .tabs button, .watch-toolbar .tabs button { min-height: 44px; padding-inline: 10px; font-size: 13px; }
+.football-toolbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; }
+.football-toolbar .tabs { display: inline-flex; flex-wrap: wrap; }
+.football-toolbar .tabs button { min-height: 44px; padding-inline: 10px; font-size: 13px; }
 .football-toolbar > button { min-height: 44px; font-size: 13px; }
 .football-body { min-width: 0; padding: 12px 16px; scroll-margin-block-start: 16px; }
 .football-matches { margin: 0; padding: 0; list-style: none; }
@@ -102,77 +102,14 @@
 .football-source a { display: inline-flex; align-items: center; gap: 3px; min-height: 38px; color: var(--accent); }
 .football-empty { padding: 8px 2px; font-size: 14px; color: var(--muted); }
 
-.watch-toolbar { justify-content: flex-start; }
-.watch-toolbar .tabs { margin-right: auto; }
-.watch-toolbar :is(select,input), .watch-toolbar > button { min-height: 44px; font-size: 14px; }
-.watch-toolbar select, .watch-search { border: 1px solid var(--border); border-radius: 9px; background: var(--panel); }
-.watch-toolbar select { max-width: 100%; padding: 0 7px; }
-.watch-search { display: flex; align-items: center; gap: 6px; padding-inline: 9px; flex: 0 1 185px; min-width: 0; }
-.watch-search svg { flex: none; color: var(--muted); }
-.watch-search input { min-width: 0; width: 100%; background: transparent; border: 0; color: var(--text); }
-.watch-feature, .watch-entry { display: grid; min-width: 0; border: 1px solid var(--border); border-radius: 16px; background: var(--panel); overflow: hidden; }
-.watch-feature { grid-template-columns: minmax(112px,185px) minmax(0,1fr); background: linear-gradient(120deg,color-mix(in srgb,var(--panel) 70%,var(--accent-soft)),var(--panel) 72%); }
-.watch-cover { display: grid; place-items: center; background: color-mix(in srgb,var(--panel) 74%,var(--accent)); color: var(--accent); min-height: 100%; }
-.watch-cover-movie { background: color-mix(in srgb,var(--panel) 87%,#818cf8); }
-.watch-cover-tv { background: color-mix(in srgb,var(--panel) 87%,#4cbbab); }
-.watch-cover-webtoon { background: color-mix(in srgb,var(--panel) 86%,#f59076); }
-.watch-cover img { display: block; width: 100%; height: 100%; object-fit: cover; min-height: 0; aspect-ratio: 2 / 3; }
-.watch-cover > svg { width: 25px; height: 25px; }
-.watch-cover-feature > svg { width: 42px; height: 42px; }
-.watch-feature .watch-entry-copy { align-self: center; padding: clamp(10px,3vw,28px); }
-.watch-entry { grid-template-columns: 74px minmax(0,1fr); }
-.watch-entry-copy { min-width: 0; display: grid; gap: 4px; padding: 10px 12px; }
-.watch-entry-copy :is(h2,p) { margin: 0; overflow-wrap: anywhere; }
-.watch-entry-copy h2 button { text-align: start; font-size: 17px; font-weight: 720; line-height: 1.35; }
-.watch-entry-copy h2 button:hover { text-decoration: underline; }
-.watch-feature h2 button { font-size: clamp(24px,4vw,38px); letter-spacing: -.04em; }
-.watch-kicker { color: var(--accent); font-size: 12px; font-weight: 650; }
-.watch-entry-meta { color: var(--muted); display: flex; flex-wrap: wrap; gap: 3px 8px; font-size: 13px; }
-.watch-entry-meta > span { display: inline-flex; align-items: center; gap: 3px; }
-.watch-entry-note { color: var(--muted); font-size: 13px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
-.watch-entry-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 5px; }
-.watch-entry-actions :is(a,button) { min-height: 40px; font-size: 12px; }
-.watch-entry-actions .icon-button { width: 40px; }
-.watch-entry-actions .watch-news-follow[aria-pressed=true] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
 .watch-news-settings { min-width: 0; margin: 0; padding: 4px 10px; border: 1px solid var(--border); border-radius: 8px; }
 .watch-news-settings legend { padding-inline: 4px; font-size: .875rem; color: var(--text); }
 .watch-news-settings > div { display: flex; flex-wrap: wrap; gap: 0 12px; }
 .watch-news-settings label { display: inline-flex; flex-direction: row; align-items: center; gap: 5px; min-height: 44px; font-size: .875rem; }
 .entry-form .watch-news-settings input[type=checkbox] { flex: none; width: 18px; height: 18px; min-height: 0; accent-color: var(--accent); }
-.watch-list { display: grid; gap: 9px; }
-.watch-list > h2 { margin: 0; font-size: 17px; }
-.watch-list > h2 span { margin-left: 2px; font-size: 13px; font-weight: 500; color: var(--muted); }
-.watch-list > div { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,300px),1fr)); gap: 9px; }
 .watch-empty { display: grid; justify-items: center; align-content: center; gap: 8px; padding: 35px 15px; color: var(--muted); text-align: center; }
 .watch-empty h2 { margin: 0; color: var(--text); font-size: 17px; }
 .watch-empty p { margin: 0; font-size: 14px; }
-.watch-week { display: grid; gap: .625rem; }
-.watch-day-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 10px; flex-wrap: wrap; }
-.watch-day-heading > span { color: var(--hub-summary-muted); font-size: .8125rem; }
-.watch-week-days { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 4px; }
-.watch-week-days > button {
-  display: grid; justify-items: center; align-content: center; gap: 3px;
-  min-height: 56px; min-width: 0; padding: 4px 1px; border: 1px solid var(--border);
-  border-radius: 8px; color: var(--muted); font-size: 12px; line-height: 1.25;
-}
-.watch-week-days > button strong { color: var(--text); font-size: 16px; }
-.watch-week-days > button:hover { background: var(--hover); }
-.watch-week-days > button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
-.watch-week-days > button[aria-pressed=true] strong { color: inherit; }
-.watch-week-dot { width: 4px; height: 4px; border-radius: 50%; }
-.watch-week-dot[data-has-plans=true] { background: var(--accent); }
-.watch-day-heading h3 { font-size: 14px; font-weight: 650; }
-.watch-week-items { list-style: none; margin: 0; padding: 0; }
-.watch-week-items li { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px 10px; align-items: center; border-top: 1px solid var(--border); padding: 6px 0; }
-.watch-week-entry { display: grid; gap: 0; min-width: 0; }
-.watch-week-entry button { min-height: 34px; padding: 0; text-align: start; font-size: 15px; font-weight: 650; overflow-wrap: anywhere; }
-.watch-week-entry button:hover { color: var(--accent); }
-.watch-week-entry small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
-.watch-week-items li > button { min-height: 44px; font-size: 13px; }
-.watch-week-links { display: flex; gap: 0 14px; }
-.watch-week-links .text-button { min-height: 44px; font-size: 13px; }
-.watch-plan-title { font-size: 16px; font-weight: 650; overflow-wrap: anywhere; }
-.dialog.watch-plan-dialog { width: min(100%,390px); }
 .toast.watch-progress-toast { left: 50%; padding-block: 4px; }
 /* With an undo button the notice spans the phone width, so its sentence keeps to one or two lines. */
 @media (max-width: 760px) { .toast.watch-progress-toast { width: calc(100vw - 32px); } .toast.watch-progress-toast > span { flex: 1; } }
@@ -182,28 +119,12 @@
 .watch-source { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; }
 .watch-source a { display: grid; align-content: center; min-height: 44px; }
 .watch-source img { display: block; width: 84px; height: auto; }
-.watch-title-fields { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 8px; }
-.watch-title-fields > button { min-height: 44px; }
-.watch-search-results { list-style: none; padding: 0; margin: 0; }
-.watch-search-results button { display: flex; gap: 6px; justify-content: space-between; align-items: center; width: 100%; min-height: 44px; padding: 7px 10px; border-bottom: 1px solid var(--border); text-align: start; }
-.watch-search-results button:hover { background: var(--accent-soft); }
-.webtoon-search-results button, .webtoon-selected { gap: 12px; }
-.webtoon-search-results button:disabled { opacity: 1; color: var(--muted); cursor: default; }
-.webtoon-search-results button:disabled:hover { background: transparent; }
-.webtoon-search-results .webtoon-preview-image, .webtoon-selected .webtoon-preview-image { flex: none; width: 40px; }
-.webtoon-search-results .webtoon-option-title, .webtoon-selected .webtoon-option-title {
-  flex: 1; min-width: 0; overflow-wrap: anywhere;
-}
+.webtoon-selected .webtoon-preview-image { flex: none; width: 40px; }
+.webtoon-selected .webtoon-option-title { flex: 1; min-width: 0; }
 .webtoon-selected {
-  display: flex; align-items: center; padding: 9px 10px; border-radius: 10px; background: var(--panel-soft);
+  display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 10px; background: var(--panel-soft);
 }
 .webtoon-selected button { flex: none; min-height: 36px; }
-.webtoon-add-dialog .dialog-footer {
-  position: sticky; bottom: 0; z-index: 1; background: var(--panel);
-  padding-bottom: max(16px, env(safe-area-inset-bottom));
-}
-.webtoon-cover-fallback { display: grid; gap: 5px; justify-items: center; width: 100%; max-height: 100%; padding: 4px; text-align: center; overflow: hidden; }
-.webtoon-cover-fallback strong { font-size: 12px; line-height: 1.3; overflow-wrap: anywhere; }
 .dialog.webtoon-cover-dialog { width: min(100%, 720px); }
 .webtoon-cover-content { display: grid; gap: 12px; padding: 6px 16px 16px; }
 .webtoon-cover-content a, .watch-feedback a { text-decoration: underline; text-underline-offset: 2px; }
@@ -221,11 +142,7 @@
 .webtoon-option-title small { color: var(--muted); font-size: 13px; }
 
 @media (max-width: 760px) {
-  .watch-toolbar :is(select,input) { font-size: 16px; }
-  .watch-entry-actions :is(a,button), .football-source a { min-height: 44px; }
-  .watch-entry-actions .icon-button { width: 44px; }
-  .watch-week-entry button { min-height: 44px; }
-  .watch-plan-dialog input[type=date], .watch-dialog input[type=date] { font-size: 16px; }
+  .football-source a { min-height: 44px; }
 }
 @media (max-width: 540px) {
   .football-overview { grid-template-columns: minmax(0,1fr); }
@@ -233,10 +150,6 @@
   .football-table .football-table-detail { display: none; }
   .football-body { padding-inline: 9px; }
   .football-table :is(th,td) { padding: 8px 4px; }
-  .watch-toolbar .tabs { flex-basis: 100%; }
-  .watch-toolbar .watch-search { flex: 1 0 100%; }
-  .watch-toolbar select { width: auto; flex: 1 1 115px; }
-  .watch-feature { grid-template-columns: minmax(0,30%) minmax(0,1fr); }
 }
 
 /* Football: club crests (served by /api/football/crest), the next-match board and the season card. */

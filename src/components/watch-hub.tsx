@@ -1,12 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowUpRight, BookOpen, CalendarDays, Check, Clapperboard, Pencil, Plus, Search, Star, Trash2, Tv } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { ArrowUpRight, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, Clapperboard, Pencil, Plus, Search, Star, StarHalf, Trash2, Tv } from 'lucide-react';
 import { isCalendarDay } from '@/lib/calendar';
 import { koreanDate, safeUrl, type Entry } from '@/lib/store';
 import { matchesSearch, searchTerms } from '@/lib/search';
-import { isWatchEntry, progressLabel, watchCoverUrl, watchDays, watchingNow, watchStatuses, watchTypes, webtoonNewsEventKeys, webtoonNewsEvents, weeklyWatchPlan, type WatchCatalogItem, type WatchEntry, type WatchStatus, type WatchType } from '@/lib/watch';
+import { isWatchEntry, progressLabel, watchCoverUrl, watchDays, watchPosterUrl, watchingNow, watchStatuses, watchTypes, webtoonNewsEventKeys, webtoonNewsEvents, type WatchCatalogItem, type WatchEntry, type WatchStatus, type WatchType } from '@/lib/watch';
 import { existingWebtoon, webtoonMatchKey, type WebtoonCandidate } from '@/lib/webtoon';
 import Dialog from './dialog';
 import WebtoonCovers, { WebtoonCandidateImage } from './webtoon-covers';
@@ -29,18 +29,90 @@ export function KmasCredit() {
   return <p className="watch-feedback">웹툰 데이터 <a href="https://www.kmas.or.kr/guide/openapi" target="_blank" rel="noreferrer">한국만화영상진흥원 만화규장각</a></p>;
 }
 
-function Cover({ entry, featured = false }: { entry: WatchEntry; featured?: boolean }) {
-  const { watch } = entry;
+const watchGroups = ['watching', 'planned', 'completed'] as const;
+const shelfLimit = 20;
+const phoneShelfLimit = 10;
+
+function Cover({ type, title, image }: { type: WatchType; title: string; image: string }) {
   const [failed, setFailed] = useState(false);
-  const Icon = icons[watch.type];
-  const image = watchCoverUrl(watch);
-  return <div className={`watch-cover watch-cover-${watch.type}${featured ? ' watch-cover-feature' : ''}`} aria-hidden="true">
+  const Icon = icons[type];
+  return <span className={`watch-cover watch-cover-${type}`} aria-hidden="true">
     {image && !failed
-      ? <img src={image} alt="" loading={featured ? 'eager' : 'lazy'} referrerPolicy="no-referrer" onError={() => setFailed(true)}/>
-      : watch.type === 'webtoon'
-        ? <span className="webtoon-cover-fallback"><Icon strokeWidth={1.25}/><strong>{entry.title}</strong></span>
-        : <Icon strokeWidth={1.25}/>}
-  </div>;
+      ? <img src={image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)}/>
+      : <span className="watch-cover-placeholder"><Icon strokeWidth={1.25}/>{title && <strong>{title}</strong>}</span>}
+  </span>;
+}
+
+function WatchCover({ entry }: { entry: WatchEntry }) {
+  const image = watchCoverUrl(entry.watch);
+  return <Cover key={image || entry.watch.type} type={entry.watch.type} title={entry.title} image={image}/>;
+}
+
+function watchMeta(watch: WatchEntry['watch']) {
+  return [watchTypes[watch.type], watch.webtoonCatalog?.platform
+    || (watch.season ? `시즌 ${watch.season}` : watch.catalog?.year)].filter(Boolean).join(' · ');
+}
+
+function WatchTile({ entry, onOpen }: { entry: WatchEntry; onOpen: () => void }) {
+  const { watch } = entry;
+  const summary = watch.status === 'completed' && watch.rating !== undefined
+    ? `별점 ${watch.rating} / 5`
+    : watch.progress ? progressLabel(watch) : watch.weekday !== undefined ? `${watchDays[watch.weekday]}요일 연재` : '';
+  return <button type="button" className="watch-tile" aria-haspopup="dialog" onClick={onOpen}>
+    <WatchCover entry={entry}/>
+    <strong>{entry.title}</strong>
+    <span>{watchMeta(watch)}</span>
+    {summary && <span className="watch-tile-summary">{summary}</span>}
+  </button>;
+}
+
+function WatchShelf({ group, items, onOpen, onMore }: {
+  group: WatchStatus; items: WatchEntry[]; onOpen: (id: string) => void; onMore: () => void;
+}) {
+  const rail = useRef<HTMLUListElement>(null);
+  const title = group === 'completed' ? '감상 완료' : watchStatuses[group];
+  const [scroll, setScroll] = useState({ previous: false, next: false });
+
+  useEffect(() => {
+    const element = rail.current;
+    if (!element) return;
+    const update = () => {
+      const previous = element.scrollLeft > 1;
+      const next = element.scrollLeft + element.clientWidth < element.scrollWidth - 1;
+      setScroll(current => current.previous === previous && current.next === next ? current : { previous, next });
+    };
+    const resize = new ResizeObserver(update);
+    resize.observe(element);
+    update();
+    element.addEventListener('scroll', update, { passive: true });
+    return () => { resize.disconnect(); element.removeEventListener('scroll', update); };
+  }, [items.length]);
+
+  function move(direction: -1 | 1) {
+    if (rail.current) rail.current.scrollBy({ left: direction * rail.current.clientWidth,
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  }
+
+  return <section className="watch-shelf" aria-label={title}>
+    <header className="watch-shelf-heading">
+      <h2>{title} <span>{items.length}</span></h2>
+      {(scroll.previous || scroll.next) && <div className="watch-shelf-controls">
+        <span>좌우로 넘겨보기</span>
+        <button className="icon-button" type="button" aria-label={`${title} 이전 작품`} disabled={!scroll.previous} onClick={() => move(-1)}><ChevronLeft size={16}/></button>
+        <button className="icon-button" type="button" aria-label={`${title} 다음 작품`} disabled={!scroll.next} onClick={() => move(1)}><ChevronRight size={16}/></button>
+      </div>}
+    </header>
+    <ul className="watch-rail" ref={rail}>
+      {items.slice(0, shelfLimit).map((entry, index) => <li key={entry.id} className={index >= phoneShelfLimit ? 'watch-rail-desktop' : undefined}>
+        <WatchTile entry={entry} onOpen={() => onOpen(entry.id)}/>
+      </li>)}
+      {items.length > phoneShelfLimit && <li className={items.length <= shelfLimit ? 'watch-rail-mobile' : undefined}>
+        <button type="button" className="watch-tile-more" aria-haspopup="dialog" aria-label={`${title} 전체 작품 보기`} onClick={onMore}>
+          <strong>더 보기</strong><span>전체 작품 보기</span>
+        </button>
+      </li>}
+    </ul>
+  </section>;
 }
 
 function ProgressAction({ entry, onProgress }: { entry: WatchEntry; onProgress: (entry: WatchEntry) => void }) {
@@ -50,92 +122,37 @@ function ProgressAction({ entry, onProgress }: { entry: WatchEntry; onProgress: 
   return <button type="button" className="button secondary" onClick={() => onProgress(entry)} aria-label={`${entry.title} 다음 회차 기록`}><Plus size={15} aria-hidden="true"/>다음 회차</button>;
 }
 
-function WatchItem({ entry, onEdit, onDelete, onSave, onProgress, onPlan, highlight }: {
-  entry: WatchEntry; onEdit: (entry: Entry) => void; onDelete: (entry: Entry) => void; onSave: (entry: Entry) => boolean;
-  onProgress: (entry: WatchEntry) => void; onPlan: (entry: WatchEntry) => void; highlight?: 'continue' | 'news';
+function WatchDetails({ entry, onClose, onEdit, onDelete, onSave, onProgress }: {
+  entry: WatchEntry; onClose: () => void; onEdit: (entry: Entry) => void; onDelete: (entry: Entry) => void;
+  onSave: (entry: Entry) => boolean; onProgress: (entry: WatchEntry) => void;
 }) {
   const { watch } = entry;
   const href = safeUrl(entry.url);
-  const featured = Boolean(highlight);
   const followingNews = Boolean(watch.newsEvents?.length);
-  return <article className={featured ? 'watch-feature' : 'watch-entry'}>
-    <Cover key={watchCoverUrl(watch) || watch.type} entry={entry} featured={featured}/>
-    <div className="watch-entry-copy">
-      <p className="watch-kicker">{highlight === 'news' ? '뉴스에서 연 작품 · ' : featured ? '이어서 보기 · ' : ''}{watchTypes[watch.type]}{watch.catalog?.year && ` · ${watch.catalog.year}`}</p>
-      <h2><button type="button" onClick={() => onEdit(entry)}>{entry.title}</button></h2>
-      <p className="watch-entry-meta"><span>{progressLabel(watch)}</span>{watch.weekday !== undefined && <span>{watchDays[watch.weekday]}요일 연재</span>}{watch.rating !== undefined && <span><Star size={13}/> {watch.rating}/5</span>}</p>
-      {(watch.webtoonCatalog?.platform || watch.webtoonCatalog?.creator) && <p className="watch-entry-meta">
-        {[watch.webtoonCatalog.platform, watch.webtoonCatalog.creator].filter(Boolean).join(' · ')}
-      </p>}
-      {entry.detail && <p className="watch-entry-note">{entry.detail}</p>}
-      <div className="watch-entry-actions">
-        <ProgressAction entry={entry} onProgress={onProgress}/>
-        {watch.type !== 'webtoon' && watch.status !== 'completed' && <button type="button" className="button secondary watch-plan-action" onClick={() => onPlan(entry)}
-          aria-label={`${entry.title} 감상 예정일 ${watch.plannedDate ? '변경' : '정하기'}`}>
-          <CalendarDays size={15} aria-hidden="true"/>{watch.plannedDate ? `${koreanDate(watch.plannedDate)} 예정` : '날짜 정하기'}
-        </button>}
-        {watch.type === 'webtoon' && <button type="button" className="button secondary watch-news-follow" aria-pressed={followingNews} aria-label={`${entry.title} 작품 소식 팔로우`}
-          onClick={() => onSave({ ...entry, watch: { ...watch, newsEvents: followingNews ? undefined : [...webtoonNewsEventKeys] } })}>
-          {followingNews ? <Check size={15} aria-hidden="true"/> : <Plus size={15} aria-hidden="true"/>}{followingNews ? '소식 팔로우 중' : '이 작품 소식 팔로우'}
-        </button>}
-        {href && <a className="text-button" href={href} target="_blank" rel="noreferrer">작품 열기<ArrowUpRight size={14}/></a>}
-        <button type="button" className="icon-button" onClick={() => onEdit(entry)} aria-label={`${entry.title} 수정`}><Pencil size={16}/></button>
-        <button type="button" className="icon-button" onClick={() => onDelete(entry)} aria-label={`${entry.title} 삭제`}><Trash2 size={16}/></button>
-      </div>
-    </div>
-  </article>;
-}
-
-function WatchWeek({ entries, today, type, onEdit, onProgress }: {
-  entries: WatchEntry[]; today: string; type: WatchType | 'all'; onEdit: (entry: Entry) => void; onProgress: (entry: WatchEntry) => void;
-}) {
-  const [chosenDay, setChosenDay] = useState('');
-  const days = weeklyWatchPlan(entries, today);
-  const selected = days.find(day => day.date === chosenDay) ?? days.find(day => day.date === today);
-  if (!selected) return null;
-
-  return <section className="hub-summary-card watch-week" aria-labelledby="watch-week-title">
-    <header className="hub-summary-heading"><h2 id="watch-week-title"><CalendarDays size={18} aria-hidden="true"/>이번 주 볼 것</h2><small>{koreanDate(days[0].date)} ~ {koreanDate(days[6].date)}</small></header>
-    <div className="watch-week-days" role="group" aria-label="감상 날짜 선택">
-      {days.map(day => <button key={day.date} type="button" aria-pressed={day.date === selected.date}
-        aria-current={day.date === today ? 'date' : undefined} aria-label={`${koreanDate(day.date)} ${day.label}요일, ${day.entries.length}개`}
-        onClick={() => setChosenDay(day.date)}>
-        <span>{day.date === today ? '오늘' : day.label}</span><strong>{Number(day.date.slice(8))}</strong>
-        <span className="watch-week-dot" data-has-plans={day.entries.length > 0} aria-hidden="true"/>
-      </button>)}
-    </div>
-    <div className="watch-day-heading"><h3>{selected.date === today ? '오늘' : `${selected.label}요일`}</h3><span>{selected.entries.length}개 작품</span></div>
-    {selected.entries.length > 0 ? <ul className="watch-week-items">
-      {selected.entries.map(entry => <li key={entry.id}>
-        <div className="watch-week-entry"><button type="button" onClick={() => onEdit(entry)}>{entry.title}</button>
-          <small>{watchTypes[entry.watch.type]} · {entry.watch.type === 'webtoon' ? '연재 예정 · ' : ''}{progressLabel(entry.watch)}</small>
+  return <Dialog title={entry.title} onClose={onClose} className="watch-detail-dialog" focusField={false}>
+    <div className="watch-detail-content">
+      <WatchCover entry={entry}/>
+      <div className="watch-detail-copy">
+        <p>{watchMeta(watch)}{watch.webtoonCatalog?.creator && ` · ${watch.webtoonCatalog.creator}`}</p>
+        <p>{progressLabel(watch)}{watch.weekday !== undefined && ` · ${watchDays[watch.weekday]}요일 연재`}</p>
+        {watch.rating !== undefined && <p><Star size={15} aria-hidden="true"/> {watch.rating} / 5</p>}
+        {watch.plannedDate && <p>{koreanDate(watch.plannedDate)} 감상 예정</p>}
+        {entry.detail && <p className="watch-detail-note">{entry.detail}</p>}
+        <div className="button-row watch-detail-actions">
+          <ProgressAction entry={entry} onProgress={onProgress}/>
+          {watch.type === 'webtoon' && <button type="button" className="button secondary" aria-pressed={followingNews}
+            aria-label={`${entry.title} 작품 소식 팔로우`}
+            onClick={() => onSave({ ...entry, watch: { ...watch, newsEvents: followingNews ? undefined : [...webtoonNewsEventKeys] } })}>
+            {followingNews ? <Check size={15} aria-hidden="true"/> : <Plus size={15} aria-hidden="true"/>}{followingNews ? '소식 팔로우 중' : '이 작품 소식 팔로우'}
+          </button>}
+          {href && <a className="button secondary" href={href} target="_blank" rel="noreferrer">작품 열기<ArrowUpRight size={14} aria-hidden="true"/></a>}
         </div>
-        <ProgressAction entry={entry} onProgress={onProgress}/>
-      </li>)}
-    </ul> : <p className="hub-summary-empty">이날 예정된 작품이 없어요. {type === 'webtoon' ? '작품에 연재 요일을 등록해보세요.' : '영화·드라마 카드에서 볼 날짜를 정할 수 있어요.'}</p>}
-    {type === 'webtoon' && <div className="watch-week-links"><a className="text-button muted" href="https://comic.naver.com/webtoon" target="_blank" rel="noreferrer">네이버웹툰</a><a className="text-button muted" href="https://webtoon.kakao.com/" target="_blank" rel="noreferrer">카카오웹툰</a></div>}
-  </section>;
-}
-
-function WatchPlanDialog({ entry, today, onClose, onSave }: {
-  entry: WatchEntry; today: string; onClose: () => void; onSave: (entry: Entry) => boolean;
-}) {
-  function save(plannedDate?: string) {
-    if (onSave({ ...entry, watch: { ...entry.watch, plannedDate } })) onClose();
-  }
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const date = new FormData(event.currentTarget).get('plannedDate');
-    if (isCalendarDay(date)) save(date);
-  }
-  return <Dialog title="감상 예정일" onClose={onClose} className="watch-plan-dialog">
-    <form onSubmit={submit}>
-      <div className="entry-form"><p className="watch-plan-title">{entry.title}</p><label>볼 날짜<input type="date" name="plannedDate" max="9999-12-31" required defaultValue={entry.watch.plannedDate ?? today}/></label></div>
-      <div className="dialog-footer">
-        {entry.watch.plannedDate && <button type="button" className="button secondary" onClick={() => save()}>예정일 지우기</button>}
-        <button type="submit" className="button primary">저장하기</button>
       </div>
-    </form>
+    </div>
+    <div className="dialog-footer">
+      <button type="button" className="button secondary" onClick={() => onDelete(entry)}><Trash2 size={15} aria-hidden="true"/>삭제</button>
+      <button type="button" className="button primary" onClick={() => onEdit(entry)}><Pencil size={15} aria-hidden="true"/>수정</button>
+    </div>
   </Dialog>;
 }
 
@@ -153,61 +170,67 @@ export function HomeWatch({ entries, onEdit }: { entries: Entry[]; onEdit: (entr
   </div>;
 }
 
-export default function WatchHub({ entries, today, type, onTypeChange, onAdd, onEdit, onDelete, onSave, onSaveCovers, onProgress }: {
-  entries: Entry[]; today: string; onAdd: (type: WatchType) => void; onEdit: (entry: Entry) => void; onDelete: (entry: Entry) => void;
+export default function WatchHub({ entries, type, onTypeChange, onAdd, onEdit, onDelete, onSave, onSaveCovers, onProgress, quickAdd }: {
+  entries: Entry[]; onAdd: (type: WatchType) => void; onEdit: (entry: Entry) => void; onDelete: (entry: Entry) => void;
   type: WatchType | 'all'; onTypeChange: (type: WatchType | 'all') => void;
   onSave: (entry: Entry) => boolean; onSaveCovers: (entries: WatchEntry[], message: string) => boolean;
-  onProgress: (entry: WatchEntry) => void;
+  onProgress: (entry: WatchEntry) => void; quickAdd: ReactNode;
 }) {
-  const [status, setStatus] = useState<WatchStatus | 'all'>('all');
   const [query, setQuery] = useState('');
   const [linkedId, setLinkedId] = useState<string | null>(null);
-  const [planId, setPlanId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<WatchStatus | null>(null);
   const [coverDialog, setCoverDialog] = useState(false);
   useEffect(() => { setLinkedId(new URLSearchParams(window.location.search).get('work')); }, []);
   const collection = entries.filter(isWatchEntry).sort((a, b) => Date.parse(b.watch.updatedAt) - Date.parse(a.watch.updatedAt));
-  const browsing = type === 'all' && status === 'all' && !query.trim();
   const linked = linkedId ? collection.find(entry => entry.id === linkedId) : undefined;
-  const featured = browsing ? linked ?? watchingNow(collection)[0] : undefined;
-  const planEntry = collection.find(item => item.id === planId && item.watch.type !== 'webtoon' && item.watch.status !== 'completed');
-  const onPlan = (entry: WatchEntry) => setPlanId(entry.id);
-  const matches = collection.filter(item => (type === 'all' || item.watch.type === type) && (status === 'all' || item.watch.status === status) &&
-    matchesSearch([item.title, item.detail, watchTypes[item.watch.type], item.watch.webtoonCatalog?.platform ?? '', item.watch.webtoonCatalog?.creator ?? ''], searchTerms(query)));
-  const lists = status === 'all' ? ['watching', 'planned', 'completed'] as const : [status];
+  const selected = selectedId ? collection.find(entry => entry.id === selectedId) : undefined;
+  const terms = searchTerms(query);
+  const matches = collection.filter(item => (type === 'all' || item.watch.type === type) &&
+    matchesSearch([item.title, item.detail, watchTypes[item.watch.type], item.watch.webtoonCatalog?.platform ?? '', item.watch.webtoonCatalog?.creator ?? ''], terms));
   const needsCover = type === 'webtoon' && collection.some(entry => entry.watch.type === 'webtoon' && !entry.watch.webtoonCover);
 
+  function openAction(action: (entry: Entry) => void, entry: Entry) {
+    setSelectedId(null);
+    setExpanded(null);
+    action(entry);
+  }
+
   return <div className="watch-hub">
-    {linkedId && !linked && <p className="watch-feedback" role="status">연결된 작품 기록을 찾을 수 없어요.</p>}
-    {featured && linked && <WatchItem entry={featured} onEdit={onEdit} onSave={onSave} onDelete={onDelete} onProgress={onProgress} onPlan={onPlan} highlight="news"/>}
-    <div className="watch-toolbar">
-      <div className="tabs" role="group" aria-label="작품 종류">
-        <button type="button" aria-pressed={type === 'all'} className={type === 'all' ? 'selected' : ''} onClick={() => onTypeChange('all')}>전체</button>
-        {types.map(value => <button key={value} type="button" aria-pressed={type === value} className={type === value ? 'selected' : ''} onClick={() => onTypeChange(value)}>{watchTypes[value]}</button>)}
+    <header className="watch-heading">
+      <p>취미 / 작품</p>
+      <h1>작품 보관함</h1>
+      <div className="watch-heading-actions">
+        {type !== 'webtoon' && <details className="watch-quick-add"><summary className="button secondary">바로 추가</summary>{quickAdd}</details>}
+        <button type="button" className="button primary watch-add" aria-haspopup="dialog" onClick={() => onAdd(type === 'all' ? 'movie' : type)}><Plus size={16} aria-hidden="true"/>작품 추가</button>
       </div>
-      <label className="watch-search"><Search size={15} aria-hidden="true"/><input type="search" aria-label="내 작품 검색" placeholder="내 작품 검색" value={query} onChange={event => setQuery(event.target.value)}/></label>
-      <select aria-label="감상 상태" value={status} onChange={event => setStatus(event.target.value as typeof status)}>
-        <option value="all">모든 상태</option>{statuses.map(value => <option key={value} value={value}>{watchStatuses[value]}</option>)}
-      </select>
-      <button type="button" className="button primary" onClick={() => onAdd(type === 'all' ? 'movie' : type)}><Plus size={16}/>{type === 'webtoon' ? '웹툰 추가' : '작품 추가'}</button>
-      {needsCover && <button type="button" className="button secondary" onClick={() => setCoverDialog(true)}>빈 표지 채우기</button>}
-    </div>
-    {status === 'all' && !query.trim() && <WatchWeek entries={matches} today={today} type={type} onEdit={onEdit} onProgress={onProgress}/>}
-    {featured && !linked && <WatchItem entry={featured} onEdit={onEdit} onSave={onSave} onDelete={onDelete} onProgress={onProgress} onPlan={onPlan} highlight="continue"/>}
+      <div className="watch-segments watch-type-filter" role="group" aria-label="작품 종류">
+        <button type="button" aria-pressed={type === 'all'} onClick={() => onTypeChange('all')}>전체</button>
+        {types.map(value => <button key={value} type="button" aria-pressed={type === value} onClick={() => onTypeChange(value)}>{watchTypes[value]}</button>)}
+      </div>
+      <label className="watch-library-search"><Search size={16} aria-hidden="true"/><input type="search" aria-label="내 작품 검색" placeholder="내 작품 검색" value={query} onChange={event => setQuery(event.target.value)}/></label>
+      {needsCover && <button type="button" className="button secondary watch-cover-manager" onClick={() => setCoverDialog(true)}>빈 표지 채우기</button>}
+    </header>
+    {linked && <button type="button" className="watch-news-link" aria-haspopup="dialog" onClick={() => setSelectedId(linked.id)}><span>뉴스에서 연 작품</span><strong>{linked.title}</strong><ChevronRight size={16} aria-hidden="true"/></button>}
+    {linkedId && !linked && <p className="watch-feedback" role="status">연결된 작품 기록을 찾을 수 없어요.</p>}
     {matches.length === 0 && <section className="watch-empty panel">
       <Clapperboard size={28} aria-hidden="true"/>
       <h2>{collection.length ? '조건에 맞는 작품이 없어요' : '보고 싶은 작품부터 모아보세요'}</h2>
-      {!collection.length && <p>영화·드라마·웹툰을 저장하고, 본 회차와 감상을 남길 수 있어요.</p>}
+      {!collection.length && <p>영화·드라마·웹툰을 저장하고, 본 회차와 감상을 남겨보세요.</p>}
     </section>}
-    {lists.map(group => {
-      const items = matches.filter(item => item.watch.status === group && item.id !== featured?.id);
-      return items.length > 0 && <section className="watch-list" key={group} aria-label={watchStatuses[group]}>
-        <h2>{watchStatuses[group]} <span>{items.length}</span></h2>
-        <div>{items.map(entry => <WatchItem entry={entry} key={entry.id} onEdit={onEdit} onSave={onSave} onDelete={onDelete} onProgress={onProgress} onPlan={onPlan}/>)}</div>
-      </section>;
+    {watchGroups.map(group => {
+      const items = matches.filter(item => item.watch.status === group);
+      return items.length > 0 && <WatchShelf key={`${type}:${query}:${group}`} group={group} items={items} onOpen={setSelectedId} onMore={() => setExpanded(group)}/>;
     })}
     {collection.some(item => item.watch.catalog) && <TmdbCredit/>}
     {collection.some(item => item.watch.webtoonCover || item.watch.webtoonCatalog) && <KmasCredit/>}
-    {planEntry && <WatchPlanDialog key={planEntry.id} entry={planEntry} today={today} onClose={() => setPlanId(null)} onSave={onSave}/>}
+    {expanded && <Dialog title={`${expanded === 'completed' ? '감상 완료' : watchStatuses[expanded]} 작품`} className="watch-all-dialog" onClose={() => setExpanded(null)} focusField={false}>
+      <ul className="watch-all-grid">
+        {matches.filter(item => item.watch.status === expanded).map(entry => <li key={entry.id}><WatchTile entry={entry} onOpen={() => setSelectedId(entry.id)}/></li>)}
+      </ul>
+    </Dialog>}
+    {selected && <WatchDetails key={selected.id} entry={selected} onClose={() => setSelectedId(null)}
+      onEdit={entry => openAction(onEdit, entry)} onDelete={entry => openAction(onDelete, entry)} onSave={onSave} onProgress={onProgress}/>}
     {coverDialog && <WebtoonCovers entries={collection} onClose={() => setCoverDialog(false)} onSave={onSaveCovers}/>}
   </div>;
 }
@@ -218,6 +241,7 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
   const old = entry?.watch;
   const [type, setType] = useState<WatchType>(old?.type ?? defaultType);
   const [status, setStatus] = useState<WatchStatus>(old?.status ?? 'planned');
+  const [rating, setRating] = useState(old?.rating);
   const [title, setTitle] = useState(entry?.title ?? '');
   const [url, setUrl] = useState(entry?.url ?? '');
   const [catalog, setCatalog] = useState(old?.catalog);
@@ -225,17 +249,20 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
   const [webtoonCover, setWebtoonCover] = useState(old?.webtoonCover);
   const [items, setItems] = useState<WatchCatalogItem[]>([]);
   const [webtoonItems, setWebtoonItems] = useState<WebtoonCandidate[]>([]);
+  const [selectedResult, setSelectedResult] = useState<WatchCatalogItem | WebtoonCandidate>();
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [manual, setManual] = useState(false);
   const request = useRef<AbortController | null>(null);
+  const details = useRef<HTMLDetailsElement>(null);
   useEffect(() => () => request.current?.abort(), []);
 
   function clearSearch() {
     request.current?.abort();
     setItems([]);
     setWebtoonItems([]);
+    setSelectedResult(undefined);
     setBusy(false);
     setMessage('');
   }
@@ -274,10 +301,10 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
 
   function select(item: WatchCatalogItem) {
     setTitle(item.title);
+    if (!url.trim() || (catalog && url === tmdbTitle(type, catalog))) setUrl(tmdbTitle(type, item));
     setCatalog(item);
-    if (!url.trim() || (old?.catalog && url === tmdbTitle(old.type, old.catalog))) setUrl(tmdbTitle(type, item));
-    setItems([]);
-    setMessage('TMDB 작품 정보를 적용했어요.');
+    setSelectedResult(item);
+    setError('');
   }
 
   function selectWebtoon(item: WebtoonCandidate) {
@@ -288,14 +315,14 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
     setTitle(item.title);
     setWebtoonCatalog(item.catalog);
     setWebtoonCover(item.cover ?? (sameRecord ? webtoonCover : undefined));
-    setWebtoonItems([]);
+    setSelectedResult(item);
     setError('');
-    setMessage('만화규장각 작품 정보를 적용했어요.');
   }
 
   function unlinkWebtoon() {
     setWebtoonCatalog(undefined);
     setWebtoonCover(undefined);
+    setSelectedResult(undefined);
     setMessage('');
   }
 
@@ -303,7 +330,11 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
     event.preventDefault();
     const name = title.trim(), link = safeUrl(url.trim());
     if (!name) { setError('작품 제목을 입력해주세요.'); return; }
-    if (url.trim() && !link) { setError('http:// 또는 https:// 주소를 입력해주세요.'); return; }
+    if (url.trim() && !link) {
+      if (details.current) details.current.open = true;
+      setError('http:// 또는 https:// 주소를 입력해주세요.');
+      return;
+    }
     if (type === 'webtoon' && webtoonCatalog && JSON.stringify(webtoonCatalog) !== JSON.stringify(old?.webtoonCatalog) &&
       existingWebtoon(entries, { title: name, catalog: webtoonCatalog }, entry?.id)) {
       setError('이미 보관함에 있는 웹툰이에요. 기존 기록을 열어주세요.');
@@ -318,65 +349,126 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
     const updatedAt = new Date().toISOString();
     if (!onSave({ id: entry?.id ?? crypto.randomUUID(), kind: 'watch', title: name, detail: String(form.get('detail') ?? '').trim(),
       category: '', status: '', url: link, date: '', done: false, createdAt: entry?.createdAt ?? updatedAt,
-      watch: { type, status, catalog, updatedAt, progress: optionalNumber('progress'), season: optionalNumber('season'), rating: optionalNumber('rating'), weekday: optionalNumber('weekday'),
+      watch: { type, status, catalog, updatedAt, progress: optionalNumber('progress'), season: optionalNumber('season'), rating, weekday: optionalNumber('weekday'),
         ...(type !== 'webtoon' && plannedDate && { plannedDate }),
         ...(type === 'webtoon' && newsEvents.length > 0 && { newsEvents }),
         ...(type === 'webtoon' && webtoonCover && { webtoonCover }),
         ...(type === 'webtoon' && webtoonCatalog && { webtoonCatalog }) } })) setError('작품을 저장하지 못했어요. 다시 시도해주세요.');
   }
 
-  return <Dialog title={entry ? '작품 수정' : defaultType === 'webtoon' ? '웹툰 추가' : '작품 추가'} onClose={onClose}
-    className={type === 'webtoon' ? 'watch-dialog webtoon-add-dialog' : 'watch-dialog'}>
+  return <Dialog title={entry ? '작품 수정' : '작품 추가'} onClose={onClose} className="watch-editor-dialog" focusField={false}>
     <form onSubmit={submit}><div className="entry-form">
-      <div className="form-two-columns"><label>종류<select value={type} onChange={event => {
-        const nextType = event.target.value as WatchType;
-        if (catalog && url === tmdbTitle(type, catalog)) setUrl('');
-        setCatalog(undefined); clearSearch(); setType(nextType);
-      }}>{types.map(value => <option key={value} value={value}>{watchTypes[value]}</option>)}</select></label>
-      <label>상태<select value={status} onChange={event => setStatus(event.target.value as WatchStatus)}>{statuses.map(value => <option key={value} value={value}>{watchStatuses[value]}</option>)}</select></label></div>
+      <fieldset className="watch-editor-group">
+        <legend>{entry ? '작품 종류' : '어떤 작품을 추가할까요?'}</legend>
+        <div className="watch-segments">
+          {types.map(value => <button key={value} type="button" aria-pressed={type === value} onClick={() => {
+            if (type === value) return;
+            if (catalog && url === tmdbTitle(type, catalog)) setUrl('');
+            setCatalog(undefined);
+            clearSearch();
+            setType(value);
+          }}>{watchTypes[value]}</button>)}
+        </div>
+      </fieldset>
       <div className="watch-title-fields"><label>작품 제목 <input required maxLength={200} value={title} onChange={event => { clearSearch(); setTitle(event.target.value); }}
-        onKeyDown={event => { if (type === 'webtoon' && event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); void search(); } }}/></label>
-        <button type="button" className="button secondary" disabled={busy || !title.trim() || (type !== 'webtoon' && manual)} onClick={() => void search()}><Search size={15} aria-hidden="true"/>{busy ? '검색 중' : type === 'webtoon' ? '만화규장각 검색' : 'TMDB 검색'}</button>
+        onKeyDown={event => {
+          if (event.key === 'Enter' && !event.nativeEvent.isComposing && (type === 'webtoon' || !manual)) {
+            event.preventDefault();
+            void search();
+          }
+        }}/></label>
+        <button type="button" className="button secondary" aria-label={busy ? '검색 중' : type === 'webtoon' ? '만화규장각 검색' : 'TMDB 검색'}
+          disabled={busy || !title.trim() || (type !== 'webtoon' && manual)} onClick={() => void search()}><Search size={16} aria-hidden="true"/>{busy ? '검색 중' : '검색'}</button>
       </div>
       {message && <p className="watch-feedback" role="status">{message}</p>}
       {manual && type !== 'webtoon' && <a className="text-button blue" target="_blank" rel="noreferrer" href={`https://www.themoviedb.org/search?${new URLSearchParams({ query: title.trim(), language: 'ko-KR' })}`}>TMDB에서 검색<ArrowUpRight size={13}/></a>}
-      {!!items.length && <ul className="watch-search-results" aria-label="TMDB 검색 결과">{items.map(item => <li key={item.id}><button type="button" onClick={() => select(item)}>{item.title}{item.year && ` · ${item.year}`}<Plus size={14}/></button></li>)}</ul>}
-      {type === 'webtoon' && webtoonItems.length > 0 && <ul className="watch-search-results webtoon-search-results" aria-label="만화규장각 검색 결과">
+      {items.length > 0 && <WatchSearchResults source="TMDB" count={items.length}>
+        {items.map(item => <li key={item.id}><WatchCandidate title={item.title} info={item.year} selected={item === selectedResult} onSelect={() => select(item)}>
+          <Cover type={type} title="" image={watchPosterUrl(item.posterPath)}/>
+        </WatchCandidate></li>)}
+      </WatchSearchResults>}
+      {webtoonItems.length > 0 && <WatchSearchResults source="만화규장각" count={webtoonItems.length}>
         {webtoonItems.map((item, index) => {
-          const duplicate = existingWebtoon(entries, item, entry?.id);
-          return <li key={item.catalog.id ?? index}><button type="button" disabled={Boolean(duplicate)} onClick={() => selectWebtoon(item)}>
+          const duplicate = Boolean(existingWebtoon(entries, item, entry?.id));
+          const info = [item.catalog.platform || '플랫폼 미등록', item.catalog.creator, duplicate ? '이미 등록됨' : ''].filter(Boolean).join(' · ');
+          return <li key={item.catalog.id ?? index}><WatchCandidate title={item.title} info={info} selected={item === selectedResult}
+            disabled={duplicate} onSelect={() => selectWebtoon(item)}>
             <WebtoonCandidateImage cover={item.cover}/>
-            <span className="webtoon-option-title"><strong>{item.title}</strong>
-              <small>{[item.catalog.platform || '플랫폼 미등록', item.catalog.creator, duplicate ? '이미 등록됨' : ''].filter(Boolean).join(' · ')}</small>
-            </span>
-            {!duplicate && <Plus size={15} aria-hidden="true"/>}
-          </button></li>;
+          </WatchCandidate></li>;
         })}
-      </ul>}
-      {type === 'webtoon' && (webtoonCatalog || webtoonCover) && <div className="webtoon-selected">
+      </WatchSearchResults>}
+      {type === 'webtoon' && !webtoonItems.length && (webtoonCatalog || webtoonCover) && <div className="webtoon-selected">
         <WebtoonCandidateImage key={webtoonCover?.imageUrl} cover={webtoonCover} saved={old?.webtoonCover?.imageUrl === webtoonCover?.imageUrl}/>
         <span className="webtoon-option-title"><strong>만화규장각 {webtoonCatalog ? '연결됨' : '표지'}</strong>
           <small>{[webtoonCatalog?.platform, webtoonCatalog?.creator].filter(Boolean).join(' · ')}</small></span>
         <button type="button" className="text-button muted" onClick={unlinkWebtoon}>{webtoonCatalog ? '연결 해제' : '표지 제거'}</button>
       </div>}
-      <div className="form-two-columns" key={type}>
-        {type === 'tv' && <label>시즌<input name="season" type="number" min={1} max={999} defaultValue={old?.type === type ? old.season : undefined}/></label>}
-        {type !== 'movie' && <label>마지막으로 본 회차<input name="progress" type="number" min={0} max={99999} defaultValue={old?.type === type ? old.progress : undefined}/></label>}
-        {type === 'webtoon' && <label>연재 요일<select name="weekday" defaultValue={old?.type === type ? old.weekday ?? '' : ''}><option value="">미지정</option>{watchDays.map((day, index) => <option key={day} value={index}>{day}요일</option>)}</select></label>}
-        {type !== 'webtoon' && <label>감상 예정일 (선택)<input type="date" name="plannedDate" defaultValue={old?.plannedDate}/></label>}
-        <label>별점<select name="rating" defaultValue={old?.rating ?? ''}><option value="">미평가</option>{[5, 4, 3, 2, 1, 0].map(value => <option key={value} value={value}>{value}점</option>)}</select></label>
-      </div>
-      {type === 'webtoon' && <fieldset className="watch-news-settings">
-        <legend>관심 뉴스에 받을 소식</legend>
-        <div>{webtoonNewsEventKeys.map(event => <label key={event}>
-          <input type="checkbox" name="newsEvents" value={event} defaultChecked={old?.newsEvents?.includes(event)}/>{webtoonNewsEvents[event]}
-        </label>)}</div>
-      </fieldset>}
-      <label>{type === 'webtoon' ? '공식 작품 링크' : '작품 링크'} <input type="url" maxLength={2000} placeholder="https://" value={url} onChange={event => setUrl(event.target.value)}/></label>
-      <label>감상 메모<textarea name="detail" maxLength={10000} rows={3} defaultValue={entry?.detail}/></label>
+      <fieldset className="watch-editor-group">
+        <legend>감상 상태</legend>
+        <div className="watch-state-options">{statuses.map(value => <button key={value} type="button" aria-pressed={status === value} onClick={() => setStatus(value)}>{watchStatuses[value]}</button>)}</div>
+      </fieldset>
+      <WatchRating rating={rating} onChange={setRating}/>
+      <details className="watch-editor-details" ref={details} onInvalidCapture={() => { if (details.current) details.current.open = true; }}>
+        <summary><span>상세 설정</span><small>{type === 'webtoon' ? '회차 · 연재 요일 · 소식 · 메모' : '감상 예정일 · 링크 · 메모'}</small><ChevronDown size={15} aria-hidden="true"/></summary>
+        <div className="watch-editor-fields">
+          <div className="watch-editor-field-grid" key={type}>
+            {type === 'tv' && <label>시즌<input name="season" type="number" min={1} max={999} defaultValue={old?.type === type ? old.season : undefined}/></label>}
+            {type !== 'movie' && <label>마지막으로 본 회차<input name="progress" type="number" min={0} max={99999} defaultValue={old?.type === type ? old.progress : undefined}/></label>}
+            {type === 'webtoon' && <label>연재 요일<select name="weekday" defaultValue={old?.type === type ? old.weekday ?? '' : ''}><option value="">미지정</option>{watchDays.map((day, index) => <option key={day} value={index}>{day}요일</option>)}</select></label>}
+            {type !== 'webtoon' && <label>감상 예정일 (선택)<input type="date" name="plannedDate" max="9999-12-31" defaultValue={old?.plannedDate}/></label>}
+          </div>
+          {type === 'webtoon' && <fieldset className="watch-news-settings">
+            <legend>관심 뉴스에 받을 소식</legend>
+            <div>{webtoonNewsEventKeys.map(event => <label key={event}>
+              <input type="checkbox" name="newsEvents" value={event} defaultChecked={old?.newsEvents?.includes(event)}/>{webtoonNewsEvents[event]}
+            </label>)}</div>
+          </fieldset>}
+          <label>{type === 'webtoon' ? '공식 작품 링크' : '작품 링크'} <input type="url" maxLength={2000} placeholder="https://" value={url} onChange={event => setUrl(event.target.value)}/></label>
+          <label>감상 메모<textarea name="detail" maxLength={10000} rows={3} defaultValue={entry?.detail}/></label>
+        </div>
+      </details>
       {error && <p role="alert" className="form-error">{error}</p>}
       {(catalog || items.length > 0) && <TmdbCredit/>}
       {type === 'webtoon' && (webtoonCatalog || webtoonCover || webtoonItems.length > 0) && <KmasCredit/>}
-    </div><div className="dialog-footer"><button type="button" className="button secondary" onClick={onClose}>취소</button><button type="submit" className="button primary"><Check size={15}/>저장하기</button></div></form>
+    </div><div className="dialog-footer"><button type="button" className="button secondary" onClick={onClose}>취소</button><button type="submit" className="button primary">{entry ? '변경사항 저장' : '보관함에 저장'}</button></div></form>
   </Dialog>;
+}
+
+function WatchSearchResults({ source, count, children }: { source: string; count: number; children: ReactNode }) {
+  return <section className="watch-editor-results" aria-label={`${source} 검색 결과`}>
+    <header><h3>{source} 검색 결과</h3><span role="status">{count}개</span></header>
+    <ul>{children}</ul>
+  </section>;
+}
+
+function WatchCandidate({ title, info, selected, disabled, children, onSelect }: {
+  title: string; info?: string; selected: boolean; disabled?: boolean; children: ReactNode; onSelect: () => void;
+}) {
+  return <button type="button" className="watch-candidate" aria-pressed={selected} disabled={disabled} onClick={onSelect}>
+    {children}
+    {selected && <span className="watch-candidate-selected">선택됨</span>}
+    <strong>{title}</strong>
+    {info && <small>{info}</small>}
+  </button>;
+}
+
+const ratingSteps = Array.from({ length: 11 }, (_, index) => index / 2);
+
+function WatchRating({ rating, onChange }: { rating?: number; onChange: (value: number | undefined) => void }) {
+  return <fieldset className="watch-editor-group watch-rating">
+    <legend>내 별점 <small>선택 사항 · 0.5점 단위</small></legend>
+    <div className="watch-rating-preview">
+      <span className="watch-rating-stars" aria-hidden="true">
+        {[1, 2, 3, 4, 5].map(index => <span key={index}>
+          <Star size={23} fill={(rating ?? 0) >= index ? 'currentColor' : 'none'}/>
+          {rating === index - .5 && <StarHalf size={23} fill="currentColor"/>}
+        </span>)}
+      </span>
+      <output aria-live="polite">{rating === undefined ? '미평가' : `${rating.toFixed(1)} / 5`}</output>
+      <button type="button" aria-label="별점 지우기" disabled={rating === undefined} onClick={() => onChange(undefined)}>지우기</button>
+    </div>
+    <div className="watch-rating-options">
+      {ratingSteps.map(value => <button key={value} type="button" aria-label={`${value}점`} aria-pressed={value === rating} onClick={() => onChange(value)}>{value.toFixed(1)}</button>)}
+    </div>
+  </fieldset>;
 }

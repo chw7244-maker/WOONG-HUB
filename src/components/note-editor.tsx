@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { ChevronDown, ChevronLeft, SlidersHorizontal } from 'lucide-react';
 import { noteCategories, noteDraftKey, noteFields, noteNeedsCopy, parseNoteDraft, sameNote, type NoteFields } from '@/lib/note-draft';
 import { safeUrl, type Entry } from '@/lib/store';
 import Dialog from './dialog';
+import { useEditorViewport } from './editor-viewport';
 
 export default function NoteEditor({ userId, entry, latest, onClose, onSave }: {
   userId: string | null; entry?: Entry; latest?: Entry; onClose: () => void; onSave: (entry: Entry) => boolean;
@@ -18,25 +19,12 @@ export default function NoteEditor({ userId, entry, latest, onClose, onSave }: {
   const [draftFailed, setDraftFailed] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
   const [error, setError] = useState('');
-  const [viewport, setViewport] = useState<{ height: number; top: number } | null>(null);
+  const style = useEditorViewport();
   const details = useRef<HTMLDetailsElement>(null);
   const titleInput = useRef<HTMLInputElement>(null);
   const urlInput = useRef<HTMLInputElement>(null);
   const dirty = !sameNote(base, fields);
   const copy = noteNeedsCopy(entry?.id, base, latest);
-
-  useEffect(() => {
-    const view = window.visualViewport;
-    if (!view) return;
-    const update = () => setViewport({ height: view.height, top: view.offsetTop });
-    update();
-    view.addEventListener('resize', update);
-    view.addEventListener('scroll', update);
-    return () => {
-      view.removeEventListener('resize', update);
-      view.removeEventListener('scroll', update);
-    };
-  }, []);
 
   function clearDraft() {
     if (key) localStorage.removeItem(key);
@@ -90,7 +78,6 @@ export default function NoteEditor({ userId, entry, latest, onClose, onSave }: {
     }
   }
 
-  const style = viewport ? { '--hub-note-height': `${viewport.height}px`, '--hub-note-top': `${viewport.top}px` } as CSSProperties : undefined;
   return <>
     <Dialog title={entry ? '메모 수정' : '새 메모'} onClose={close} className="hub-note-dialog"
       backdropClassName="hub-note-backdrop" backdropStyle={style} focusField={false} header={null}>

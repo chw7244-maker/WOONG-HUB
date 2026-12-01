@@ -21,15 +21,17 @@ import CalendarHub, { useCalendarSnapshot } from './calendar-hub';
 import HubNavigation from './hub-navigation';
 import WeekBoard, { HomeHero, HomeTasks } from './home-dashboard';
 import NoteEditor from './note-editor';
+import WorkEditor from './work-editor';
+import WorkHub from './work-hub';
 import { HomeMusic } from './hobby-highlights';
-import RecordList from './record-list';
 import { dashboardEvents, pinnedSetup, recentListeningGear } from '@/lib/home-dashboard';
 import ConnectionSettings from './connection-settings';
 import Dialog from './dialog';
 import { isSetup } from '@/lib/audio';
 import { useHubSync } from './sync-provider';
 import { CloudStorageSettings, SyncIndicator, SyncNotice } from './sync-status';
-import { type Entry, type HubData, type Kind, validateData, todayKST, koreanDate, safeUrl, mediaWidgets, mediaWidgetVisible, homeSections, newWidgets } from '@/lib/store';
+import { type Entry, type HubData, type Kind, type WorkType, validateData, todayKST, koreanDate, safeUrl, mediaWidgets, mediaWidgetVisible, homeSections, newWidgets } from '@/lib/store';
+import { initialWorkView, revealWorkRecord, workDraftKey } from '@/lib/work-records';
 import { advanceWatch, isWatchEntry, restoreWatchProgress, watchTypes, type WatchDetails, type WatchEntry, type WatchType } from '@/lib/watch';
 import HobbyLibrary, { HobbyTabs, hobbyOf } from './hobby-library';
 import FootballHub, { HobbyMatch, HomeMatch, useFootball } from './football-hub';
@@ -47,11 +49,10 @@ const details: Record<string,{title:string;description:string;kind?:Kind}> = {
   football:{title:'축구',description:'맨시티 경기 일정과 프리미어리그 순위표'},
   calendar:{title:'캘린더',description:'노션과 구글 일정, 나의 약속을 한곳에서.',kind:'event'},
   library:{title:'기록',description:'메모, 할 일과 북마크',kind:'note'},
-  work:{title:'업무',description:'업무 기록과 자주 쓰는 도구',kind:'work'},
   settings:{title:'설정',description:'내 일상에 맞게, 나만의 HUB를 가꾸세요.'}
 };
 const kindLabels: Record<Kind,string> = {todo:'할 일',note:'메모',bookmark:'북마크',audio:'오디오 장비',games:'게임',music:'앨범',event:'일정',work:'업무 기록',watch:'작품'};
-const categories: Partial<Record<Kind,string[]>> = {audio:['이어폰','헤드폰','DAP','DAC · 앰프','케이블 · 이어팁','기타'],games:['PC','PlayStation','Nintendo','Xbox','모바일','기타'],music:['디지털','FLAC','CD','LP','스트리밍'],bookmark:['일상','오디오','게임','음악','업무','기사'],note:['일상','아이디어','취미','업무'],work:['업무','매출','광고','기타']};
+const categories: Partial<Record<Kind,string[]>> = {audio:['이어폰','헤드폰','DAP','DAC · 앰프','케이블 · 이어팁','기타'],games:['PC','PlayStation','Nintendo','Xbox','모바일','기타'],music:['디지털','FLAC','CD','LP','스트리밍'],bookmark:['일상','오디오','게임','음악','업무','기사'],note:['일상','아이디어','취미','업무']};
 const statuses: Partial<Record<Kind,string[]>> = {audio:['보유 중','위시리스트','판매 완료'],games:['플레이 예정','플레이 중','완료','위시리스트'],music:['컬렉션','위시리스트']};
 const shortcuts = [
   {title:'뉴스 허브',subtitle:'나의 새로운 읽을거리',url:'/news/',icon:Newspaper,color:'blue'},
@@ -71,7 +72,8 @@ export default function Hub({section}:{section:string}) {
   const [now,setNow]=useState<Date|null>(null);
   const [quickAddOpen,setQuickAddOpen]=useState(false);
   const [toast,setToast]=useState<HubToast|null>(null);
-  const [modal,setModal]=useState<{kind:Kind;entry?:Entry;watchType?:WatchType}|null>(null),[searchOpen,setSearchOpen]=useState(false),[query,setQuery]=useState(''),[libraryTab,setLibraryTab]=useState<Kind>('note'),[filter,setFilter]=useState('전체'),[pendingImport,setPendingImport]=useState<HubData|null>(null),[deleteEntry,setDeleteEntry]=useState<Entry|null>(null),[notificationOpen,setNotificationOpen]=useState(false),[editWidgets,setEditWidgets]=useState(false);
+  const [modal,setModal]=useState<{kind:Kind;entry?:Entry;watchType?:WatchType;workType?:WorkType;workCategory?:string}|null>(null),[searchOpen,setSearchOpen]=useState(false),[query,setQuery]=useState(''),[pendingImport,setPendingImport]=useState<HubData|null>(null),[deleteEntry,setDeleteEntry]=useState<Entry|null>(null),[notificationOpen,setNotificationOpen]=useState(false),[editWidgets,setEditWidgets]=useState(false);
+  const [workView,setWorkView]=useState(initialWorkView);
   const fileRef=useRef<HTMLInputElement>(null);
   useEffect(()=>{
     const refresh=()=>setNow(new Date());
@@ -82,14 +84,8 @@ export default function Hub({section}:{section:string}) {
     return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',resume);};
   },[]);
   useEffect(()=>{if(!ready)return;document.documentElement.dataset.theme=data.preferences.theme;rememberTheme(data.preferences.theme);const color=getComputedStyle(document.documentElement).getPropertyValue('--theme-color').trim();if(color)document.querySelector('meta[name="theme-color"]')?.setAttribute('content',color);},[ready,data.preferences.theme]);
-  useEffect(()=>{setToast(null);},[sync.userId]);
+  useEffect(()=>{setToast(null);setWorkView(initialWorkView);},[sync.userId]);
   useEffect(()=>{if(!toast)return;const t=setTimeout(()=>setToast(null),toast.undo||toast.revert||toast.revertMany?12000:4500);return()=>clearTimeout(t);},[toast]);
-  useEffect(()=>{setFilter('전체');},[section]);
-  useEffect(()=>{
-    if(section!=='library')return;
-    const tab=new URLSearchParams(window.location.search).get('tab');
-    if(tab==='note'||tab==='todo'||tab==='bookmark')setLibraryTab(tab);
-  },[section]);
   useEffect(()=>{const handle=(event:KeyboardEvent)=>{if(document.querySelector('[role="dialog"]'))return;if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='k'){event.preventDefault();setSearchOpen(true);}if(event.key==='Escape')setNotificationOpen(false);};document.addEventListener('keydown',handle);return()=>document.removeEventListener('keydown',handle);},[]);
   function persist(next:HubData) {return sync.client.change(next);}
   function notify(message:string){setToast({message});}
@@ -105,6 +101,11 @@ export default function Hub({section}:{section:string}) {
     if(!persist({...data,entries:exists?data.entries.map(e=>e.id===entry.id?entry:e):[entry,...data.entries]}))return false;
     setModal(null);
     setToast(feedback??{message:`${entry.music?.type==='playlist'?'플레이리스트':kindLabels[entry.kind]} ${exists?'수정했어요':'기록했어요'}`});
+    return true;
+  }
+  function saveWork(entry:Entry){
+    if(!save(entry,{message:'업무 기록을 저장했어요.'}))return false;
+    if(section==='work')setWorkView(view=>revealWorkRecord(view,entry));
     return true;
   }
   function recordWatchProgress(entry:WatchEntry){
@@ -156,7 +157,15 @@ export default function Hub({section}:{section:string}) {
     else notify('기록이 다시 바뀌어 되돌릴 수 없어요.');
   }
   function toggle(e:Entry){persist({...data,entries:data.entries.map(x=>x.id===e.id?{...x,done:!x.done}:x)});}
-  function remove(){if(deleteEntry&&persist({...data,entries:data.entries.filter(e=>e.id!==deleteEntry.id)})){setDeleteEntry(null);notify('기록을 삭제했어요.');}}
+  function remove(){
+    if(!deleteEntry || !persist({...data,entries:data.entries.filter(e=>e.id!==deleteEntry.id)}))return;
+    if(deleteEntry.kind==='work'&&sync.userId){
+      try{localStorage.removeItem(workDraftKey(sync.userId,deleteEntry.id));}catch{ /* The record is already deleted. */ }
+    }
+    if(modal?.entry?.id===deleteEntry.id)setModal(null);
+    setDeleteEntry(null);
+    notify('기록을 삭제했어요.');
+  }
   function preference(update:Partial<HubData['preferences']>){persist({...data,preferences:{...data.preferences,...update}});}
   function toggleHobbyFavorite(id:string){
     const favoriteIds=new Set(data.preferences.hobbyFavoriteIds);
@@ -200,9 +209,9 @@ export default function Hub({section}:{section:string}) {
   async function importFile(file?:File){if(!file)return;try{if(file.size>10*1024*1024)throw new Error('10MB 이하의 백업 파일을 선택해주세요.');setPendingImport(validateData(JSON.parse(await file.text())));}catch(e){notify(e instanceof Error?e.message:'백업을 읽지 못했어요.');}if(fileRef.current)fileRef.current.value='';}
   const gameSection=section==='games'||section==='steam'||section==='xbox'?section:null;
   const currentInfo=details[section];
-  const activeKind:Kind=section==='library'?libraryTab:currentInfo?.kind??'note';
-  const workFilters=['전체',...new Set([...(categories.work??[]),...entries('work').map(e=>e.category).filter(Boolean)])];
-  const sectionEntries=entries(activeKind).filter(e=>filter==='전체'||e.status===filter||e.category===filter).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+  const activeKind:Kind=currentInfo?.kind??'note';
+  const workEntries=section==='work'||modal?.kind==='work'
+    ? entries('work').sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt)) : [];
   const widgetsEditor=<HomeWidgetControls order={homeOrder} visible={visible} onToggle={toggleWidget} onOrder={order=>preference({homeOrder:order})}/>;
   const openEntry=(entry:Entry)=>setModal({kind:entry.kind,entry});
   const homePanels:Record<string,React.ReactNode>=section==='home'?{
@@ -262,7 +271,7 @@ export default function Hub({section}:{section:string}) {
           <div className="hub-home-panels home-bento">{homeOrder.map(id=><Fragment key={id}>{homePanels[id]}</Fragment>)}</div>
         </>:<>
           {hobbyOf(section)&&<HobbyTabs section={section}/>}
-          {section!=='news'&&section!=='hobbies'&&!gameSection&&<div className="page-heading section-heading"><div><h1>{currentInfo?.title}</h1><p>{section==='music'&&entries('music').length&&today?musicSummary(entries('music'),today):currentInfo?.description}</p></div>{section==='watch'?<WatchQuickAdd entries={entries('watch')} onAdd={quickAdd}/>:section==='music'?<AlbumQuickAdd entries={entries('music')} onAdd={quickAdd}/>:null}{currentInfo?.kind&&!['audio','music','calendar','library'].includes(section)&&<button className="button primary" onClick={()=>setModal({kind:activeKind})}><Plus size={15}/>{kindLabels[activeKind]} 추가</button>}</div>}
+          {section!=='news'&&section!=='hobbies'&&section!=='work'&&!gameSection&&<div className="page-heading section-heading"><div><h1>{currentInfo?.title}</h1><p>{section==='music'&&entries('music').length&&today?musicSummary(entries('music'),today):currentInfo?.description}</p></div>{section==='watch'?<WatchQuickAdd entries={entries('watch')} onAdd={quickAdd}/>:section==='music'?<AlbumQuickAdd entries={entries('music')} onAdd={quickAdd}/>:null}{currentInfo?.kind&&!['audio','music','calendar','library'].includes(section)&&<button className="button primary" onClick={()=>setModal({kind:activeKind})}><Plus size={15}/>{kindLabels[activeKind]} 추가</button>}</div>}
           {section==='hobbies'?<HobbyLibrary entries={data.entries} favoriteIds={data.preferences.hobbyFavoriteIds} onFavorite={toggleHobbyFavorite} onOpen={openEntry} match={<HobbyMatch now={now} football={football}/>} setup={selectedSetup}/>:section==='football'?<FootballHub saved={savedFixtureIds} onSave={addFixture}/>:section==='watch'?
             <WatchHub key={sync.userId} entries={entries('watch')} today={today} onProgress={recordWatchProgress}
               onAdd={watchType=>setModal({kind:'watch',watchType})} onEdit={openEntry} onDelete={setDeleteEntry} onSave={save}
@@ -279,17 +288,10 @@ export default function Hub({section}:{section:string}) {
             <input ref={fileRef} hidden type="file" accept=".json,application/json" onChange={e=>importFile(e.target.files?.[0])}/>
             <details className="panel settings-panel integration-settings settings-services"><summary>공개 정보와 기타 서비스<ChevronDown size={16}/></summary>{[{name:'날씨 · Open-Meteo',desc:'선택한 지역의 날씨를 화면을 열 때 조회',state:'API 조회'},{name:'WOONG 뉴스 허브',desc:'공개 매체 RSS 직접 수집 · 읽음 · 스크랩 동기화',state:'연결됨'},{name:'음악 DB · MusicBrainz',desc:'앨범 정보 검색 · 별점과 감상은 직접 기록',state:'API 조회'},{name:'Steam 상점',desc:'상점 링크로 게임 정보 조회 · 플레이 기록은 직접 입력',state:'API 조회'},{name:'개인 서버 저장소',desc:'ChatGPT 로그인 · 사용자별 DB · 기기 간 동기화',state:sync.phase==='synced'?'연결됨':'동기화 확인'},{name:'AI 브리핑 · 가격 알림',desc:'별도 API와 수집 작업 연결 후 제공',state:'연결 전'}].map(x=><div className="integration-row" key={x.name}><div><strong>{x.name}</strong><small>{x.desc}</small></div><span className={`badge ${['API 조회','연결됨'].includes(x.state)?'blue':''}`}>{x.state}</span></div>)}</details>
           </div>:section==='news'?<NewsHub games={entries('games')} documentRevision={sync.revision}/>:section==='audio'?<AudioHub entries={entries('audio')} music={entries('music')} pinned={data.preferences.pinnedAudioSetup} onPin={id=>preference({pinnedAudioSetup:id||undefined})} onAdd={()=>setModal({kind:'audio'})} onEdit={entry=>setModal({kind:'audio',entry})} onDelete={setDeleteEntry} onImport={({added,updated})=>bulkSave([...added,...updated],`CSV에서 ${[added.length?`장비 ${added.length}개를 추가`:'',updated.length?`${updated.length}개를 수정`:''].filter(Boolean).join('하고 ')}했어요.`,true)} onRecategorize={changes=>{const next=new Map(changes.map(change=>[change.id,change.category]));if(persist({...data,entries:data.entries.map(e=>next.has(e.id)?{...e,category:next.get(e.id)!}:e)}))setToast({message:`장비 ${changes.length}개의 분류를 바꿨어요`});}}/>:gameSection?<GamePlatforms key={sync.userId} active={gameSection} entries={entries('games')} onAdd={()=>setModal({kind:'games'})} onEdit={entry=>setModal({kind:'games',entry})} onDelete={setDeleteEntry} onSave={save} onQuickAdd={quickAdd} onQuickSave={quickSave} onBulkSave={bulkSave}/>:section==='local'?<><Link href="/music/" className="text-button muted spotify-back"><ChevronLeft size={14}/>앨범 컬렉션으로 돌아가기</Link><LocalMusic collection={entries('music')} onCollect={quickAdd} onUpdate={quickSave} onUpdateMany={(list,message)=>bulkSave(list,message,true)}/></>:section==='spotify'?<><Link href="/music/" className="text-button muted spotify-back"><ChevronLeft size={14}/>앨범 컬렉션으로 돌아가기</Link><SpotifyAccount detailed collections={entries('music')} onCollect={entity=>setModal({kind:'music',entry:spotifyMusicDraft(entity)})}/></>:section==='music'?<MusicHub onSave={save} entries={entries('music')} onAdd={()=>setModal({kind:'music'})} onEdit={entry=>setModal({kind:'music',entry})} onDelete={setDeleteEntry}/>:section==='calendar'?<CalendarHub calendar={calendar} entries={calendarEntries} matches={matchEvents} onRemoveMatch={removeFixture} today={today} hidden={data.preferences.calendarHiddenSources??[]} onHiddenChange={ids=>preference({calendarHiddenSources:ids})} onAdd={addCalendarEvent} onEdit={entry=>setModal({kind:'event',entry})}/>:<>
-            {section==='library'?<LibraryHub entries={[...entries('note'),...entries('todo'),...entries('bookmark')]} today={today} pinnedId={data.preferences.pinnedNote} onPin={id=>preference({pinnedNote:id})} onAdd={quickAdd} onChange={quickSave} onOpen={entry=>setModal({kind:entry.kind,entry})} onToggle={toggle} onDelete={setDeleteEntry}/>:<>
-            {section==='work'&&<a href={shortcuts[3].url} target="_blank" rel="noreferrer" className="work-tool-link"><BriefcaseBusiness size={20}/><span><strong>스토어 인사이트</strong><small>네이버 매출과 광고 실적</small></span><ArrowUpRight size={16}/></a>}
-            <div className="section-toolbar records-toolbar">
-              <div className="tabs" role="group" aria-label={section==='library'?'기록 종류':'업무 분류'}>
-                {section==='library'?(['note','todo','bookmark'] as const).map(kind=><button key={kind} type="button" aria-pressed={libraryTab===kind} className={libraryTab===kind?'selected':''} onClick={()=>{setLibraryTab(kind);setFilter('전체');}}>{kindLabels[kind]}<span>{entries(kind).length}</span></button>):
-                  workFilters.map(category=><button key={category} type="button" aria-pressed={filter===category} className={filter===category?'selected':''} onClick={()=>setFilter(category)}>{category}</button>)}
-              </div>
-              <span className="record-count">{sectionEntries.length}개의 기록</span>
-            </div>
-            <RecordList entries={sectionEntries} filtered={filter!=='전체'} label={kindLabels[activeKind]}
-              onAdd={()=>setModal({kind:activeKind})} onOpen={entry=>setModal({kind:entry.kind,entry})} onDelete={setDeleteEntry} onToggle={toggle}/></>}
+            {section==='library'?<LibraryHub entries={[...entries('note'),...entries('todo'),...entries('bookmark')]} today={today} pinnedId={data.preferences.pinnedNote} onPin={id=>preference({pinnedNote:id})} onAdd={quickAdd} onChange={quickSave} onOpen={openEntry} onToggle={toggle} onDelete={setDeleteEntry}/>:section==='work'&&
+              <WorkHub entries={workEntries} view={workView} storeUrl={shortcuts[3].url} onViewChange={setWorkView}
+                onAdd={()=>setModal({kind:'work',workType:workView.type==='all'?'note':workView.type,workCategory:workView.category??undefined})}
+                onEdit={openEntry} onToggle={toggle}/>}
           </>}
         </>}
         <footer className="footer"><span><span className="footer-wordmark">W.</span>조금 더 나다운 일상을 위해.</span><span>WOONG HUB<span className="footer-separator">/</span>Made for your everyday</span></footer>
@@ -306,7 +308,10 @@ export default function Hub({section}:{section:string}) {
         <button type="button" onClick={()=>{setQuickAddOpen(false);setModal({kind:'note'});}}><SquarePen size={19} aria-hidden="true"/>메모 쓰기</button>
       </div>
     </Dialog>}
-    {modal&&(modal.kind==='watch'?<WatchEntryModal entry={modal.entry} defaultType={modal.watchType} onClose={()=>setModal(null)} onSave={save}/>:modal.kind==='audio'?<AudioEntryModal entry={modal.entry} entries={entries('audio')} onClose={()=>setModal(null)} onSave={save}/>:modal.kind==='games'?<GameEntryModal entry={modal.entry} isNew={!data.entries.some(e=>e.id===modal.entry?.id)} onClose={()=>setModal(null)} onSave={save}/>:modal.kind==='music'?<MusicEntryModal entry={modal.entry} onClose={()=>setModal(null)} onSave={save}/>:modal.kind==='note'?<NoteEditor key={JSON.stringify([sync.userId,modal.entry?.id])} userId={sync.userId} entry={modal.entry} latest={data.entries.find(e=>e.id===modal.entry?.id)} onClose={()=>setModal(null)} onSave={save}/>:<EntryModal kind={modal.kind} entry={modal.entry} onClose={()=>setModal(null)} onSave={save}/>)}
+    {modal?.kind==='work'&&<WorkEditor key={JSON.stringify([sync.userId,modal.entry?.id,modal.workType,modal.workCategory])}
+      userId={sync.userId} entry={modal.entry} entries={workEntries} initialType={modal.workType} initialCategory={modal.workCategory}
+      today={today} onClose={()=>setModal(null)} onOpen={openEntry} onSave={saveWork} onDelete={setDeleteEntry}/>}
+    {modal&&modal.kind!=='work'&&(modal.kind==='watch'?<WatchEntryModal entry={modal.entry} defaultType={modal.watchType} onClose={()=>setModal(null)} onSave={save}/>:modal.kind==='audio'?<AudioEntryModal entry={modal.entry} entries={entries('audio')} onClose={()=>setModal(null)} onSave={save}/>:modal.kind==='games'?<GameEntryModal entry={modal.entry} isNew={!data.entries.some(e=>e.id===modal.entry?.id)} onClose={()=>setModal(null)} onSave={save}/>:modal.kind==='music'?<MusicEntryModal entry={modal.entry} onClose={()=>setModal(null)} onSave={save}/>:modal.kind==='note'?<NoteEditor key={JSON.stringify([sync.userId,modal.entry?.id])} userId={sync.userId} entry={modal.entry} latest={data.entries.find(e=>e.id===modal.entry?.id)} onClose={()=>setModal(null)} onSave={save}/>:<EntryModal kind={modal.kind} entry={modal.entry} onClose={()=>setModal(null)} onSave={save}/>)}
     {editWidgets&&<Dialog title="홈 위젯 설정" onClose={()=>setEditWidgets(false)} className="home-widget-dialog" focusField={false}>{widgetsEditor}<div className="dialog-footer"><button className="button primary" type="button" onClick={()=>setEditWidgets(false)}>닫기</button></div></Dialog>}
     {searchOpen&&ready&&<UnifiedSearch key={sync.userId} entries={data.entries} query={query} onQuery={setQuery} onClose={()=>setSearchOpen(false)} onEdit={entry=>{setSearchOpen(false);setModal({kind:entry.kind,entry});}}/>}
     {pendingImport&&<Dialog title="백업을 가져올까요?" onClose={()=>setPendingImport(null)}><p className="dialog-description">현재 {data.entries.length}개의 기록을 백업 파일의 {pendingImport.entries.length}개 기록과 설정으로 교체합니다. 현재 데이터를 먼저 내보내두는 것을 권장합니다.</p><div className="button-row dialog-actions"><button className="button secondary" onClick={exportData}>현재 데이터 내보내기</button><button className="button primary" onClick={()=>{if(persist(pendingImport)){setPendingImport(null);notify('백업을 가져왔어요.');}}}>교체하여 가져오기</button></div></Dialog>}

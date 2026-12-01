@@ -1,4 +1,4 @@
-.section-list-top, .game-toolbar, .records-toolbar {
+.section-list-top, .game-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -18,7 +18,7 @@
   font-size: 13px;
 }
 .catalog-service-link svg { flex-shrink: 0; }
-.hub-workspace :is(.music-hub,.audio-hub,.games-hub,.records-toolbar) .tabs button, .news-hub .news-view-tabs button { min-height: 40px; font-size: 13px; }
+.hub-workspace :is(.music-hub,.audio-hub,.games-hub) .tabs button, .news-hub .news-view-tabs button { min-height: 40px; font-size: 13px; }
 .hub-workspace :is(.music-filters,.audio-filters,.game-filters,.news-filters) {
   display: grid;
   grid-template-columns: minmax(0,1fr) auto;
@@ -128,23 +128,6 @@
 .steam-account-select :is(select,button), .steam-sync-bar button, .spotify-account-connected button { min-height: 44px; }
 .steam-account-stamp { color: var(--muted); font-size: 12px; }
 
-.records-toolbar { margin-top: 16px; }
-.hub-record-list { list-style: none; padding: 0; border-block: 1px solid var(--border); }
-.hub-record-list > li { display: flex; align-items: center; gap: 8px; min-height: 62px; padding: 2px 0; }
-.hub-record-list > li + li { border-top: 1px solid var(--border); }
-.record-list-open { flex: 1; min-width: 0; display: grid; gap: 2px; padding: 7px 0; text-align: start; }
-.record-list-open span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 620; }
-.record-list-open small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--muted); }
-.record-list-icon, .record-list-check, .record-list-action { flex: none; display: grid; place-items: center; width: 34px; height: 44px; color: var(--accent); }
-.record-list-check { border: 1px solid var(--border); width: 36px; height: 36px; border-radius: 50%; }
-.record-list-check[aria-checked=true] { background: var(--accent-soft); }
-.record-list-completed { text-decoration: line-through; }
-.record-list-delete, .record-list-chevron { color: var(--muted); }
-.record-list-action:hover, .record-list-check:hover { background: var(--hover); }
-.work-tool-link { display: flex; gap: 12px; align-items: center; padding: 14px; border-radius: 10px; color: var(--accent); background: var(--panel); }
-.work-tool-link span { display: grid; flex: 1; min-width: 0; }
-.work-tool-link small { color: var(--muted); font-size: 12px; }
-
 .hub-workspace .news-page-heading { margin-bottom: 10px; }
 .news-hub .news-controls { display: grid; gap: 8px; }
 .news-hub .news-filters { margin-bottom: 1px; }
@@ -180,7 +163,7 @@
   .hub-workspace :is(.music-filters,.audio-filters,.game-filters) > label input,
   .hub-workspace .news-filters > .news-search input,
   .hub-workspace .section-filter-fields :is(select,input) { font-size: 16px; }
-  .hub-workspace :is(.music-hub,.audio-hub,.games-hub,.records-toolbar) .tabs button, .news-hub .news-view-tabs button, .news-hub .news-topics-nav button { min-height: 44px; }
+  .hub-workspace :is(.music-hub,.audio-hub,.games-hub) .tabs button, .news-hub .news-view-tabs button, .news-hub .news-topics-nav button { min-height: 44px; }
   .audio-record-actions .icon-button, .record-list-action { width: 44px; height: 44px; }
   .audio-record-row { flex-wrap: wrap; gap: 4px 7px; }
   .audio-record-status { display: none; }

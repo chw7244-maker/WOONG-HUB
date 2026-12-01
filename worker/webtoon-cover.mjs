@@ -1,4 +1,4 @@
-import { validateWebtoonCover } from '../src/lib/webtoon.ts';
+import { webtoonCoverFromUrl } from '../src/lib/webtoon.ts';
 
 const imageTypes = new Set(['image/jpeg', 'image/png', 'image/gif', 'image/webp']);
 const maxBytes = 2 * 1024 * 1024;
@@ -6,7 +6,7 @@ const responseHeaders = { 'Cache-Control': 'private, no-store', 'X-Content-Type-
 
 async function imageKey(user, source) {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([user, source])));
-  return `kmas/v1/${Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('')}`;
+  return `${webtoonCoverFromUrl(source).source}/v1/${Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('')}`;
 }
 
 function imageType(bytes) {
@@ -75,7 +75,7 @@ export async function handleWebtoonCover(request, bucket, readEntries, fetcher =
   if (request.method !== 'GET') return fail(405);
   let source;
   try {
-    source = validateWebtoonCover({ source: 'kmas', imageUrl: new URL(request.url).searchParams.get('src') }).imageUrl;
+    source = webtoonCoverFromUrl(new URL(request.url).searchParams.get('src')).imageUrl;
   } catch { return fail(400); }
   try {
     const key = bucket ? await imageKey(user, source) : '';

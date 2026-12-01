@@ -1,11 +1,49 @@
-import { validateWebtoonCover, webtoonMatchKey, webtoonPlatforms } from '../src/lib/webtoon.ts';
-import { boundedJson } from './compress.mjs';
+import { naverWebtoonTitleId, validateWebtoonCover, webtoonMatchKey, webtoonPlatforms } from '../src/lib/webtoon.ts';
+import { boundedJson, boundedText } from './compress.mjs';
 
 const origin = 'https://www.kmas.or.kr';
 const text = (value, max = 200) => typeof value === 'string' && value.trim().length <= max ? value.trim() : '';
 const json = (body, status = 200) => Response.json(body, {
   status, headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie', 'X-Content-Type-Options': 'nosniff' },
 });
+
+function openGraph(html) {
+  const fields = new Map();
+  const head = html.split(/<\/head\s*>/i, 1)[0];
+  for (const [tag] of head.matchAll(/<meta\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi)) {
+    const attrs = new Map([...tag.matchAll(/([a-z][\w:-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)]
+      .map(([, name, quoted, single]) => [name.toLowerCase(), quoted ?? single]));
+    const property = attrs.get('property');
+    const content = attrs.get('content');
+    if ((property === 'og:title' || property === 'og:image') && content && !fields.has(property)) {
+      fields.set(property, content.replace(/&(amp|quot|apos|lt|gt|#39);/g, (_, entity) =>
+        ({ amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', '#39': "'" })[entity]));
+    }
+  }
+  return fields;
+}
+
+async function officialCover(request, query, link, fetcher) {
+  const id = naverWebtoonTitleId(link);
+  if (!id) return json({ error: 'invalid_official_link' }, 400);
+  const url = new URL('/webtoon/list', 'https://comic.naver.com');
+  url.searchParams.set('titleId', id);
+  try {
+    const response = await fetcher(url, {
+      headers: { Accept: 'text/html' }, redirect: 'manual',
+      signal: AbortSignal.any([request.signal, AbortSignal.timeout(6000)]),
+    });
+    if (response.status === 404) { await response.body?.cancel(); return json({ items: [], recommended: null }); }
+    if (!response.ok) { await response.body?.cancel(); return json({ error: 'official_cover_unavailable' }, 502); }
+    const fields = openGraph(await boundedText(response, 1_000_000));
+    const title = text(fields.get('og:title'));
+    if (!title || !fields.has('og:image')) return json({ items: [], recommended: null });
+    if (webtoonMatchKey(title) !== webtoonMatchKey(query)) return json({ error: 'official_title_mismatch' }, 422);
+    const cover = validateWebtoonCover({ source: 'naver', imageUrl: fields.get('og:image') });
+    if (!new URL(cover.imageUrl).pathname.startsWith(`/thumb/webtoon/${id}/thumbnail/`)) return json({ error: 'official_cover_unavailable' }, 502);
+    return json({ items: [{ title, platform: '네이버웹툰', creator: '', cover }], recommended: 0 });
+  } catch { return json({ error: 'official_cover_unavailable' }, 502); }
+}
 
 function failure(stage, details = {}, error = 'catalog_unavailable', status = 502) {
   console.warn('kmas_catalog_failure', { stage, ...details });
@@ -81,7 +119,8 @@ export async function handleWebtoonSearch(request, env, fetcher = fetch) {
   if (request.method !== 'GET') return json({ error: 'method_not_allowed' }, 405);
   const params = new URL(request.url).searchParams;
   const query = text(params.get('q'), 200), platform = params.get('platform') ?? '', mode = params.get('mode') ?? 'cover';
-  if (!query || !['cover', 'register'].includes(mode) || (platform && !webtoonPlatforms.includes(platform))) return json({ error: 'invalid_query' }, 400);
+  if (!query || !['cover', 'register', 'official'].includes(mode) || (platform && !webtoonPlatforms.includes(platform))) return json({ error: 'invalid_query' }, 400);
+  if (mode === 'official') return officialCover(request, query, text(params.get('url'), 2000), fetcher);
 
   const key = env.KMAS_API_KEY?.trim();
   if (!key) return json({ error: 'catalog_not_connected' }, 503);

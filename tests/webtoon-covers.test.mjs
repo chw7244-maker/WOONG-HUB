@@ -17,6 +17,34 @@ const row = (overrides = {}) => ({
   imageDownloadUrl: '/common/file/atchmnflDownload.ajax?fileImageId=sample', ...overrides,
 });
 const payload = (rows, totalCount = rows.length) => Response.json({ result: { resultState: 'success', totalCount }, itemlist: rows });
+const naverImage = 'https://shared-comic.pstatic.net/thumb/webtoon/742105/thumbnail/sample.gif';
+const official = (url = 'https://m.comic.naver.com/webtoon/list?titleId=742105', q = '미래의 골동품 가게') =>
+  new Request(`https://hub.test/api/watch/webtoons?${new URLSearchParams({ mode: 'official', q, url })}`, lookup());
+
+test('a Naver share cover is selectable without a KMAS key when the saved title matches', async () => {
+  const response = await handleWebtoonSearch(official(), {}, async (url, init) => {
+    assert.equal(url.href, 'https://comic.naver.com/webtoon/list?titleId=742105');
+    assert.equal(init.redirect, 'manual');
+    return new Response(`<head><meta content="미래의 골동품 가게" property="og:title">
+      <meta property='og:image' content='${naverImage}'></head>`);
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { recommended: 0, items: [{
+    title: '미래의 골동품 가게', platform: '네이버웹툰', creator: '', cover: { source: 'naver', imageUrl: naverImage },
+  }] });
+});
+
+test('official cover lookup rejects unrelated titles and limits fetches to the official work and thumbnail', async () => {
+  const never = () => assert.fail('unexpected upstream request');
+  assert.equal((await handleWebtoonSearch(new Request(official().url), {}, never)).status, 401);
+  assert.equal((await handleWebtoonSearch(official('https://comic.naver.com.example/webtoon/list?titleId=742105'), {}, never)).status, 400);
+  const metadata = image => async () => new Response(`<meta property="og:title" content="미래의 골동품 가게"><meta property="og:image" content="${image}">`);
+  assert.equal((await handleWebtoonSearch(official(undefined, '다른 작품'), {}, metadata(naverImage))).status, 422);
+  for (const url of [naverImage.replace('742105', '123'), naverImage.replace('shared-comic.pstatic.net', 'untrusted.test')]) {
+    assert.equal((await handleWebtoonSearch(official(), {}, metadata(url))).status, 502);
+  }
+  assert.throws(() => validateWebtoonCover({ source: 'kmas', imageUrl: naverImage }));
+});
 
 test('search is owner-scoped and requires a configured KMAS secret', async () => {
   const never = () => assert.fail('unexpected upstream call');
@@ -195,4 +223,22 @@ test('a legacy saved cover can retry after an upstream failure and persists only
     async () => new Response(gif, { headers: { 'Content-Type': 'image/gif' } }));
   assert.equal(valid.status, 200);
   assert.equal(bucket.files.size, 1);
+});
+
+test('an official thumbnail survives backup and is served from the same private storage path', async () => {
+  const webtoonCover = { source: 'naver', imageUrl: naverImage };
+  const now = '2026-12-01T01:00:00.000Z';
+  const entry = { id: 'naver', kind: 'watch', title: '미래의 골동품 가게', detail: '', category: '', status: '', url: '',
+    date: '', done: false, createdAt: now, watch: { type: 'webtoon', status: 'watching', updatedAt: now, webtoonCover } };
+  const { entries } = validateData(JSON.parse(JSON.stringify({ ...initial, entries: [entry] })));
+  assert.deepEqual(entries[0].watch.webtoonCover, webtoonCover);
+  const bucket = storedImages();
+  await archiveNewWebtoonCovers(bucket, 'owner', [], entries, async url => {
+    assert.equal(url, naverImage);
+    return new Response(gif, { headers: { 'Content-Type': 'image/gif' } });
+  });
+  const never = () => assert.fail('must read the saved image');
+  const response = await handleWebtoonCover(coverRequest('owner', naverImage), bucket, never, never);
+  assert.equal(response.status, 200);
+  assert.deepEqual(new Uint8Array(await response.arrayBuffer()), gif);
 });

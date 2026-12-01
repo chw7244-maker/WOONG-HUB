@@ -12,10 +12,15 @@ export async function gunzip(stored) {
   const bytes = Uint8Array.from(atob(stored.slice(3)), c => c.charCodeAt(0));
   return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
 }
-export async function boundedJson(request, max = MAX_BODY) {
+export async function boundedText(request, max = MAX_BODY) {
   if (Number(request.headers.get('content-length')) > max) throw new Error('too_large');
   const reader = request.body?.getReader(); if (!reader) throw new Error('invalid_json');
   const decoder = new TextDecoder(); let size = 0, text = '';
   while (true) { const { done, value } = await reader.read(); if (done) break; size += value.byteLength; if (size > max) { await reader.cancel(); throw new Error('too_large'); } text += decoder.decode(value, { stream: true }); }
-  try { return JSON.parse(text + decoder.decode()); } catch { throw new Error('invalid_json'); }
+  return text + decoder.decode();
+}
+
+export async function boundedJson(request, max = MAX_BODY) {
+  const text = await boundedText(request, max);
+  try { return JSON.parse(text); } catch { throw new Error('invalid_json'); }
 }

@@ -1,6 +1,6 @@
 import type { Entry } from './store.ts';
 
-export type WebtoonCover = { source: 'kmas'; imageUrl: string };
+export type WebtoonCover = { source: 'kmas' | 'naver'; imageUrl: string };
 export type WebtoonCoverCandidate = {
   title: string;
   platform: string;
@@ -26,24 +26,39 @@ export function validateWebtoonCatalog(value: unknown): WebtoonCatalog {
 export function validateWebtoonCover(value: unknown): WebtoonCover {
   if (!value || typeof value !== 'object') throw new Error('웹툰 표지 정보를 확인해주세요.');
   const { source, imageUrl } = value as WebtoonCover;
-  if (source !== 'kmas' || typeof imageUrl !== 'string' || imageUrl.length > 500) {
-    throw new Error('웹툰 표지 정보를 확인해주세요.');
-  }
+  const cover = webtoonCoverFromUrl(imageUrl);
+  if (source !== cover.source) throw new Error('웹툰 표지 출처를 확인해주세요.');
+  return cover;
+}
+
+export function webtoonCoverFromUrl(imageUrl: unknown): WebtoonCover {
+  if (typeof imageUrl !== 'string' || imageUrl.length > 500) throw new Error('웹툰 표지 주소를 확인해주세요.');
   const url = new URL(imageUrl);
-  if (url.protocol !== 'https:' || !['www.kmas.or.kr', 'kmas.or.kr'].includes(url.hostname) ||
-    url.href.length > 500 || url.username || url.password || url.port || url.hash ||
-    [...url.searchParams.keys()].some(key => /prvkey|token|secret/i.test(key))) {
+  if (url.protocol !== 'https:' || url.href.length > 500 || url.username || url.password || url.port || url.hash) {
     throw new Error('웹툰 표지 주소를 확인해주세요.');
   }
-  return { source, imageUrl: url.href };
+  if (['www.kmas.or.kr', 'kmas.or.kr'].includes(url.hostname) &&
+    ![...url.searchParams.keys()].some(key => /prvkey|token|secret/i.test(key))) return { source: 'kmas', imageUrl: url.href };
+  if (url.hostname === 'shared-comic.pstatic.net' &&
+    /^\/thumb\/webtoon\/\d{1,12}\/thumbnail\/[\w.-]+\.(?:jpe?g|png|webp|gif)$/i.test(url.pathname) &&
+    (!url.search || /^\?type=[\w-]+$/.test(url.search))) return { source: 'naver', imageUrl: url.href };
+  throw new Error('웹툰 표지 주소를 확인해주세요.');
+}
+
+export function naverWebtoonTitleId(link: string) {
+  try {
+    const url = new URL(link);
+    const id = url.searchParams.get('titleId');
+    if (['http:', 'https:'].includes(url.protocol) && ['comic.naver.com', 'm.comic.naver.com'].includes(url.hostname) &&
+      !url.username && !url.password && !url.port && /^\/webtoon\/(list|detail)\/?$/.test(url.pathname) && id && /^\d{1,12}$/.test(id)) return id;
+  } catch {}
 }
 
 export function webtoonPlatform(link: string): string {
+  if (naverWebtoonTitleId(link)) return '네이버웹툰';
   try {
     const { protocol, hostname, pathname, searchParams } = new URL(link);
     if (!['http:', 'https:'].includes(protocol)) return '';
-    if (['comic.naver.com', 'm.comic.naver.com'].includes(hostname) &&
-      /^\/webtoon\/(list|detail)\/?$/.test(pathname) && /^\d+$/.test(searchParams.get('titleId') ?? '')) return '네이버웹툰';
     if (hostname === 'webtoon.kakao.com' && /^\/content\/.+\/\d+\/?$/.test(pathname)) return '카카오웹툰';
     if (['page.kakao.com', 'm.page.kakao.com'].includes(hostname) &&
       (/^\/content\/\d+\/?$/.test(pathname) || (/^\/home\/?$/.test(pathname) && /^\d+$/.test(searchParams.get('seriesId') ?? '')))) return '카카오페이지';

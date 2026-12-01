@@ -5,7 +5,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Clapperboard, Gamepad2, Goal, Headphones, LayoutGrid, Music2, Star } from 'lucide-react';
 import { hobbyCards, type HobbyView } from '@/lib/hobby-library';
 import type { Entry } from '@/lib/store';
-import { KmasCredit, TmdbCredit } from './watch-hub';
+import { KmasCredit, NaverCoverCredit, TmdbCredit } from './watch-hub';
 
 const hobbyPages = [
   { id: 'hobbies', label: '전체', icon: LayoutGrid },
@@ -77,7 +77,8 @@ export default function HobbyLibrary({ entries, favoriteIds, onFavorite, onOpen,
       {shown.length > firstShelf && <ul className="hobby-cover-grid" aria-label="컬렉션의 다른 기록">{shown.slice(firstShelf).map(renderCard)}</ul>}
       {cards.length > limit && <button className="button secondary hobby-library-more" type="button" onClick={() => setLimit(limit + moreShelf)}>기록 더 보기</button>}
       {shown.some(card => card.poster && card.entry.watch?.type !== 'webtoon') && <TmdbCredit/>}
-      {shown.some(card => card.entry.watch?.webtoonCover) && <KmasCredit/>}
+      {shown.some(card => card.entry.watch?.webtoonCover?.source === 'kmas') && <KmasCredit/>}
+      {shown.some(card => card.entry.watch?.webtoonCover?.source === 'naver') && <NaverCoverCredit/>}
     </section>
   </>;
 }

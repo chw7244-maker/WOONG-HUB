@@ -29,6 +29,10 @@ export function KmasCredit() {
   return <p className="watch-feedback">웹툰 데이터 <a href="https://www.kmas.or.kr/guide/openapi" target="_blank" rel="noreferrer">한국만화영상진흥원 만화규장각</a></p>;
 }
 
+export function NaverCoverCredit() {
+  return <p className="watch-feedback">표지 출처 <a href="https://comic.naver.com/" target="_blank" rel="noreferrer">네이버웹툰</a></p>;
+}
+
 const watchGroups = ['watching', 'planned', 'completed'] as const;
 const shelfLimit = 20;
 const phoneShelfLimit = 10;
@@ -223,7 +227,8 @@ export default function WatchHub({ entries, type, onTypeChange, onAdd, onEdit, o
       return items.length > 0 && <WatchShelf key={`${type}:${query}:${group}`} group={group} items={items} onOpen={setSelectedId} onMore={() => setExpanded(group)}/>;
     })}
     {collection.some(item => item.watch.catalog) && <TmdbCredit/>}
-    {collection.some(item => item.watch.webtoonCover || item.watch.webtoonCatalog) && <KmasCredit/>}
+    {collection.some(item => item.watch.webtoonCover?.source === 'kmas' || item.watch.webtoonCatalog) && <KmasCredit/>}
+    {collection.some(item => item.watch.webtoonCover?.source === 'naver') && <NaverCoverCredit/>}
     {expanded && <Dialog title={`${expanded === 'completed' ? '감상 완료' : watchStatuses[expanded]} 작품`} className="watch-all-dialog" onClose={() => setExpanded(null)} focusField={false}>
       <ul className="watch-all-grid">
         {matches.filter(item => item.watch.status === expanded).map(entry => <li key={entry.id}><WatchTile entry={entry} onOpen={() => setSelectedId(entry.id)}/></li>)}
@@ -399,7 +404,7 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
       </WatchSearchResults>}
       {type === 'webtoon' && !webtoonItems.length && (webtoonCatalog || webtoonCover) && <div className="webtoon-selected">
         <WebtoonCandidateImage key={webtoonCover?.imageUrl} cover={webtoonCover} saved={old?.webtoonCover?.imageUrl === webtoonCover?.imageUrl}/>
-        <span className="webtoon-option-title"><strong>만화규장각 {webtoonCatalog ? '연결됨' : '표지'}</strong>
+        <span className="webtoon-option-title"><strong>{webtoonCover?.source === 'naver' ? '네이버웹툰 공식 표지' : webtoonCatalog ? '만화규장각 연결됨' : '만화규장각 표지'}</strong>
           <small>{[webtoonCatalog?.platform, webtoonCatalog?.creator].filter(Boolean).join(' · ')}</small></span>
         <button type="button" className="text-button muted" onClick={unlinkWebtoon}>{webtoonCatalog ? '연결 해제' : '표지 제거'}</button>
       </div>}
@@ -429,7 +434,8 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
       </details>
       {error && <p role="alert" className="form-error">{error}</p>}
       {(catalog || items.length > 0) && <TmdbCredit/>}
-      {type === 'webtoon' && (webtoonCatalog || webtoonCover || webtoonItems.length > 0) && <KmasCredit/>}
+      {type === 'webtoon' && (webtoonCatalog || webtoonCover?.source === 'kmas' || webtoonItems.length > 0) && <KmasCredit/>}
+      {type === 'webtoon' && webtoonCover?.source === 'naver' && <NaverCoverCredit/>}
     </div><div className="dialog-footer"><button type="button" className="button secondary" onClick={onClose}>취소</button><button type="submit" className="button primary">{entry ? '변경사항 저장' : '보관함에 저장'}</button></div></form>
   </Dialog>;
 }

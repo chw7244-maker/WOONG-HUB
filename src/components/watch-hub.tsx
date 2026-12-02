@@ -281,6 +281,7 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
   const [readingPlatform, setReadingPlatform] = useState(old?.readingPlatform ?? '');
   const [publisher, setPublisher] = useState(old?.publisher ?? '');
   const [isbn, setIsbn] = useState(old?.isbn ?? '');
+  const [readingCover, setReadingCover] = useState(old?.readingCoverUrl);
   const [catalog, setCatalog] = useState(old?.catalog);
   const [webtoonCatalog, setWebtoonCatalog] = useState(old?.webtoonCatalog);
   const [webtoonCover, setWebtoonCover] = useState(old?.webtoonCover);
@@ -368,6 +369,8 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
   }
 
   function selectReading(item: ReadingCandidate) {
+    const sameWork = type === 'book' && isbn && item.isbn ? normalizeIsbn(isbn) === item.isbn : Boolean(url && item.url === url);
+    setReadingCover(current => item.thumbnail ?? (sameWork ? current : undefined));
     setTitle(item.title);
     setAuthor(item.author ?? '');
     setReadingPlatform(item.platform ?? '');
@@ -416,6 +419,7 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
       watch: { type, status, catalog, updatedAt, progress, season: optionalNumber('season'), rating, weekday: optionalNumber('weekday'),
         ...(type !== 'webtoon' && plannedDate && { plannedDate }),
         ...(reading && { author: author.trim() }),
+        ...(reading && readingCover && { readingCoverUrl: readingCover }),
         ...(novel && { readingPlatform: readingPlatform.trim() }),
         ...(type === 'book' && { publisher: publisher.trim(), isbn: bookIsbn, totalPages }),
         ...(type === 'webtoon' && newsEvents.length > 0 && { newsEvents }),
@@ -432,6 +436,7 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
             if (type === value) return;
             if (isScreenType(type) && catalog && url === tmdbTitle(type, catalog)) setUrl('');
             setCatalog(undefined);
+            setReadingCover(undefined);
             clearSearch();
             setType(value);
           }}>{watchTypes[value]}</button>)}
@@ -453,6 +458,11 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
           <Cover type={type} title="" image={item.thumbnail ?? ''}/>
         </WatchCandidate></li>)}
       </WatchSearchResults>}
+      {reading && readingCover && <div className="watch-reading-cover">
+        <Cover key={readingCover} type={type} title="" image={readingCover}/>
+        <span>표지 미리보기</span>
+        <button type="button" className="text-button muted" onClick={() => setReadingCover(undefined)}>표지 제거</button>
+      </div>}
       {reading && <div className="watch-editor-field-grid">
         <label>{novel ? '작가' : '저자'}<input name="author" maxLength={120} value={author} onChange={event => setAuthor(event.target.value)}/></label>
         {novel ? <label key="platform">연재 플랫폼<input name="readingPlatform" maxLength={120} value={readingPlatform} onChange={event => setReadingPlatform(event.target.value)}/></label>

@@ -1,4 +1,4 @@
-import { normalizeIsbn } from '../src/lib/reading.ts';
+import { normalizeIsbn, normalizeReadingCoverUrl } from '../src/lib/reading.ts';
 import { boundedJson, boundedText } from './compress.mjs';
 import { decodeHtml, openGraph } from './open-graph.mjs';
 
@@ -22,18 +22,13 @@ function httpsUrl(value, base) {
   } catch { return; }
 }
 
-function thumbnailUrl(value) {
-  const url = httpsUrl(value);
-  if (url && /\.(?:pstatic\.net|daumcdn\.net|kakaocdn\.net)$/.test(url.hostname)) return url.href;
-}
-
 function bookCandidate(item) {
   const title = text(item?.title);
   if (!title) return [];
   const author = Array.isArray(item.authors) ? item.authors.map(name => text(name, 120)).filter(Boolean).join(', ').slice(0, 120) : '';
   const url = httpsUrl(item.url);
   return [{ title, author, publisher: text(item.publisher, 120), isbn: bookIsbn(item.isbn),
-    url: url?.href, thumbnail: thumbnailUrl(item.thumbnail) }];
+    url: url?.href, thumbnail: normalizeReadingCoverUrl(item.thumbnail) }];
 }
 
 function novelLink(value, base) {
@@ -102,7 +97,7 @@ async function novelDetails(link, document, fetcher, signal) {
     }
   } else { return; }
   if (!title || title === '네이버 시리즈' || /[[(［(]\s*(?:단행본|eBook)\s*[\])］)]/i.test(title)) return;
-  return { title, author, platform: link.platform, url: link.url, thumbnail: thumbnailUrl(fields.get('og:image')) };
+  return { title, author, platform: link.platform, url: link.url, thumbnail: normalizeReadingCoverUrl(fields.get('og:image')) };
 }
 
 async function novelSearch(query, key, fetcher, signal) {

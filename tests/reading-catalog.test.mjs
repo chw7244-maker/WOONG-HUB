@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { handleReadingSearch } from '../worker/reading.mjs';
-import { validateWatch } from '../src/lib/watch.ts';
+import { hobbyCards } from '../src/lib/hobby-library.ts';
+import { initial, validateData } from '../src/lib/store.ts';
+import { validateWatch, watchCoverUrl } from '../src/lib/watch.ts';
 
 const env = { KAKAO_REST_API_KEY: 'test-key' };
 const request = (type, query, authenticated = true) => new Request(`https://hub.example/api/watch/reading?${new URLSearchParams({ type, q: query })}`, {
   headers: authenticated ? { 'oai-authenticated-user-id': 'reader' } : {},
 });
 
-test('book lookup prefers ISBN-13 and keeps search thumbnails separate from reading records', async () => {
+test('book lookup prefers ISBN-13 and saves the chosen cover URL with reading progress', async () => {
   const response = await handleReadingSearch(request('book', '978-89-546-6330-5'), env, async (input, options) => {
     const url = new URL(input);
     assert.equal(url.origin + url.pathname, 'https://dapi.kakao.com/v3/search/book');
@@ -24,11 +26,11 @@ test('book lookup prefers ISBN-13 and keeps search thumbnails separate from read
   const { items: [item] } = await response.json();
   assert.deepEqual(item, { title: '작품 & 기록', author: '김 작가', publisher: '출판사', isbn: '9788954663305',
     url: 'https://search.daum.net/example', thumbnail: 'https://search1.kakaocdn.net/example' });
-  const record = validateWatch({ ...item, type: 'book', status: 'watching', progress: 7, totalPages: 100, updatedAt: '2026-12-02T00:00:00Z' });
+  const record = validateWatch({ ...item, readingCoverUrl: item.thumbnail, type: 'book', status: 'watching', progress: 7, totalPages: 100, updatedAt: '2026-12-02T00:00:00Z' });
   assert.equal(record.isbn, item.isbn);
   assert.equal(record.progress, 7);
   assert.equal(record.totalPages, 100);
-  assert.equal(record.thumbnail, undefined);
+  assert.equal(watchCoverUrl(record), item.thumbnail);
 });
 
 test('novel lookup keeps only verified titles and never forwards the key to official platforms', async () => {
@@ -44,8 +46,8 @@ test('novel lookup keeps only verified titles and never forwards the key to offi
     if (url.hostname === 'series.naver.com' && url.pathname.startsWith('/search/')) {
       return new Response(`<a href="/novel/detail.series?productNo=21" class="N=a:nov.title">작품 제목</a>`);
     }
-    if (url.hostname === 'm.series.naver.com') return new Response('<meta property="og:title" content="작품 제목"><meta property="og:description" content="줄거리, 작가: 김 작가"/>');
-    if (url.href === 'https://page.kakao.com/content/17') return new Response('<title>작품 제목 - 웹소설 | 카카오페이지</title>');
+    if (url.hostname === 'm.series.naver.com') return new Response('<meta property="og:title" content="작품 제목"><meta property="og:description" content="줄거리, 작가: 김 작가"/><meta property="og:image" content="https://comicthumb-phinf.pstatic.net/cover.jpg"/>');
+    if (url.href === 'https://page.kakao.com/content/17') return new Response('<title>작품 제목 - 웹소설 | 카카오페이지</title><meta property="og:image" content="https://page.kakaocdn.net/pageweb/shared/ogImage.png"/>');
     if (url.href === 'https://page.kakao.com/content/18') return new Response('<title>작품 제목 - 웹툰 | 카카오페이지</title>');
     assert.fail(`Unexpected request to ${url.hostname}`);
   };
@@ -55,6 +57,21 @@ test('novel lookup keeps only verified titles and never forwards the key to offi
     ['작품 제목', '', '카카오페이지', 'https://page.kakao.com/content/17'],
     ['작품 제목', '김 작가', '네이버 시리즈', 'https://series.naver.com/novel/detail.series?productNo=21'],
   ]);
+  assert.equal(items[0].thumbnail, undefined);
+  assert.equal(items[1].thumbnail, 'https://comicthumb-phinf.pstatic.net/cover.jpg');
+});
+
+test('a reading cover survives the backup round trip and appears across shelves', () => {
+  const entry = { id: 'reading-cover', kind: 'watch', title: '작품 제목', detail: '', category: '', status: '', url: '', date: '',
+    done: false, createdAt: '2026-12-02T00:00:00Z', watch: { type: 'novel', status: 'watching', progress: 14,
+      updatedAt: '2026-12-02T00:00:00Z', readingCoverUrl: 'https://comicthumb-phinf.pstatic.net/cover.jpg?type=m600x314' } };
+  const { entries: [restored] } = validateData(JSON.parse(JSON.stringify({ ...initial, entries: [entry] })));
+  assert.equal(restored.watch.progress, 14);
+  assert.equal(watchCoverUrl(restored.watch), entry.watch.readingCoverUrl);
+  assert.equal(hobbyCards([restored], 'all', new Set())[0].poster, entry.watch.readingCoverUrl);
+  assert.equal(watchCoverUrl(validateWatch({ ...restored.watch, readingCoverUrl: undefined })), '');
+  assert.throws(() => validateWatch({ ...restored.watch, type: 'tv' }), /표지 주소/);
+  assert.throws(() => validateWatch({ ...restored.watch, readingCoverUrl: 'https://pstatic.net.example.org/cover.jpg' }), /표지 주소/);
 });
 
 test('reading search requires authentication and reports provider rejection without leaking details', async () => {

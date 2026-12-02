@@ -1,6 +1,6 @@
 import type { Entry } from './store.ts';
 import { addCalendarDays, isCalendarDay } from './calendar.ts';
-import { normalizeIsbn } from './reading.ts';
+import { normalizeIsbn, normalizeReadingCoverUrl } from './reading.ts';
 import { savedWebtoonCoverUrl, validateWebtoonCatalog, validateWebtoonCover, type WebtoonCatalog, type WebtoonCover } from './webtoon.ts';
 
 export const watchTypes = { movie: '영화', tv: '드라마', webtoon: '웹툰', novel: '웹소설', book: '도서' } as const;
@@ -39,12 +39,13 @@ export type WatchDetails = {
   publisher?: string;
   isbn?: string;
   totalPages?: number;
+  readingCoverUrl?: string;
 };
 export type WatchCatalogItem = { id: number; title: string; year?: string; posterPath?: string };
 export const watchPosterUrl = (path?: string) => path ? `https://image.tmdb.org/t/p/w342${path}` : '';
 export const watchCoverUrl = (watch: WatchDetails) => watch.type === 'webtoon'
   ? watch.webtoonCover ? savedWebtoonCoverUrl(watch.webtoonCover) : ''
-  : isScreenType(watch.type) ? watchPosterUrl(watch.catalog?.posterPath) : '';
+  : isScreenType(watch.type) ? watchPosterUrl(watch.catalog?.posterPath) : watch.readingCoverUrl ?? '';
 export type WatchEntry = Entry & { kind: 'watch'; watch: WatchDetails };
 
 export const isWatchEntry = (entry: Entry): entry is WatchEntry => entry.kind === 'watch' && !!entry.watch;
@@ -63,7 +64,7 @@ export function validateWatchCatalog(value: unknown): WatchCatalogItem {
 export function validateWatch(value: unknown): WatchDetails {
   if (!value || typeof value !== 'object') throw new Error('작품 기록을 확인해주세요.');
   const { type, status, progress, season, rating, weekday, plannedDate, updatedAt, catalog, newsEvents, webtoonCover, webtoonCatalog,
-    author, readingPlatform, publisher, isbn, totalPages } = value as WatchDetails;
+    author, readingPlatform, publisher, isbn, totalPages, readingCoverUrl } = value as WatchDetails;
   const integer = (number: number | undefined, min: number, max: number) => number === undefined || (Number.isInteger(number) && number >= min && number <= max);
   const optionalText = (value: string | undefined) => value === undefined || (typeof value === 'string' && value.trim().length <= 120);
   const validRating = rating === undefined || (typeof rating === 'number' && rating >= 0 && rating <= 5 && Number.isInteger(rating * 2));
@@ -82,6 +83,8 @@ export function validateWatch(value: unknown): WatchDetails {
   if (plannedDate !== undefined && (type === 'webtoon' || !isCalendarDay(plannedDate))) throw new Error('감상 예정일을 확인해주세요.');
   const normalizedIsbn = normalizeIsbn(isbn);
   if (isbn !== undefined && (type !== 'book' || !normalizedIsbn)) throw new Error('도서 ISBN을 확인해주세요.');
+  const coverUrl = normalizeReadingCoverUrl(readingCoverUrl);
+  if (readingCoverUrl !== undefined && (!isReadingType(type) || !coverUrl)) throw new Error('독서 표지 주소를 확인해주세요.');
   if (!optionalText(author) || !optionalText(readingPlatform) || !optionalText(publisher) ||
     (author !== undefined && !isReadingType(type)) || (readingPlatform !== undefined && type !== 'novel') ||
     (publisher !== undefined && type !== 'book') || (totalPages !== undefined &&
@@ -95,7 +98,8 @@ export function validateWatch(value: unknown): WatchDetails {
     ...(webtoonCover !== undefined && { webtoonCover: validateWebtoonCover(webtoonCover) }),
     ...(webtoonCatalog !== undefined && { webtoonCatalog: validateWebtoonCatalog(webtoonCatalog) }),
     ...(author?.trim() && { author: author.trim() }), ...(readingPlatform?.trim() && { readingPlatform: readingPlatform.trim() }),
-    ...(publisher?.trim() && { publisher: publisher.trim() }), ...(normalizedIsbn && { isbn: normalizedIsbn }), ...(totalPages !== undefined && { totalPages }) };
+    ...(publisher?.trim() && { publisher: publisher.trim() }), ...(normalizedIsbn && { isbn: normalizedIsbn }),
+    ...(totalPages !== undefined && { totalPages }), ...(coverUrl && { readingCoverUrl: coverUrl }) };
 }
 
 export function watchingNow(entries: Entry[]) {

@@ -69,6 +69,11 @@ const crestOverrides = {
   liverpool: 'https://upload.wikimedia.org/wikipedia/en/0/0c/Liverpool_FC.svg',
 };
 const crestHosts = new Set(['upload.wikimedia.org', 'mediadb.kicker.de']);
+const crestAliases = new Map([
+  ['mancity', 'manchestercity'], ['manutd', 'manchesterunited'], ['brighton', 'brightonhovealbion'], ['ipswich', 'ipswichtown'],
+  ['tottenham', 'tottenhamhotspur'], ['spurs', 'tottenhamhotspur'], ['newcastle', 'newcastleunited'],
+  ['psg', 'parissaintgermain'], ['lens', 'rclens'], ['leipzig', 'rbleipzig'], ['internazionale', 'inter'], ['sportinglisbon', 'sportingcp'],
+]);
 const crestTypes = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml']);
 const crestHeaders = type => ({
   'Content-Type': type, 'Cache-Control': 'private, max-age=604800', 'X-Content-Type-Options': 'nosniff',
@@ -123,13 +128,26 @@ async function crestBytes(source, fetcher) {
   return { bytes, type };
 }
 
-export async function handleCrest(request, ctx, { fetcher = fetch, cache = globalThis.caches?.default, now = Date.now(), db, bucket } = {}) {
+export async function handleCrest(request, ctx, { fetcher = fetch, cache = globalThis.caches?.default, now = Date.now(), db, bucket, footballCrests } = {}) {
   const user = request.headers.get('oai-authenticated-user-id');
   if (!user || user.length > 200) return json({ error: 'authentication_required' }, 401);
   if (request.method !== 'GET') return json({ error: 'method_not_allowed' }, 405);
   const name = new URL(request.url).searchParams.get('name') ?? '';
   const key = crestKey(name);
   if (!key || name.length > 80) return json({ error: 'invalid_team' }, 400);
+  const team = crestAliases.get(key) ?? key;
+  const svgKey = `football-crests/football-logos/v1/${team}`;
+  const svgType = 'image/svg+xml';
+  const archivedSvg = await bucket?.get(svgKey).catch(() => null);
+  if (archivedSvg?.httpMetadata?.contentType === svgType) return new Response(archivedSvg.body, { headers: crestHeaders(svgType) });
+  if (footballCrests && Object.hasOwn(footballCrests, team)) {
+    const bytes = Uint8Array.from(atob(footballCrests[team]), character => character.charCodeAt(0));
+    if (bucket) {
+      const write = background(ctx, bucket.put(svgKey, bytes, { onlyIf: { etagDoesNotMatch: '*' }, httpMetadata: { contentType: svgType } }));
+      if (!ctx?.waitUntil) await write;
+    }
+    return new Response(bytes, { headers: crestHeaders(svgType) });
+  }
   const cacheKey = new Request(new URL(`/__metadata/football-crest-v1/${key}`, request.url));
   const imageKey = `football-crests/v1/${key}`;
   const store = (bytes, type) => bucket?.put(imageKey, bytes, { onlyIf: { etagDoesNotMatch: '*' }, httpMetadata: { contentType: type } });

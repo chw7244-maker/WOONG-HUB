@@ -68,6 +68,22 @@ test('a saved club crest is returned when the original host and edge cache are u
   assert.match(saved.headers.get('Content-Security-Policy'), /sandbox/);
 });
 
+test('a downloaded club SVG takes precedence and remains available in a later build', async () => {
+  const saved = new Map();
+  const bucket = { get: async key => saved.get(key), put: async (key, body, { httpMetadata }) => saved.set(key, { body, httpMetadata }) };
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg"><title>Club crest</title></svg>';
+  const footballCrests = { tottenhamhotspur: Buffer.from(svg).toString('base64') };
+  const fetcher = () => assert.fail('imported crests do not depend on an external host');
+  const first = await handleCrest(request('/api/football/crest?name=Spurs&v=2'), null, { bucket, cache: null, footballCrests, fetcher });
+  assert.equal(first.headers.get('Content-Type'), 'image/svg+xml');
+  assert.equal(await first.text(), svg);
+  const later = await handleCrest(request('/api/football/crest?name=Tottenham+Hotspur+FC'), null, { bucket, cache: null, fetcher });
+  assert.equal(await later.text(), svg);
+  assert.match(later.headers.get('Content-Security-Policy'), /sandbox/);
+  const visitor = await handleCrest(new Request('https://hub.example/api/football/crest?name=Spurs'), null, { bucket, cache: null, fetcher });
+  assert.equal(visitor.status, 401);
+});
+
 test('club crests with transparent padding are centered and resized without stretching', () => {
   const side = 8;
   const pixels = new Uint8ClampedArray(side * side * 4);

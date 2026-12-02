@@ -9,6 +9,7 @@ import { crestTransform } from '@/lib/football-crest';
 
 const tableUrl = 'https://www.premierleague.com/en/tables/premier-league';
 const leagueSource = 'https://www.openligadb.de/';
+const crestSourceUrl = 'https://football-logos.cc/';
 const kst = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const kickOffTime = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const kickOffDay = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', weekday: 'short' });
@@ -47,7 +48,7 @@ function CrestImage({ name }: { name: string }) {
   const [failed, setFailed] = useState(false);
   const [transform, setTransform] = useState<string>();
   if (failed) return <>{crest(name)}</>;
-  return <img className="football-crest-image" src={`/api/football/crest?name=${encodeURIComponent(name)}`} alt=""
+  return <img className="football-crest-image" src={`/api/football/crest?name=${encodeURIComponent(name)}&v=2`} alt=""
     loading="lazy" decoding="async" style={transform ? { transform } : undefined}
     onLoad={event => setTransform(fitCrest(event.currentTarget))} onError={() => setFailed(true)}/>;
 }
@@ -159,6 +160,7 @@ export function HomeMatch({ now, football, saved, onSave }: FixtureActions & { n
       {match && <FixtureAction match={match} saved={saved} onSave={onSave}/>}
       <Link href="/football/" className="hub-summary-action">경기 일정 · EPL 순위표</Link>
     </div>
+    {match && <SourceNote url={crestSourceUrl} name="팀 로고 · football-logos.cc"/>}
   </section>;
 }
 
@@ -256,6 +258,7 @@ export default function FootballHub({ saved, onSave }: FixtureActions) {
           {tab === 'standings' ? <SourceNote source={data?.standings} url={leagueSource} name="OpenLigaDB · 커뮤니티 집계"/> : <SourceNote source={data?.results} url={leagueSource} name="OpenLigaDB · 커뮤니티 집계"/>}
           <SourceNote url={tab === 'standings' ? tableUrl : 'https://www.mancity.com/results/mens'} name={tab === 'standings' ? '공식 순위표' : '맨시티 전체 대회 공식 결과'}/>
         </>}
+        <SourceNote url={crestSourceUrl} name="팀 로고 · football-logos.cc"/>
       </div>
     </section>
   </div>;

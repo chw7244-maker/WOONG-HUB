@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { ArrowUpRight, CalendarCheck, CalendarPlus, Goal, RefreshCw, Trophy } from 'lucide-react';
 import { clubFixturesUrl, clubName, fixtureCalendarHref, footballFreshness, matchup, matchStatusLabel, type Fixture, type FixtureSource, type FootballData, type FootballSource, type FootballView, type Standing } from '@/lib/football';
 import { footballView, mergeFootballData, readFootballCache, writeFootballCache } from '@/lib/football-cache';
+import { crestTransform } from '@/lib/football-crest';
 
 const tableUrl = 'https://www.premierleague.com/en/tables/premier-league';
 const leagueSource = 'https://www.openligadb.de/';
@@ -21,15 +22,38 @@ function crest(name: string) {
   return (words.length > 1 ? words.map(word => word[0]).join('') : words[0].slice(0, 3)).slice(0, 3).toUpperCase();
 }
 
-/** A club crest served by the worker (see worker/football.mjs); clubs without one keep the short badge. */
-export function CrestMark({ name }: { name: string }) {
-  const [failed, setFailed] = useState(false);
-  if (failed) return <>{crest(name)}</>;
-  return <img className="football-crest-image" src={`/api/football/crest?name=${encodeURIComponent(name)}`} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)}/>;
+const crestFits = new Map<string, string | undefined>();
+
+function fitCrest(image: HTMLImageElement) {
+  if (crestFits.has(image.src)) return crestFits.get(image.src);
+  const side = 64;
+  let transform;
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = side;
+    const context = canvas.getContext('2d');
+    if (context && image.naturalWidth && image.naturalHeight) {
+      const ratio = side / Math.max(image.naturalWidth, image.naturalHeight);
+      const width = image.naturalWidth * ratio, height = image.naturalHeight * ratio;
+      context.drawImage(image, (side - width) / 2, (side - height) / 2, width, height);
+      transform = crestTransform(context.getImageData(0, 0, side, side).data, side);
+    }
+  } catch { /* A logo whose pixels cannot be read still fits inside the shared badge. */ }
+  crestFits.set(image.src, transform);
+  return transform;
 }
 
-function Crest({ name, size = 'small' }: { name: string; size?: 'small' | 'large' }) {
-  return <span className={`football-crest football-crest-${size}`} data-city={clubName(name) === '맨시티' || undefined} aria-hidden="true"><CrestMark key={name} name={name}/></span>;
+function CrestImage({ name }: { name: string }) {
+  const [failed, setFailed] = useState(false);
+  const [transform, setTransform] = useState<string>();
+  if (failed) return <>{crest(name)}</>;
+  return <img className="football-crest-image" src={`/api/football/crest?name=${encodeURIComponent(name)}`} alt=""
+    loading="lazy" decoding="async" style={transform ? { transform } : undefined}
+    onLoad={event => setTransform(fitCrest(event.currentTarget))} onError={() => setFailed(true)}/>;
+}
+
+function Crest({ name, featured = false }: { name: string; featured?: boolean }) {
+  return <span className={featured ? 'football-crest football-crest-featured' : 'football-crest'} aria-hidden="true"><CrestImage key={name} name={name}/></span>;
 }
 
 function Teams({ home, away }: { home: string; away: string }) {
@@ -113,7 +137,7 @@ function SourceNote<T>({ source, url, name }: { source?: FootballSource<T> | nul
 
 function MatchTeam({ name, city }: { name: string; city: boolean }) {
   return <span className="home-match-team" data-city={city || undefined}>
-    <span className="home-match-crest" aria-hidden="true"><CrestMark key={name} name={name}/></span><strong>{clubName(name)}</strong>
+    <Crest name={name} featured/><strong>{clubName(name)}</strong>
   </span>;
 }
 

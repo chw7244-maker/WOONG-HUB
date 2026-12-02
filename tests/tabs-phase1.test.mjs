@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { crestIndex, crestKey, crestSource, handleCrest } from '../worker/football.mjs';
+import { crestTransform } from '../src/lib/football-crest.ts';
 import { effectivePlayTime, ownPlayTimeShown, playTimeLabel } from '../src/lib/games.ts';
 import { audioCategories, audioCategoryOrder, guessAccessory, legacyAccessoryCategory } from '../src/lib/audio.ts';
 
@@ -65,6 +66,17 @@ test('a saved club crest is returned when the original host and edge cache are u
   const saved = await handleCrest(request(route), null, { bucket, cache: null, fetcher: () => assert.fail('saved image must not fetch the source') });
   assert.equal(await saved.text(), svg);
   assert.match(saved.headers.get('Content-Security-Policy'), /sandbox/);
+});
+
+test('club crests with transparent padding are centered and resized without stretching', () => {
+  const side = 8;
+  const pixels = new Uint8ClampedArray(side * side * 4);
+  assert.equal(crestTransform(pixels, side), undefined);
+  for (let y = 2; y <= 5; y++) {
+    for (let x = 1; x <= 3; x++) pixels[(y * side + x) * 4 + 3] = 255;
+  }
+  assert.equal(crestTransform(pixels, side), 'translate(25.31%, 0.00%) scale(1.350)');
+  assert.equal(crestTransform(pixels.fill(255), side), undefined);
 });
 
 test('Steam minutes win; the hand-recorded time shows only when Steam has none', () => {

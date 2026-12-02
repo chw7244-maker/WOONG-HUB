@@ -326,8 +326,6 @@
 .home-match-board:hover .home-match-kickoff time { color: var(--accent); }
 .home-match-team { display: grid; justify-items: center; gap: 6px; min-width: 0; }
 .home-match-team strong { max-width: 100%; overflow: hidden; font-size: 14px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-.home-match-crest { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--panel-soft); box-shadow: var(--raise); color: var(--muted); font-family: var(--display); font-size: 15px; font-weight: 800; letter-spacing: .02em; }
-.home-match-team[data-city] .home-match-crest { color: var(--teal); }
 .home-match-kickoff { display: grid; justify-items: center; }
 .home-match-kickoff time { font-family: var(--display); font-size: 26px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
 .home-match-kickoff small { margin-top: 4px; color: var(--muted); font-size: 13px; }

@@ -73,6 +73,58 @@ test('official cover lookup rejects unrelated titles and limits fetches to the o
   assert.throws(() => validateWebtoonCover({ source: 'kmas', imageUrl: naverImage }));
 });
 
+test('Naver title search chooses a unique official release without a link and ignores previews and partial title matches', async () => {
+  const query = '위닝샷!';
+  const req = new Request('https://hub.test/api/watch/webtoons?' + new URLSearchParams({ mode: 'naver', q: query, creator: '강견 · 시바견' }), lookup());
+  const thumbnail = naverImage.replace('742105', '778578');
+  const requests = [];
+  const response = await handleWebtoonSearch(req, {}, async (url, options) => {
+    requests.push(url.pathname);
+    assert.equal(url.origin, 'https://comic.naver.com');
+    assert.equal(options.redirect, 'manual');
+    if (url.pathname === '/api/search/all') {
+      assert.equal(url.searchParams.get('keyword'), query);
+      return Response.json({
+        searchBestChallengeResult: { totalCount: 1, searchViewList: [{ titleId: 757220, titleName: query, webtoonLevelCode: 'BEST_CHALLENGE' }] },
+        searchWebtoonResult: { totalCount: 3, searchViewList: [
+          { titleId: 778578, titleName: query, webtoonLevelCode: 'WEBTOON', displayAuthor: '강견 / 시바견' },
+          { titleId: 42, titleName: '위닝샷! 외전', webtoonLevelCode: 'WEBTOON' },
+          { titleId: 757220, titleName: query, webtoonLevelCode: 'BEST_CHALLENGE' },
+        ] },
+      });
+    }
+    assert.equal(url.searchParams.get('titleId'), '778578');
+    return new Response(`<head><meta property="og:title" content="${query}"><meta property="og:image" content="${thumbnail}"></head>`);
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(requests, ['/api/search/all', '/webtoon/list']);
+  assert.deepEqual(await response.json(), { items: [{ title: query, platform: '네이버웹툰', creator: '강견 / 시바견',
+    cover: { source: 'naver', imageUrl: thumbnail } }], recommended: 0 });
+});
+
+test('Naver title search leaves ambiguous results and author mismatches for review', async () => {
+  const query = '동명 작품';
+  function lookupNaver(creator) {
+    const req = new Request('https://hub.test/api/watch/webtoons?' + new URLSearchParams({ mode: 'naver', q: query, creator }), lookup());
+    return handleWebtoonSearch(req, {}, async url => {
+      if (url.pathname === '/api/search/all') return Response.json({ searchWebtoonResult: { totalCount: 2, searchViewList: [
+        { titleId: 123, titleName: query, webtoonLevelCode: 'WEBTOON', displayAuthor: '가람' },
+        { titleId: 456, titleName: query, webtoonLevelCode: 'WEBTOON', displayAuthor: '누리' },
+      ] } });
+      const image = naverImage.replace('742105', url.searchParams.get('titleId'));
+      return new Response(`<meta property="og:title" content="${query}"><meta property="og:image" content="${image}">`);
+    }).then(response => response.json());
+  }
+  const matching = await lookupNaver('누리');
+  assert.equal(matching.recommended, 0);
+  assert.deepEqual(matching.items.map(item => item.creator), ['누리']);
+  for (const creator of ['', '다른 작가']) {
+    const uncertain = await lookupNaver(creator);
+    assert.equal(uncertain.recommended, null);
+    assert.equal(uncertain.items.length, 2);
+  }
+});
+
 test('search is owner-scoped and requires a configured KMAS secret', async () => {
   const never = () => assert.fail('unexpected upstream call');
   assert.equal((await handleWebtoonSearch(new Request(lookup().url), secret, never)).status, 401);

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { BookOpen, Search } from 'lucide-react';
 import type { WatchEntry } from '@/lib/watch';
-import { naverWebtoonTitleId, savedWebtoonCoverUrl, usableWebtoonCovers, webtoonCoverLoads, webtoonEntryPlatform, type WebtoonCover, type WebtoonCoverCandidate } from '@/lib/webtoon';
+import { naverWebtoonTitleId, savedWebtoonCoverUrl, usableWebtoonCovers, webtoonCoverLoads, webtoonEntryPlatform, webtoonMatchKey, type WebtoonCover, type WebtoonCoverCandidate } from '@/lib/webtoon';
 import Dialog from './dialog';
 
 type ResultRow = { entry: WatchEntry; items: WebtoonCoverCandidate[]; selected: number | null; officialError?: string };
@@ -15,17 +15,28 @@ async function coverResult(entry: WatchEntry, items: WebtoonCoverCandidate[], re
 }
 
 async function lookupOfficial(entry: WatchEntry, url: string, signal: AbortSignal) {
-  const params = new URLSearchParams({ mode: 'official', q: entry.title, url });
+  const params = new URLSearchParams({ mode: url ? 'official' : 'naver', q: entry.title });
+  if (url) params.set('url', url);
+  else if (entry.watch.webtoonCatalog?.creator) params.set('creator', entry.watch.webtoonCatalog.creator);
   const response = await fetch(`/api/watch/webtoons?${params}`, { signal });
   const result = await response.json();
   return { ok: response.ok, result };
 }
 
-export function WebtoonCandidateImage({ cover, saved = false }: { cover?: WebtoonCover; saved?: boolean }) {
+async function findNaverCover(entry: WatchEntry, url: string, signal: AbortSignal) {
+  const official = await lookupOfficial(entry, url, signal).catch(() => null);
+  return official?.ok ? coverResult(entry, official.result.items, official.result.recommended, signal) : undefined;
+}
+
+export function WebtoonCandidateImage({ cover, saved = false, onAvailability }: {
+  cover?: WebtoonCover; saved?: boolean; onAvailability?: (available: boolean) => void;
+}) {
   const [failed, setFailed] = useState(false);
   return <span className="webtoon-preview-image" aria-hidden="true">{!cover || failed
     ? <BookOpen size={18}/>
-    : <img src={saved ? savedWebtoonCoverUrl(cover) : cover.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)}/>}
+    : <img src={saved ? savedWebtoonCoverUrl(cover) : cover.imageUrl} alt="" loading={onAvailability ? 'eager' : 'lazy'} referrerPolicy="no-referrer"
+      onLoad={onAvailability ? event => onAvailability(event.currentTarget.naturalWidth > 0) : undefined}
+      onError={() => { setFailed(true); onAvailability?.(false); }}/>}
   </span>;
 }
 
@@ -58,7 +69,9 @@ export default function WebtoonCovers({ entries, onClose, onSave }: {
   }, [webtoons]);
   const checking = webtoons.some(entry => entry.watch.webtoonCover && !available.has(entry.id));
   const missing = webtoons.filter(entry => !entry.watch.webtoonCover || available.get(entry.id) === false);
-  const queue = selectedId ? webtoons.filter(entry => entry.id === selectedId) : missing;
+  const selectedWork = webtoons.find(entry => entry.id === selectedId);
+  const currentCover = selectedWork?.watch.webtoonCover;
+  const queue = selectedWork ? [selectedWork] : missing;
 
   async function lookup() {
     if (request.current || (!selectedId && checking)) return;
@@ -69,38 +82,33 @@ export default function WebtoonCovers({ entries, onClose, onSave }: {
     let catalogAvailable = connected;
     try {
       for (const entry of queue.slice(rows.length, rows.length + batchSize)) {
-        const params = new URLSearchParams({ q: entry.title, platform: webtoonEntryPlatform(entry) });
-        const response = catalogAvailable ? await fetch(`/api/watch/webtoons?${params}`, { signal: controller.signal }) : null;
-        const result = response ? await response.json() : { items: [], recommended: null };
+        const platform = webtoonEntryPlatform(entry);
+        const platformName = platform || entry.watch.webtoonCatalog?.platform || '';
+        const officialLink = naverWebtoonTitleId(entry.url) ? entry.url : '';
+        const preferNaver = Boolean(officialLink) || webtoonMatchKey(platformName) === webtoonMatchKey('네이버웹툰');
+        const naver = preferNaver ? await findNaverCover(entry, officialLink, controller.signal) : undefined;
         if (controller.signal.aborted) return;
-        const row = await coverResult(entry, response?.ok ? result.items : [], response?.ok ? result.recommended : null, controller.signal);
-        if (controller.signal.aborted) return;
-        if (!row.items.length && naverWebtoonTitleId(entry.url)) {
-          const official = await lookupOfficial(entry, entry.url, controller.signal).catch(() => null);
+        if (naver?.items.length) {
+          setRows(current => [...current, naver]);
+          continue;
+        }
+        let row: ResultRow = { entry, items: [], selected: null };
+        if (catalogAvailable) {
+          const params = new URLSearchParams({ q: entry.title, platform });
+          const response = await fetch(`/api/watch/webtoons?${params}`, { signal: controller.signal }).catch(() => null);
+          const result = await response?.json().catch(() => null);
           if (controller.signal.aborted) return;
-          if (official?.ok && official.result.items.length > 0) {
-            const replacement = await coverResult(entry, official.result.items, official.result.recommended, controller.signal);
-            if (controller.signal.aborted) return;
-            if (replacement.items.length) {
-              setRows(current => [...current, replacement]);
-              continue;
-            }
+          if (response?.ok && result) row = await coverResult(entry, result.items, result.recommended, controller.signal);
+          else {
+            const error = result?.error;
+            catalogAvailable = false;
+            if (error === 'catalog_not_connected' || error === 'catalog_key_rejected') setConnected(false);
+            setMessage(error === 'catalog_limited' ? '만화규장각 조회 한도에 도달했어요. 네이버웹툰 검색은 계속할 수 있어요.'
+              : '만화규장각에 연결하지 못했어요. 네이버웹툰 검색은 계속할 수 있어요.');
           }
         }
-        if (response && !response.ok) {
-          if (result.error === 'catalog_not_connected') {
-            catalogAvailable = false;
-            setConnected(false);
-            setMessage('만화규장각을 사용하려면 API 키를 연결해주세요. 네이버웹툰 링크로도 표지를 찾을 수 있어요.');
-          } else if (result.error === 'catalog_key_rejected') {
-            catalogAvailable = false;
-            setConnected(false);
-            setMessage('만화규장각에서 인증키를 거절했어요. 네이버웹툰 링크로 표지를 찾을 수 있어요.');
-          } else {
-            setMessage(result.error === 'catalog_limited' ? '조회 한도에 도달했어요. 잠시 뒤 다시 시도해주세요.' : '표지 검색이 중단됐어요. 남은 작품부터 다시 조회할 수 있어요.');
-            return;
-          }
-        }
+        if (!row.items.length && !platformName && !preferNaver) row = await findNaverCover(entry, '', controller.signal) ?? row;
+        if (controller.signal.aborted) return;
         setRows(current => [...current, row]);
       }
     } catch {
@@ -170,7 +178,7 @@ export default function WebtoonCovers({ entries, onClose, onSave }: {
   return <Dialog title="웹툰 표지 찾기" onClose={onClose} className="webtoon-cover-dialog" focusField={false}>
     <div className="webtoon-cover-content">
       {webtoons.length ? <>
-        <p className="watch-feedback"><a href={sourceUrl} target="_blank" rel="noreferrer">만화규장각</a>에서 제목으로 표지를 찾아요. 표시할 수 있는 새 표지가 없으면 네이버웹툰 작품 링크로 공식 표지를 찾을 수 있어요.</p>
+        <p className="watch-feedback"><a href={sourceUrl} target="_blank" rel="noreferrer">만화규장각</a>과 네이버웹툰에서 표지를 찾아요. 네이버웹툰 작품은 제목만으로 공식 표지를 찾을 수 있어요.</p>
         {checking && <p className="watch-feedback" role="status">저장된 표지를 열어 확인하고 있어요.</p>}
         <label className="webtoon-cover-selection">표지를 찾을 작품
           <select value={selectedId} disabled={busy} onChange={event => {
@@ -186,6 +194,12 @@ export default function WebtoonCovers({ entries, onClose, onSave }: {
             })}
           </select>
         </label>
+        {selectedWork && currentCover && <div className="webtoon-selected">
+          <WebtoonCandidateImage key={selectedWork.id} cover={currentCover} saved onAvailability={loaded =>
+            setAvailable(current => current.get(selectedWork.id) === loaded ? current : new Map(current).set(selectedWork.id, loaded))}/>
+          <span className="webtoon-option-title"><strong>현재 표지</strong><small>{available.get(selectedWork.id) === false
+            ? '저장된 표지를 열 수 없어요.' : currentCover.source === 'naver' ? '네이버웹툰 공식 표지' : '만화규장각 표지'}</small></span>
+        </div>}
       </> : <p className="watch-feedback">웹툰을 등록하면 표지를 찾을 수 있어요.</p>}
       {queue.length > 0 && (selectedId || !checking) && <div className="webtoon-cover-toolbar">
         <span role="status">{rows.length} / {queue.length}개 조회</span>
@@ -199,11 +213,10 @@ export default function WebtoonCovers({ entries, onClose, onSave }: {
           <legend>{entry.title}</legend>
           {items.length > 0 && <div className="webtoon-cover-options">
             {items.map((item, index) => {
-              const source = item.cover.source === 'naver' ? '공식 표지' : item.creator;
               return <label key={index} className="webtoon-cover-option">
                 <input type="radio" name={`webtoon-${entry.id}`} checked={selected === index} onChange={() => choose(entry.id, index)}/>
                 <WebtoonCandidateImage key={item.cover.imageUrl} cover={item.cover}/>
-                <span className="webtoon-option-title"><strong>{item.title}</strong><small>{[item.platform, source].filter(Boolean).join(' · ')}</small></span>
+                <span className="webtoon-option-title"><strong>{item.title}</strong><small>{[item.platform, item.creator, item.cover.source === 'naver' ? '공식 표지' : ''].filter(Boolean).join(' · ')}</small></span>
               </label>;
           })}
         </div>}

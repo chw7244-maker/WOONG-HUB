@@ -11,6 +11,39 @@ export type WebtoonCatalog = { source: 'kmas'; id?: string; platform: string; cr
 export type WebtoonCandidate = { title: string; catalog: WebtoonCatalog; cover?: WebtoonCover };
 export const webtoonPlatforms = ['네이버웹툰', '카카오웹툰', '카카오페이지'];
 
+export function webtoonCoverLoads(url: string, signal: AbortSignal, createImage = () => new Image()): Promise<boolean> {
+  if (signal.aborted) return Promise.resolve(false);
+  return new Promise(resolve => {
+    const image = createImage();
+    const abort = () => finish(false);
+    const timeout = setTimeout(abort, 9000);
+    function finish(loaded: boolean) {
+      clearTimeout(timeout);
+      signal.removeEventListener('abort', abort);
+      image.onload = image.onerror = null;
+      if (!loaded) image.removeAttribute('src');
+      resolve(loaded);
+    }
+    signal.addEventListener('abort', abort, { once: true });
+    image.referrerPolicy = 'no-referrer';
+    image.onload = () => finish(image.naturalWidth > 0);
+    image.onerror = abort;
+    image.src = url;
+  });
+}
+
+export async function usableWebtoonCovers(
+  items: WebtoonCoverCandidate[], recommended: number | null, currentUrl: string | undefined, signal: AbortSignal,
+  loads = webtoonCoverLoads,
+) {
+  const suggested = recommended === null ? undefined : items[recommended];
+  const alternatives = items.filter(item => item.cover.imageUrl !== currentUrl);
+  const available = await Promise.all(alternatives.map(item => loads(item.cover.imageUrl, signal)));
+  const usable = alternatives.filter((_, index) => available[index]);
+  const index = suggested ? usable.indexOf(suggested) : -1;
+  return { items: usable, selected: index === -1 ? null : index };
+}
+
 export const savedWebtoonCoverUrl = (cover: WebtoonCover) => `/api/watch/webtoon-cover?${new URLSearchParams({ src: cover.imageUrl })}`;
 
 export function validateWebtoonCatalog(value: unknown): WebtoonCatalog {

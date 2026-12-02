@@ -3,7 +3,7 @@ import test from 'node:test';
 import { hobbyCards } from '../src/lib/hobby-library.ts';
 import { initial, validateData } from '../src/lib/store.ts';
 import { advanceWatch } from '../src/lib/watch.ts';
-import { existingWebtoon, savedWebtoonCoverUrl, validateWebtoonCover, webtoonEntryPlatform, webtoonPlatform } from '../src/lib/webtoon.ts';
+import { existingWebtoon, savedWebtoonCoverUrl, usableWebtoonCovers, validateWebtoonCover, webtoonCoverLoads, webtoonEntryPlatform, webtoonPlatform } from '../src/lib/webtoon.ts';
 import { handleWebtoonSearch } from '../worker/webtoon.mjs';
 import { archiveNewWebtoonCovers, handleWebtoonCover } from '../worker/webtoon-cover.mjs';
 
@@ -20,6 +20,33 @@ const payload = (rows, totalCount = rows.length) => Response.json({ result: { re
 const naverImage = 'https://shared-comic.pstatic.net/thumb/webtoon/742105/thumbnail/sample.gif';
 const official = (url = 'https://m.comic.naver.com/webtoon/list?titleId=742105', q = '미래의 골동품 가게') =>
   new Request(`https://hub.test/api/watch/webtoons?${new URLSearchParams({ mode: 'official', q, url })}`, lookup());
+
+test('a saved cover is available only when the browser loads a real image', async () => {
+  const signal = new AbortController().signal;
+  const probe = (naturalWidth, event) => () => ({ naturalWidth, removeAttribute() {}, set src(_) { this[event](); } });
+  assert.equal(await webtoonCoverLoads(naverImage, signal, probe(480, 'onload')), true);
+  assert.equal(await webtoonCoverLoads(naverImage, signal, probe(0, 'onerror')), false);
+  assert.equal(await webtoonCoverLoads(naverImage, signal, probe(0, 'onload')), false);
+  const aborted = new AbortController();
+  const pending = webtoonCoverLoads(naverImage, aborted.signal, () => ({ removeAttribute() {} }));
+  aborted.abort();
+  assert.equal(await pending, false);
+});
+
+test('replacement lookup skips the saved URL and excludes broken candidates before applying a recommendation', async () => {
+  const signal = new AbortController().signal;
+  const previous = { cover: { imageUrl: 'https://www.kmas.or.kr/old.jpg' } };
+  const broken = { cover: { imageUrl: 'https://www.kmas.or.kr/broken.jpg' } };
+  const official = { cover: { imageUrl: naverImage } };
+  const candidates = [previous, broken, official];
+  const loads = async url => {
+    assert.notEqual(url, previous.cover.imageUrl);
+    return url === official.cover.imageUrl;
+  };
+  assert.deepEqual(await usableWebtoonCovers(candidates, 2, previous.cover.imageUrl, signal, loads), { items: [official], selected: 0 });
+  assert.deepEqual(await usableWebtoonCovers(candidates, 1, previous.cover.imageUrl, signal, loads), { items: [official], selected: null });
+  assert.deepEqual(await usableWebtoonCovers([previous, broken], 0, previous.cover.imageUrl, signal, loads), { items: [], selected: null });
+});
 
 test('a Naver share cover is selectable without a KMAS key when the saved title matches', async () => {
   const response = await handleWebtoonSearch(official(), {}, async (url, init) => {

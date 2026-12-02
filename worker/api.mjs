@@ -12,6 +12,7 @@ import { handleSpotifyAuth } from './spotify-auth.mjs';
 import { handleSpotifyData } from './spotify-data.mjs';
 import { footballSnapshot, handleCrest, handleFootball } from './football.mjs';
 import { handleWatchSearch } from './watch.mjs';
+import { handleReadingSearch } from './reading.mjs';
 import { handleWebtoonSearch } from './webtoon.mjs';
 import { archiveNewWebtoonCovers, handleWebtoonCover } from './webtoon-cover.mjs';
 import { handleWeather, weatherForecast } from './weather.mjs';
@@ -66,6 +67,7 @@ export async function handleApi(request, env, ctx) {
   if(path==='/api/football')return handleFootball(request,ctx);
   if(path==='/api/football/crest')return handleCrest(request,ctx);
   if(path==='/api/watch/search')return handleWatchSearch(request,env);
+  if(path==='/api/watch/reading')return handleReadingSearch(request,env);
   if(path==='/api/watch/webtoons')return handleWebtoonSearch(request,env);
   if(path==='/api/watch/webtoon-cover')return handleWebtoonCover(request,env.WEBTOON_COVERS,async user=>{
     const document=await readDocument(env.DB,user);

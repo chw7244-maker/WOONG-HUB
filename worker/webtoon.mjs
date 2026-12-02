@@ -1,5 +1,6 @@
 import { naverWebtoonTitleId, validateWebtoonCover, webtoonMatchKey, webtoonPlatforms } from '../src/lib/webtoon.ts';
 import { boundedJson, boundedText } from './compress.mjs';
+import { openGraph } from './open-graph.mjs';
 
 const origin = 'https://www.kmas.or.kr';
 const naverOrigin = 'https://comic.naver.com';
@@ -7,22 +8,6 @@ const text = (value, max = 200) => typeof value === 'string' && value.trim().len
 const json = (body, status = 200) => Response.json(body, {
   status, headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie', 'X-Content-Type-Options': 'nosniff' },
 });
-
-function openGraph(html) {
-  const fields = new Map();
-  const head = html.split(/<\/head\s*>/i, 1)[0];
-  for (const [tag] of head.matchAll(/<meta\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi)) {
-    const attrs = new Map([...tag.matchAll(/([a-z][\w:-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)]
-      .map(([, name, quoted, single]) => [name.toLowerCase(), quoted ?? single]));
-    const property = attrs.get('property');
-    const content = attrs.get('content');
-    if ((property === 'og:title' || property === 'og:image') && content && !fields.has(property)) {
-      fields.set(property, content.replace(/&(amp|quot|apos|lt|gt|#39);/g, (_, entity) =>
-        ({ amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', '#39': "'" })[entity]));
-    }
-  }
-  return fields;
-}
 
 async function naverCover(request, query, id, fetcher, creator = '') {
   const url = new URL('/webtoon/list', naverOrigin);

@@ -71,6 +71,13 @@ test('a reading cover survives the backup round trip and appears across shelves'
   assert.equal(watchCoverUrl(restored.watch), savedReadingCoverUrl(entry.watch.readingCoverUrl));
   assert.equal(hobbyCards([restored], 'all', new Set())[0].poster, savedReadingCoverUrl(entry.watch.readingCoverUrl));
   assert.equal(watchCoverUrl(validateWatch({ ...restored.watch, readingCoverUrl: undefined })), '');
+  const old = { ...restored, url: 'https://series.naver.com/novel/detail.series?productNo=21',
+    watch: validateWatch({ ...restored.watch, readingCoverUrl: undefined }) };
+  const poster = new URL(hobbyCards([old], 'all', new Set())[0].poster, 'https://hub.example');
+  assert.equal(poster.pathname, '/api/watch/reading-cover');
+  assert.equal(poster.searchParams.get('id'), old.id);
+  assert.equal(poster.searchParams.get('work'), old.url);
+  assert.equal(watchCoverUrl(validateWatch({ ...old.watch, readingCoverHidden: true }), old), '');
   assert.throws(() => validateWatch({ ...restored.watch, type: 'tv' }), /표지 주소/);
   assert.throws(() => validateWatch({ ...restored.watch, readingCoverUrl: 'https://pstatic.net.example.org/cover.jpg' }), /표지 주소/);
 });

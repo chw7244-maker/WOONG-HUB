@@ -1,4 +1,4 @@
-import { normalizeReadingCoverUrl } from '../src/lib/reading.ts';
+import { normalizeReadingCoverUrl, readingCoverIdentity } from '../src/lib/reading.ts';
 import { isReadingType } from '../src/lib/watch.ts';
 import { coverHeaders, coverKey, coverResponse, saveImage, storedCover } from './cover-storage.mjs';
 import { findReadingCover } from './reading.mjs';
@@ -23,10 +23,26 @@ export async function handleReadingCover(request, env, readEntries, fetcher = fe
   const user = request.headers.get('oai-authenticated-user-id');
   if (!user || user.length > 200) return fail(401);
   if (request.method !== 'GET') return fail(405);
-  const source = normalizeReadingCoverUrl(new URL(request.url).searchParams.get('src'));
-  if (!source) return fail(400);
+  const params = new URL(request.url).searchParams;
+  const source = normalizeReadingCoverUrl(params.get('src'));
+  const id = params.get('id');
+  if (!source && (!id || id.length > 200 || params.has('src'))) return fail(400);
   const bucket = env.WEBTOON_COVERS;
   try {
+    if (!source) {
+      const entry = (await readEntries(user)).find(entry => entry.id === id && entry.kind === 'watch' &&
+        isReadingType(entry.watch?.type) && !entry.watch.readingCoverHidden && !entry.watch.readingCoverUrl);
+      const identity = entry && readingCoverIdentity(entry.watch.type, entry.url, entry.watch.isbn);
+      if (!identity || (params.has('work') && params.get('work') !== identity)) return fail(404);
+      const key = bucket ? await coverKey('reading-work', user, identity) : '';
+      const stored = await storedCover(bucket, key);
+      if (stored) return stored;
+      const refreshed = await findReadingCover(entry, env, fetcher, request.signal);
+      if (!refreshed) return fail(404);
+      if (!bucket) return new Response(null, { status: 307, headers: { ...coverHeaders, Location: refreshed } });
+      const image = await saveImage(bucket, key, refreshed, fetcher);
+      return image ? coverResponse(image.bytes, image.type) : fail(502);
+    }
     const key = bucket ? await coverKey('reading', user, source) : '';
     const stored = await storedCover(bucket, key);
     if (stored) return stored;

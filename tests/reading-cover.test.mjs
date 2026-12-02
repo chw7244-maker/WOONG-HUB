@@ -93,3 +93,26 @@ test('loading a cover with no archive creates a copy and discards non-image resp
   assert.equal((await handleReadingCover(request(bookCover), env, readEntries, image)).status, 200);
   assert.equal(bucket.files.size, 1);
 });
+
+test('older records without a cover URL recover by work ID and respect a hidden cover', async () => {
+  const bucket = makeBucket();
+  const env = { WEBTOON_COVERS: bucket };
+  const stored = { ...novel, id: 'saved-novel', watch: { type: 'novel' } };
+  const readEntries = async user => user === 'owner' ? [stored] : [];
+  const byId = (user = 'owner') => new Request('https://hub.test/api/watch/reading-cover?id=saved-novel', {
+    headers: { 'oai-authenticated-user-id': user },
+  });
+  const fetched = [];
+  const fetcher = value => {
+    fetched.push(value);
+    return value === novelCover ? image() : new Response(`<meta property="og:title" content="${novel.title}"><meta property="og:image" content="${novelCover}">`);
+  };
+  assert.equal((await handleReadingCover(byId(), env, readEntries, fetcher)).status, 200);
+  assert.deepEqual(fetched, ['https://m.series.naver.com/novel/detail.series?productNo=8063866', novelCover]);
+  assert.equal(bucket.files.size, 1);
+  const never = () => assert.fail('the recovered copy should be served from storage');
+  assert.equal((await handleReadingCover(byId(), env, readEntries, never)).status, 200);
+  assert.equal((await handleReadingCover(byId('visitor'), env, readEntries, never)).status, 404);
+  stored.watch.readingCoverHidden = true;
+  assert.equal((await handleReadingCover(byId(), env, readEntries, never)).status, 404);
+});

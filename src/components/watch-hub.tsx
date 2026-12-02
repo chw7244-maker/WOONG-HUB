@@ -6,7 +6,7 @@ import { ArrowUpRight, BookMarked, BookOpen, Check, ChevronDown, ChevronLeft, Ch
 import { isCalendarDay } from '@/lib/calendar';
 import { koreanDate, safeUrl, type Entry } from '@/lib/store';
 import { matchesSearch, searchTerms } from '@/lib/search';
-import { normalizeIsbn, savedReadingCoverUrl, type ReadingCandidate } from '@/lib/reading';
+import { normalizeIsbn, readingCoverIdentity, savedReadingCoverUrl, type ReadingCandidate } from '@/lib/reading';
 import { isReadingType, isScreenType, isWatchEntry, maxWatchProgress, progressLabel, watchCoverUrl, watchDays, watchPosterUrl, watchingNow, watchStatusLabels, watchStatuses, watchTypes, webtoonNewsEventKeys, webtoonNewsEvents, type WatchCatalogItem, type WatchEntry, type WatchStatus, type WatchType } from '@/lib/watch';
 import { existingWebtoon, webtoonMatchKey, type WebtoonCandidate } from '@/lib/webtoon';
 import Dialog from './dialog';
@@ -41,16 +41,22 @@ const phoneShelfLimit = 10;
 
 function Cover({ type, title, image }: { type: WatchType; title: string; image: string }) {
   const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(false);
   const Icon = icons[type];
+  useEffect(() => {
+    if (!failed || retry || !image.startsWith('/api/watch/reading-cover?')) return;
+    const timer = window.setTimeout(() => { setRetry(true); setFailed(false); }, 1800);
+    return () => window.clearTimeout(timer);
+  }, [failed, image, retry]);
   return <span className={`watch-cover watch-cover-${type}`} aria-hidden="true">
     {image && !failed
-      ? <img src={image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)}/>
+      ? <img src={retry ? `${image}&retry=1` : image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)}/>
       : <span className="watch-cover-placeholder"><Icon strokeWidth={1.25}/>{title && <strong>{title}</strong>}</span>}
   </span>;
 }
 
 function WatchCover({ entry }: { entry: WatchEntry }) {
-  const image = watchCoverUrl(entry.watch);
+  const image = watchCoverUrl(entry.watch, entry);
   return <Cover key={image || entry.watch.type} type={entry.watch.type} title={entry.title} image={image}/>;
 }
 
@@ -282,6 +288,7 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
   const [publisher, setPublisher] = useState(old?.publisher ?? '');
   const [isbn, setIsbn] = useState(old?.isbn ?? '');
   const [readingCover, setReadingCover] = useState(old?.readingCoverUrl);
+  const [readingCoverHidden, setReadingCoverHidden] = useState(old?.readingCoverHidden ?? false);
   const [catalog, setCatalog] = useState(old?.catalog);
   const [webtoonCatalog, setWebtoonCatalog] = useState(old?.webtoonCatalog);
   const [webtoonCover, setWebtoonCover] = useState(old?.webtoonCover);
@@ -297,6 +304,10 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
   const details = useRef<HTMLDetailsElement>(null);
   const reading = isReadingType(type);
   const novel = type === 'novel';
+  const coverIdentity = readingCoverIdentity(type, url, isbn);
+  const readingCoverPreview = readingCover ? readingCover === old?.readingCoverUrl ? savedReadingCoverUrl(readingCover) : readingCover
+    : entry && old?.type === type && coverIdentity && coverIdentity === readingCoverIdentity(type, entry.url, old.isbn)
+      ? watchCoverUrl({ ...old, readingCoverHidden: undefined }, entry) : '';
   const searchDisabled = isScreenType(type) && manual;
   const searchLabel = reading ? novel ? '웹소설 검색' : '도서 검색' : type === 'webtoon' ? '만화규장각 검색' : 'TMDB 검색';
   const statusLabels = watchStatusLabels(type);
@@ -371,6 +382,7 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
   function selectReading(item: ReadingCandidate) {
     const sameWork = type === 'book' && isbn && item.isbn ? normalizeIsbn(isbn) === item.isbn : Boolean(url && item.url === url);
     setReadingCover(current => item.thumbnail ?? (sameWork ? current : undefined));
+    setReadingCoverHidden(false);
     setTitle(item.title);
     setAuthor(item.author ?? '');
     setReadingPlatform(item.platform ?? '');
@@ -420,6 +432,7 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
         ...(type !== 'webtoon' && plannedDate && { plannedDate }),
         ...(reading && { author: author.trim() }),
         ...(reading && readingCover && { readingCoverUrl: readingCover }),
+        ...(reading && readingCoverHidden && { readingCoverHidden: true }),
         ...(novel && { readingPlatform: readingPlatform.trim() }),
         ...(type === 'book' && { publisher: publisher.trim(), isbn: bookIsbn, totalPages }),
         ...(type === 'webtoon' && newsEvents.length > 0 && { newsEvents }),
@@ -437,6 +450,7 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
             if (isScreenType(type) && catalog && url === tmdbTitle(type, catalog)) setUrl('');
             setCatalog(undefined);
             setReadingCover(undefined);
+            setReadingCoverHidden(false);
             clearSearch();
             setType(value);
           }}>{watchTypes[value]}</button>)}
@@ -458,11 +472,15 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
           <Cover type={type} title="" image={item.thumbnail ?? ''}/>
         </WatchCandidate></li>)}
       </WatchSearchResults>}
-      {reading && readingCover && <div className="watch-reading-cover">
-        <Cover key={readingCover} type={type} title="" image={readingCover === old?.readingCoverUrl ? savedReadingCoverUrl(readingCover) : readingCover}/>
+      {reading && !readingCoverHidden && readingCoverPreview && <div className="watch-reading-cover">
+        <Cover key={readingCoverPreview} type={type} title="" image={readingCoverPreview}/>
         <span>표지 미리보기</span>
-        <button type="button" className="text-button muted" onClick={() => setReadingCover(undefined)}>표지 제거</button>
+        <button type="button" className="text-button muted" onClick={() => { setReadingCover(undefined); setReadingCoverHidden(true); }}>표지 제거</button>
       </div>}
+      {reading && readingCoverHidden && coverIdentity && <button type="button" className="text-button muted" onClick={() => {
+        if (entry && old?.type === type && coverIdentity === readingCoverIdentity(type, entry.url, old.isbn)) setReadingCover(old.readingCoverUrl);
+        setReadingCoverHidden(false);
+      }}>표지 다시 표시</button>}
       {reading && <div className="watch-editor-field-grid">
         <label>{novel ? '작가' : '저자'}<input name="author" maxLength={120} value={author} onChange={event => setAuthor(event.target.value)}/></label>
         {novel ? <label key="platform">연재 플랫폼<input name="readingPlatform" maxLength={120} value={readingPlatform} onChange={event => setReadingPlatform(event.target.value)}/></label>

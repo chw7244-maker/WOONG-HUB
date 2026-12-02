@@ -27,3 +27,42 @@ export function normalizeReadingCoverUrl(value: unknown): string | undefined {
 }
 
 export const savedReadingCoverUrl = (source?: string) => source ? `/api/watch/reading-cover?${new URLSearchParams({ src: source })}` : '';
+
+export function readingHttpsUrl(value: unknown, base?: string) {
+  if (typeof value !== 'string' || !value || value.length > 2000) return;
+  try {
+    const url = new URL(value, base);
+    if (url.protocol === 'https:' && !url.username && !url.password && !url.port) return url;
+  } catch { return; }
+}
+
+export const naverSeriesOrigin = 'https://series.naver.com';
+const kakaoPage = 'https://page.kakao.com';
+
+export function readingNovelLink(value: unknown, base?: string) {
+  const url = readingHttpsUrl(value, base);
+  if (!url) return;
+  if (['series.naver.com', 'm.series.naver.com'].includes(url.hostname) && /^\/novel\/detail\.(?:series|nhn)$/.test(url.pathname)) {
+    const id = url.searchParams.get('productNo');
+    if (/^[1-9]\d{0,11}$/.test(id ?? '')) return { url: `${naverSeriesOrigin}/novel/detail.series?productNo=${id}`, id, platform: '네이버 시리즈' };
+  }
+  if (url.origin === kakaoPage) {
+    const id = url.pathname.match(/^\/(?:content\/([1-9]\d{0,11})(?:\/(?:product-list|home))?|home\/(?:[^/]+\/)?([1-9]\d{0,11}))\/?$/)?.slice(1).find(Boolean);
+    if (id) return { url: `${kakaoPage}/content/${id}`, id, platform: '카카오페이지' };
+  }
+}
+
+export function daumBookId(value: unknown) {
+  const url = readingHttpsUrl(value);
+  const id = url?.origin === 'https://search.daum.net' && url.pathname === '/search' && url.searchParams.get('bookId');
+  if (id && /^\d+$/.test(id)) return id;
+}
+
+export function readingCoverIdentity(type: string, link: string, isbn?: string) {
+  if (type === 'novel') return readingNovelLink(link)?.url;
+  if (type !== 'book') return;
+  const number = normalizeIsbn(isbn);
+  if (number) return `isbn:${number}`;
+  const bookId = daumBookId(link);
+  if (bookId) return `daum:${bookId}`;
+}

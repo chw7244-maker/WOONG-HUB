@@ -1,9 +1,7 @@
-import { normalizeIsbn, normalizeReadingCoverUrl } from '../src/lib/reading.ts';
+import { daumBookId, naverSeriesOrigin, normalizeIsbn, normalizeReadingCoverUrl, readingHttpsUrl, readingNovelLink } from '../src/lib/reading.ts';
 import { boundedJson, boundedText } from './compress.mjs';
 import { decodeHtml, openGraph } from './open-graph.mjs';
 
-const naverOrigin = 'https://series.naver.com';
-const kakaoPage = 'https://page.kakao.com';
 const maxResults = 8;
 const json = (body, status = 200) => Response.json(body, {
   status, headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie', 'X-Content-Type-Options': 'nosniff' },
@@ -13,35 +11,14 @@ const text = (value, max = 200) => typeof value === 'string'
 const titleKey = value => value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 const bookIsbns = value => typeof value === 'string' ? value.trim().split(/\s+/).map(normalizeIsbn).filter(Boolean) : [];
 
-function httpsUrl(value, base) {
-  if (typeof value !== 'string' || !value || value.length > 2000) return;
-  try {
-    const url = new URL(value, base);
-    if (url.protocol === 'https:' && !url.username && !url.password && !url.port) return url;
-  } catch { return; }
-}
-
 function bookCandidate(item) {
   const title = text(item?.title);
   if (!title) return [];
   const author = Array.isArray(item.authors) ? item.authors.map(name => text(name, 120)).filter(Boolean).join(', ').slice(0, 120) : '';
-  const url = httpsUrl(item.url);
+  const url = readingHttpsUrl(item.url);
   const isbn = bookIsbns(item.isbn).sort((a, b) => b.length - a.length)[0];
   return [{ title, author, publisher: text(item.publisher, 120), isbn,
     url: url?.href, thumbnail: normalizeReadingCoverUrl(item.thumbnail) }];
-}
-
-function novelLink(value, base) {
-  const url = httpsUrl(value, base);
-  if (!url) return;
-  if (['series.naver.com', 'm.series.naver.com'].includes(url.hostname) && /^\/novel\/detail\.(?:series|nhn)$/.test(url.pathname)) {
-    const id = url.searchParams.get('productNo');
-    if (/^[1-9]\d{0,11}$/.test(id ?? '')) return { url: `${naverOrigin}/novel/detail.series?productNo=${id}`, id, platform: '네이버 시리즈' };
-  }
-  if (url.origin === kakaoPage) {
-    const id = url.pathname.match(/^\/(?:content\/([1-9]\d{0,11})(?:\/(?:product-list|home))?|home\/(?:[^/]+\/)?([1-9]\d{0,11}))\/?$/)?.slice(1).find(Boolean);
-    if (id) return { url: `${kakaoPage}/content/${id}`, id, platform: '카카오페이지' };
-  }
 }
 
 async function kakaoSearch(path, params, key, fetcher, signal) {
@@ -66,9 +43,9 @@ async function pageHtml(url, fetcher, signal) {
 
 async function naverResults(query, fetcher, signal) {
   const params = new URLSearchParams({ t: 'novel', q: query });
-  const html = await pageHtml(`${naverOrigin}/search/search.series?${params}`, fetcher, signal);
+  const html = await pageHtml(`${naverSeriesOrigin}/search/search.series?${params}`, fetcher, signal);
   return [...new Set([...html.matchAll(/href="(\/novel\/detail\.series\?productNo=\d+)"[^>]*class="[^"]*nov\.title/gi)]
-    .map(match => match[1]))].slice(0, maxResults).map(url => novelLink(url, naverOrigin)).filter(Boolean);
+    .map(match => match[1]))].slice(0, maxResults).map(url => readingNovelLink(url, naverSeriesOrigin)).filter(Boolean);
 }
 
 async function novelDetails(link, document, fetcher, signal) {
@@ -100,16 +77,10 @@ async function novelDetails(link, document, fetcher, signal) {
   return { title, author, platform: link.platform, url: link.url, thumbnail: normalizeReadingCoverUrl(fields.get('og:image')) };
 }
 
-function daumBookId(value) {
-  const url = httpsUrl(value);
-  const id = url?.origin === 'https://search.daum.net' && url.pathname === '/search' && url.searchParams.get('bookId');
-  if (id && /^\d+$/.test(id)) return id;
-}
-
 export async function findReadingCover(entry, env, fetcher, requestSignal) {
   const signal = AbortSignal.any([requestSignal, AbortSignal.timeout(6000)]);
   if (entry.watch.type === 'novel') {
-    const link = novelLink(entry.url);
+    const link = readingNovelLink(entry.url);
     if (!link) return;
     const item = await novelDetails(link, undefined, fetcher, signal);
     return item?.thumbnail;
@@ -131,7 +102,7 @@ async function novelSearch(query, key, fetcher, signal) {
   ]);
   const links = new Map();
   for (const document of daum.documents ?? []) {
-    const link = novelLink(document?.url);
+    const link = readingNovelLink(document?.url);
     if (link && !links.has(link.url)) links.set(link.url, { link, document });
   }
   for (const link of naver ?? []) if (!links.has(link.url)) links.set(link.url, { link });

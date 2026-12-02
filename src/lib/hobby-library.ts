@@ -19,7 +19,7 @@ function hobbyCard(entry: Entry) {
   if (isWatchEntry(entry)) {
     const { watch } = entry;
     return { ...common, source: '작품 · ' + watchTypes[watch.type], status: progressLabel(watch),
-      poster: watchCoverUrl(watch), active: watch.status === 'watching', activity: Date.parse(watch.updatedAt) };
+      poster: watchCoverUrl(watch, entry), active: watch.status === 'watching', activity: Date.parse(watch.updatedAt) };
   }
   if (entry.kind === 'music') {
     const listened = lastListenedAt(entry.music);

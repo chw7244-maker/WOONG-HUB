@@ -53,6 +53,20 @@ test('the crest endpoint serves a sandboxed image, uses overrides for broken ico
   assert.equal(busy.headers.get('Cache-Control'), 'no-store');
 });
 
+test('a saved club crest is returned when the original host and edge cache are unavailable', async () => {
+  const stored = new Map();
+  const bucket = { get: async key => stored.get(key), put: async (key, body, { httpMetadata }) => stored.set(key, { body, httpMetadata }) };
+  const route = '/api/football/crest?name=Manchester%20City';
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg"/>';
+  const first = await handleCrest(request(route), null, { bucket, cache: null, fetcher: async () =>
+    new Response(svg, { headers: { 'Content-Type': 'image/svg+xml' } }) });
+  assert.equal(first.status, 200);
+  assert.equal(stored.size, 1);
+  const saved = await handleCrest(request(route), null, { bucket, cache: null, fetcher: () => assert.fail('saved image must not fetch the source') });
+  assert.equal(await saved.text(), svg);
+  assert.match(saved.headers.get('Content-Security-Policy'), /sandbox/);
+});
+
 test('Steam minutes win; the hand-recorded time shows only when Steam has none', () => {
   assert.deepEqual(effectivePlayTime(300, 120, true), { minutes: 120, source: 'steam' });
   assert.deepEqual(effectivePlayTime(300, 0, true), { minutes: 300, source: 'own' });

@@ -8,6 +8,7 @@ import { clubFixtures, handleFootball, leagueTable, premierLeagueSeason } from '
 import { handleWatchSearch } from '../worker/watch.mjs';
 import { handleWeather } from '../worker/weather.mjs';
 import { fixtureCalendarHref, footballSourceId, saveFixture, savedFixtureEvents } from '../src/lib/football.ts';
+import { readFootballCache, writeFootballCache } from '../src/lib/football-cache.ts';
 import { dashboardDay, dashboardEvents, nextDashboardEvent } from '../src/lib/home-dashboard.ts';
 import { hobbyCards } from '../src/lib/hobby-library.ts';
 import { emptyGame } from '../src/lib/games.ts';
@@ -200,6 +201,66 @@ test('home loads just the official schedule and league failures do not hide it',
   assert.equal(full.results, null);
   const anonymous = await handleFootball(new Request('https://hub.example/api/football'), null, { fetcher, now: day });
   assert.equal(anonymous.status, 401);
+});
+
+test('saved football sources return before a slow refresh and survive a new edge and provider failure', { timeout: 3000 }, async t => {
+  const db = createLocalDatabase();
+  t.after(() => db.sqlite.close());
+  await applyLocalMigrations(db);
+  const path = '/api/football?view=full';
+  const options = { db, cache: null, now: day };
+  const match = { matchID: 71, matchIsFinished: true, matchDateTimeUTC: '2026-11-15T20:00:00Z',
+    team1: { teamName: 'Manchester City' }, team2: { teamName: 'Fulham' }, matchResults: [{ resultTypeID: 2, pointsTeam1: 3, pointsTeam2: 0 }] };
+  const first = await (await handleFootball(request(path), null, { ...options, fetcher: url => {
+    if (url.includes('DownloadCalendar')) return new Response(feed);
+    if (url.includes('getbltable')) return Response.json(table);
+    return Response.json([match]);
+  } })).json();
+  assert.equal(first.results.items[0].homeGoals, 3);
+  assert.deepEqual(db.sqlite.prepare('SELECT source FROM football_snapshots ORDER BY source').all().map(row => row.source), ['club', 'results-2026', 'table-2026']);
+
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  t.after(() => release());
+  const tasks = [];
+  const now = day + 49 * 3600_000;
+  const fetcher = async url => {
+    await pending;
+    if (url.includes('DownloadCalendar')) return new Response(feed.replace('20261121T200000Z', '20261121T210000Z'));
+    if (url.includes('getmatchdata')) return Response.json([{ ...match, matchIsFinished: false }]);
+    return new Response(null, { status: 503 });
+  };
+  const early = await (await handleFootball(request(`${path}&refresh=background`), { waitUntil: task => tasks.push(task) }, { ...options, now, fetcher })).json();
+  assert.equal(early.refreshing, true);
+  assert.equal(early.fixtures.stale, true);
+  assert.equal(early.standings.items.length, 20);
+  assert.equal(early.results.items[0].homeGoals, 3);
+  release();
+  await Promise.all(tasks);
+
+  const current = await (await handleFootball(request(path), null, { ...options, now, fetcher })).json();
+  assert.equal(current.fixtures.items[0].kickOff, '2026-11-21T21:00:00Z');
+  assert.equal(current.fixtures.stale, false);
+  assert.equal(current.standings.checkedAt, first.standings.checkedAt);
+  assert.equal(current.results.stale, true);
+});
+
+test('browser snapshots retain independent sources across refreshes and refilter upcoming fixtures', () => {
+  const map = new Map();
+  const storage = { getItem: key => map.get(key), setItem: (key, value) => map.set(key, value) };
+  const source = items => ({ checkedAt: new Date(day).toISOString(), items, stale: false });
+  const fixtures = source(clubFixtures(feed));
+  writeFootballCache('calendar', { season: 2026, fixtures, standings: null, results: null }, storage);
+  writeFootballCache('full', { season: 2026, fixtures: null, standings: source(leagueTable(table)), results: null }, storage);
+  writeFootballCache('full', { season: 2026, fixtures: null, standings: null, results: source([]) }, storage);
+  const later = Date.parse('2026-11-23T10:00:00Z');
+  const full = readFootballCache('full', storage, later);
+  assert.deepEqual(full.fixtures.items.map(match => match.id), ['game-2']);
+  assert.equal(full.standings.items.length, 20);
+  assert.equal(full.standings.stale, true);
+  assert.deepEqual(full.results.items, []);
+  assert.equal(readFootballCache('calendar', storage, later).fixtures.items.length, 2);
+  assert.equal(readFootballCache('full', storage, Date.parse('2027-08-01T00:00:00Z')).standings, null);
 });
 
 test('캘린더 조회는 지난 공식 경기와 취소 상태를 조회하고 순위표 소스는 호출하지 않는다', async () => {

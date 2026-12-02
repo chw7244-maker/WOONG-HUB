@@ -1,14 +1,12 @@
+import { footballFreshness, premierLeagueSeason } from '../src/lib/football.ts';
+
+export { premierLeagueSeason };
 const clubFeed = 'https://api-prod.mancity.com/fixturecalendars/v1/DownloadCalendar?calendar=mens&lang=en';
 const leagueApi = 'https://api.openligadb.de';
-const freshness = 15 * 60 * 1000;
 const pending = new Map();
 const json = (data, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie' } });
 const clean = value => typeof value === 'string' ? value.trim().slice(0, 135) : '';
 const city = name => /^(?:manchester city|man city)(?: fc)?$/i.test(name);
-
-export function premierLeagueSeason(now) {
-  return now.getUTCFullYear() - (now.getUTCMonth() < 7 ? 1 : 0);
-}
 
 export function clubFixtures(text) {
   if (!text.trimStart().startsWith('BEGIN:VCALENDAR')) throw new Error('invalid_calendar');
@@ -78,6 +76,12 @@ const crestHeaders = type => ({
   'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
 });
 
+const background = (ctx, task) => {
+  const safe = task.catch(() => {});
+  if (ctx?.waitUntil) ctx.waitUntil(safe);
+  return safe;
+};
+
 /** The address to fetch a crest from: an allowed https host (http is upgraded) or an inline raster image. */
 export function crestSource(icon) {
   if (typeof icon !== 'string') return null;
@@ -119,7 +123,7 @@ async function crestBytes(source, fetcher) {
   return { bytes, type };
 }
 
-export async function handleCrest(request, ctx, { fetcher = fetch, cache = globalThis.caches?.default, now = Date.now() } = {}) {
+export async function handleCrest(request, ctx, { fetcher = fetch, cache = globalThis.caches?.default, now = Date.now(), db, bucket } = {}) {
   const user = request.headers.get('oai-authenticated-user-id');
   if (!user || user.length > 200) return json({ error: 'authentication_required' }, 401);
   if (request.method !== 'GET') return json({ error: 'method_not_allowed' }, 405);
@@ -127,9 +131,21 @@ export async function handleCrest(request, ctx, { fetcher = fetch, cache = globa
   const key = crestKey(name);
   if (!key || name.length > 80) return json({ error: 'invalid_team' }, 400);
   const cacheKey = new Request(new URL(`/__metadata/football-crest-v1/${key}`, request.url));
+  const imageKey = `football-crests/v1/${key}`;
+  const store = (bytes, type) => bucket?.put(imageKey, bytes, { onlyIf: { etagDoesNotMatch: '*' }, httpMetadata: { contentType: type } });
+  const stored = await bucket?.get(imageKey).catch(() => null);
+  if (stored && crestTypes.has(stored.httpMetadata?.contentType)) {
+    return new Response(stored.body, { headers: crestHeaders(stored.httpMetadata.contentType) });
+  }
   try {
     const hit = await cache?.match(cacheKey);
-    if (hit) return new Response(hit.body, { headers: crestHeaders(hit.headers.get('Content-Type')) });
+    const type = hit?.headers.get('Content-Type');
+    if (hit && crestTypes.has(type)) {
+      if (bucket) background(ctx, hit.clone().arrayBuffer().then(bytes => {
+        if (bytes.byteLength <= 400_000) return store(bytes, type);
+      }));
+      return new Response(hit.body, { headers: crestHeaders(type) });
+    }
   } catch { /* resolve it again */ }
   let icon = crestOverrides[key];
   if (!icon) {
@@ -138,7 +154,7 @@ export async function handleCrest(request, ctx, { fetcher = fetch, cache = globa
     const table = await cachedSource(request, `crest-table-${season}`, async () => {
       const rows = JSON.parse(await fetchText(fetcher, `${leagueApi}/getbltable/pl/${season}`, 1_000_000));
       return [...crestIndex(rows)].map(([team, address]) => ({ team, address: typeof address === 'string' ? address.slice(0, 200_100) : null }));
-    }, { cache, ctx, now });
+    }, { cache, db, ctx, now });
     icon = table?.items.find(item => item.team === key)?.address;
   }
   const source = crestSource(icon);
@@ -146,10 +162,11 @@ export async function handleCrest(request, ctx, { fetcher = fetch, cache = globa
   if (!source) return missing();
   try {
     const { bytes, type } = await crestBytes(source, fetcher);
-    if (cache) {
-      const write = Promise.resolve().then(() => cache.put(cacheKey, new Response(bytes, { headers: { 'Content-Type': type, 'Cache-Control': 'public, max-age=2592000' } }))).catch(() => {});
-      if (ctx?.waitUntil) ctx.waitUntil(write); else await write;
-    }
+    const write = background(ctx, Promise.allSettled([
+      store(bytes, type),
+      cache?.put(cacheKey, new Response(bytes, { headers: { 'Content-Type': type, 'Cache-Control': 'public, max-age=2592000' } })),
+    ]));
+    if (!ctx?.waitUntil) await write;
     return new Response(bytes, { headers: crestHeaders(type) });
   } catch {
     // A busy or failing image host: the page shows the badge now and asks again on the next visit.
@@ -185,32 +202,67 @@ async function fetchText(fetcher, url, limit) {
   }
 }
 
-async function cachedSource(request, key, fetchData, { cache, ctx, now }) {
+function validSnapshot(value) {
+  return Array.isArray(value?.items) && Number.isFinite(Date.parse(value.checkedAt)) ? value : null;
+}
+
+async function readSnapshot(db, key) {
+  if (!db) return null;
+  try {
+    const row = await db.prepare('SELECT checked_at, items FROM football_snapshots WHERE source = ?').bind(key).first();
+    return row ? validSnapshot({ checkedAt: row.checked_at, items: JSON.parse(row.items) }) : null;
+  } catch { return null; }
+}
+
+async function saveSnapshot(db, key, snapshot) {
+  if (!db) return;
+  await db.prepare(`INSERT INTO football_snapshots (source, checked_at, items) VALUES (?, ?, ?)
+    ON CONFLICT(source) DO UPDATE SET checked_at = excluded.checked_at, items = excluded.items
+    WHERE excluded.checked_at > football_snapshots.checked_at`).bind(key, snapshot.checkedAt, JSON.stringify(snapshot.items)).run();
+}
+
+async function cachedSource(request, key, fetchData, { cache, ctx, now, db, onRefresh }) {
   const cacheKey = new Request(new URL(`/__metadata/football-v1/${key}`, request.url));
-  let previous;
-  try { previous = await (await cache?.match(cacheKey))?.json(); } catch { /* fetch the source */ }
-  if (previous && now - Date.parse(previous.checkedAt) < freshness) return { ...previous, stale: false };
+  const [durable, edge] = await Promise.all([
+    readSnapshot(db, key),
+    Promise.resolve().then(async () => validSnapshot(await (await cache?.match(cacheKey))?.json())).catch(() => null),
+  ]);
+  const useEdge = edge && (!durable || Date.parse(edge.checkedAt) > Date.parse(durable.checkedAt));
+  const previous = useEdge ? edge : durable;
+  if (useEdge && db) {
+    const write = background(ctx, saveSnapshot(db, key, edge));
+    if (!ctx?.waitUntil) await write;
+  }
+  if (previous && now - Date.parse(previous.checkedAt) < footballFreshness) return { ...previous, stale: false };
   const pendingKey = cacheKey.url;
   if (!pending.has(pendingKey)) {
     pending.set(pendingKey, (async () => {
       try {
-        const response = { items: await fetchData(), checkedAt: new Date(now).toISOString() };
-        if (cache) {
-          const write = Promise.resolve().then(() => cache.put(cacheKey, Response.json(response, { headers: { 'Cache-Control': 'public, max-age=172800' } }))).catch(() => {});
-          if (ctx?.waitUntil) ctx.waitUntil(write);
-          else await write;
-        }
+        const items = await fetchData();
+        if (!items.length && previous?.items.length) throw new Error('incomplete_football_snapshot');
+        const response = { items, checkedAt: new Date(now).toISOString() };
+        await Promise.allSettled([
+          saveSnapshot(db, key, response),
+          Promise.resolve().then(() => cache?.put(cacheKey, Response.json(response, { headers: { 'Cache-Control': 'public, max-age=172800' } }))),
+        ]);
         return { ...response, stale: false };
       } finally { pending.delete(pendingKey); }
     })());
   }
-  try { return await pending.get(pendingKey); }
+  const refresh = pending.get(pendingKey);
+  if (onRefresh && ctx?.waitUntil) {
+    background(ctx, refresh);
+    onRefresh();
+    return previous ? { ...previous, stale: true } : null;
+  }
+  try { return await refresh; }
   catch { return previous ? { ...previous, stale: true } : null; }
 }
 
-export async function footballSnapshot(request, ctx, view, { fetcher = fetch, cache = globalThis.caches?.default, now = Date.now() } = {}) {
+export async function footballSnapshot(request, ctx, view, { fetcher = fetch, cache = globalThis.caches?.default, now = Date.now(), db, staleFirst = false } = {}) {
   const season = premierLeagueSeason(new Date(now));
-  const options = { cache, ctx, now };
+  let refreshing = false;
+  const options = { cache, ctx, now, db, onRefresh: staleFirst ? () => { refreshing = true; } : undefined };
   const [fixtures, standings, results] = await Promise.all([
     cachedSource(request, 'club', async () => clubFixtures(await fetchText(fetcher, clubFeed, 500_000)), options),
     view === 'full' ? cachedSource(request, `table-${season}`, async () => leagueTable(JSON.parse(await fetchText(fetcher, `${leagueApi}/getbltable/pl/${season}`, 1_000_000))), options) : null,
@@ -219,13 +271,15 @@ export async function footballSnapshot(request, ctx, view, { fetcher = fetch, ca
   const visibleFixtures = fixtures && view !== 'calendar'
     ? { ...fixtures, items: fixtures.items.filter(match => Date.parse(match.kickOff) >= now).slice(0, view === 'home' ? 5 : 24) }
     : fixtures;
-  return { season, fixtures: visibleFixtures, standings, results };
+  return { season, fixtures: visibleFixtures, standings, results, ...(refreshing && { refreshing }) };
 }
 
 export async function handleFootball(request, ctx, options) {
   const user = request.headers.get('oai-authenticated-user-id');
   if (!user || user.length > 200) return json({ error: 'authentication_required' }, 401);
   if (request.method !== 'GET') return json({ error: 'method_not_allowed' }, 405);
-  const view = new URL(request.url).searchParams.get('view');
-  return json(await footballSnapshot(request, ctx, view === 'home' || view === 'calendar' ? view : 'full', options));
+  const params = new URL(request.url).searchParams;
+  const view = params.get('view');
+  const staleFirst = params.get('refresh') === 'background';
+  return json(await footballSnapshot(request, ctx, view === 'home' || view === 'calendar' ? view : 'full', { ...options, staleFirst }));
 }

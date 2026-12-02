@@ -59,14 +59,14 @@ export async function handleApi(request, env, ctx) {
     const health={ok:true,storage:'d1',schema:3,news:true,calendar:true,webtoonCoverStorage:!!env.WEBTOON_COVERS};
     if(url.searchParams.get('integrations')!=='1')return json(health);
     const [football,weather]=await Promise.all([
-      footballSnapshot(request,ctx,'full'),weatherForecast(request,ctx,defaultWeatherCity)
+      footballSnapshot(request,ctx,'full',{db:env.DB}),weatherForecast(request,ctx,defaultWeatherCity)
     ]);
     return json({...health,integrations:{fixtures:football.fixtures?.items.length??null,standings:football.standings?.items.length??null,results:football.results?.items.length??null,weather:!!weather,weatherSource:weather?(weather.source??'open-meteo'):null}});
   }
   if(path.startsWith('/api/news'))return handleNews(request,env,ctx);
   if(path==='/api/calendar'||path==='/api/calendar/sync')return handleCalendar(request,env);
-  if(path==='/api/football')return handleFootball(request,ctx);
-  if(path==='/api/football/crest')return handleCrest(request,ctx);
+  if(path==='/api/football')return handleFootball(request,ctx,{db:env.DB});
+  if(path==='/api/football/crest')return handleCrest(request,ctx,{db:env.DB,bucket:env.WEBTOON_COVERS});
   if(path==='/api/watch/search')return handleWatchSearch(request,env);
   if(path==='/api/watch/reading')return handleReadingSearch(request,env);
   if(path==='/api/watch/webtoons')return handleWebtoonSearch(request,env);

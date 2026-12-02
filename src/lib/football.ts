@@ -2,8 +2,16 @@ import { eventStartDay, type CalendarEvent } from './calendar.ts';
 
 type MatchStatus = 'tentative' | 'cancelled' | null;
 export type Fixture = { id: string; home: string; away: string; competition: string; kickOff: string; venue: string; postponed: MatchStatus };
-export type FixtureSource = { items: Fixture[]; stale: boolean; checkedAt: string };
+export type FootballSource<T> = { items: T[]; stale: boolean; checkedAt: string };
+export type FixtureSource = FootballSource<Fixture>;
+export type Standing = { rank: number; teamId: number; name: string; matches: number; won: number; draw: number; lost: number; goalDiff: number; points: number; city: boolean };
+export type FootballResult = { id: string; home: string; away: string; kickOff: string; homeGoals: number; awayGoals: number };
+export type FootballData = { season: number; fixtures: FixtureSource | null; standings: FootballSource<Standing> | null; results: FootballSource<FootballResult> | null; refreshing?: true };
+export type FootballView = 'home' | 'calendar' | 'full';
 export type SavedFixture = { id: string; title: string; kickOff: string; tentative: boolean };
+
+export const footballFreshness = 15 * 60 * 1000;
+export const premierLeagueSeason = (now: Date) => now.getUTCFullYear() - (now.getUTCMonth() < 7 ? 1 : 0);
 
 export const footballSourceId = 'hub-football';
 export const footballSourceName = '담은 맨시티 경기';

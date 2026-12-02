@@ -102,3 +102,9 @@ export const xboxHistorySnapshots = sqliteTable('xbox_history_snapshots', {
   snapshot:text('snapshot').notNull(),
   checkedAt:text('checked_at').notNull(),
 });
+
+export const footballSnapshots = sqliteTable('football_snapshots', {
+  source: text('source').primaryKey(),
+  checkedAt: text('checked_at').notNull(),
+  items: text('items').notNull(),
+});

@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ArrowUpRight, CalendarCheck, CalendarPlus, Goal, RefreshCw, Trophy } from 'lucide-react';
-import { clubFixturesUrl, clubName, fixtureCalendarHref, matchup, matchStatusLabel, type Fixture, type FixtureSource } from '@/lib/football';
+import { clubFixturesUrl, clubName, fixtureCalendarHref, footballFreshness, matchup, matchStatusLabel, type Fixture, type FixtureSource, type FootballData, type FootballSource, type FootballView, type Standing } from '@/lib/football';
+import { footballView, mergeFootballData, readFootballCache, writeFootballCache } from '@/lib/football-cache';
 
 const tableUrl = 'https://www.premierleague.com/en/tables/premier-league';
 const leagueSource = 'https://www.openligadb.de/';
@@ -44,14 +45,10 @@ function dDay(kickOff: string, now: number) {
   return days <= 0 ? '오늘' : `D-${days}`;
 }
 
-type Standing = { rank: number; teamId: number; name: string; matches: number; won: number; draw: number; lost: number; goalDiff: number; points: number; city: boolean };
-type Result = { id: string; home: string; away: string; kickOff: string; homeGoals: number; awayGoals: number };
-type Source<T> = { items: T[]; stale: boolean; checkedAt: string };
-type FootballData = { season: number; fixtures: FixtureSource | null; standings: Source<Standing> | null; results: Source<Result> | null };
 type FixtureActions = { saved: ReadonlySet<string>; onSave: (match: Fixture) => void };
 
-export function useFootball(view: 'home' | 'calendar' | 'full', enabled = true) {
-  const [data, setData] = useState<FootballData>();
+export function useFootball(view: FootballView, enabled = true) {
+  const [snapshot, setSnapshot] = useState(() => ({ view, data: enabled ? readFootballCache(view) : undefined }));
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(true);
   const [reload, setReload] = useState(0);
@@ -59,15 +56,25 @@ export function useFootball(view: 'home' | 'calendar' | 'full', enabled = true) 
     if (!enabled) return;
     const controller = new AbortController();
     let inFlight = false;
+    setSnapshot(current => current.view === view && current.data ? current : { view, data: readFootballCache(view) });
+    async function request(wait = false) {
+      const response = await fetch(`/api/football?view=${view}${wait ? '' : '&refresh=background'}`, { signal: controller.signal });
+      if (!response.ok) throw new Error('football_unavailable');
+      const value: FootballData = await response.json();
+      if (!controller.signal.aborted && (value.fixtures || value.standings || value.results || !value.refreshing)) {
+        writeFootballCache(view, value);
+        setSnapshot(current => ({ view, data: footballView(mergeFootballData(current.view === view ? current.data : undefined, value), view) }));
+      }
+      return value;
+    }
     async function load() {
       if (inFlight || document.visibilityState === 'hidden') return;
       inFlight = true;
       setBusy(true);
       try {
-        const response = await fetch(`/api/football?view=${view}`, { signal: controller.signal });
-        if (!response.ok) throw new Error('football_unavailable');
-        const value: FootballData = await response.json();
-        if (!controller.signal.aborted) { setData(value); setError(false); }
+        const value = await request();
+        if (!controller.signal.aborted && value.refreshing) await request(true);
+        if (!controller.signal.aborted) setError(false);
       } catch {
         if (!controller.signal.aborted) setError(true);
       } finally {
@@ -76,11 +83,11 @@ export function useFootball(view: 'home' | 'calendar' | 'full', enabled = true) 
       }
     }
     void load();
-    const timer = setInterval(load, 15 * 60 * 1000);
+    const timer = setInterval(load, footballFreshness);
     document.addEventListener('visibilitychange', load);
     return () => { controller.abort(); clearInterval(timer); document.removeEventListener('visibilitychange', load); };
   }, [view, enabled, reload]);
-  return { data, busy, error, refresh: () => setReload(value => value + 1) };
+  return { data: snapshot.view === view ? snapshot.data : undefined, busy, error, refresh: () => setReload(value => value + 1) };
 }
 
 const kickOffLabel = (match: Fixture) => matchStatusLabel(match.postponed);
@@ -98,7 +105,7 @@ function FixtureAction({ match, saved, onSave }: FixtureActions & { match: Fixtu
   </button>;
 }
 
-function SourceNote<T>({ source, url, name }: { source?: Source<T> | null; url: string; name: string }) {
+function SourceNote<T>({ source, url, name }: { source?: FootballSource<T> | null; url: string; name: string }) {
   return <p className="football-source"><a href={url} target="_blank" rel="noreferrer">{name}<ArrowUpRight size={12}/></a>
     {source && <span>{source.stale ? ' · 마지막 조회 ' : ' · 조회 '}{kst.format(new Date(source.checkedAt))} KST</span>}
   </p>;

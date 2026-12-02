@@ -11,8 +11,7 @@ const json = (body, status = 200) => Response.json(body, {
 const text = (value, max = 200) => typeof value === 'string'
   ? decodeHtml(value.replace(/<[^>]*>/g, '')).replace(/\s+/g, ' ').trim().slice(0, max) : '';
 const titleKey = value => value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
-const bookIsbn = value => typeof value === 'string'
-  ? value.trim().split(/\s+/).map(normalizeIsbn).filter(Boolean).sort((a, b) => b.length - a.length)[0] : undefined;
+const bookIsbns = value => typeof value === 'string' ? value.trim().split(/\s+/).map(normalizeIsbn).filter(Boolean) : [];
 
 function httpsUrl(value, base) {
   if (typeof value !== 'string' || !value || value.length > 2000) return;
@@ -27,7 +26,8 @@ function bookCandidate(item) {
   if (!title) return [];
   const author = Array.isArray(item.authors) ? item.authors.map(name => text(name, 120)).filter(Boolean).join(', ').slice(0, 120) : '';
   const url = httpsUrl(item.url);
-  return [{ title, author, publisher: text(item.publisher, 120), isbn: bookIsbn(item.isbn),
+  const isbn = bookIsbns(item.isbn).sort((a, b) => b.length - a.length)[0];
+  return [{ title, author, publisher: text(item.publisher, 120), isbn,
     url: url?.href, thumbnail: normalizeReadingCoverUrl(item.thumbnail) }];
 }
 
@@ -98,6 +98,29 @@ async function novelDetails(link, document, fetcher, signal) {
   } else { return; }
   if (!title || title === '네이버 시리즈' || /[[(［(]\s*(?:단행본|eBook)\s*[\])］)]/i.test(title)) return;
   return { title, author, platform: link.platform, url: link.url, thumbnail: normalizeReadingCoverUrl(fields.get('og:image')) };
+}
+
+function daumBookId(value) {
+  const url = httpsUrl(value);
+  const id = url?.origin === 'https://search.daum.net' && url.pathname === '/search' && url.searchParams.get('bookId');
+  if (id && /^\d+$/.test(id)) return id;
+}
+
+export async function findReadingCover(entry, env, fetcher, requestSignal) {
+  const signal = AbortSignal.any([requestSignal, AbortSignal.timeout(6000)]);
+  if (entry.watch.type === 'novel') {
+    const link = novelLink(entry.url);
+    if (!link) return;
+    const item = await novelDetails(link, undefined, fetcher, signal);
+    return item?.thumbnail;
+  }
+  const key = env.KAKAO_REST_API_KEY?.trim();
+  const isbn = normalizeIsbn(entry.watch.isbn);
+  const bookId = daumBookId(entry.url);
+  if (!key || (!isbn && !bookId)) return;
+  const result = await kakaoSearch('v3/search/book', { query: isbn ?? entry.title.slice(0, 100), target: isbn ? 'isbn' : 'title', size: '20' }, key, fetcher, signal);
+  const item = result.documents?.find(item => isbn ? bookIsbns(item?.isbn).includes(isbn) : daumBookId(item?.url) === bookId);
+  return normalizeReadingCoverUrl(item?.thumbnail);
 }
 
 async function novelSearch(query, key, fetcher, signal) {

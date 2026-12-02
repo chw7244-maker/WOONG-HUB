@@ -1,59 +1,7 @@
 import { webtoonCoverFromUrl } from '../src/lib/webtoon.ts';
+import { coverHeaders, coverKey, coverResponse, saveImage, storedCover } from './cover-storage.mjs';
 
-const imageTypes = new Set(['image/jpeg', 'image/png', 'image/gif', 'image/webp']);
-const maxBytes = 2 * 1024 * 1024;
-const responseHeaders = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', Vary: 'Cookie' };
-
-async function imageKey(user, source) {
-  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([user, source])));
-  return `${webtoonCoverFromUrl(source).source}/v1/${Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('')}`;
-}
-
-function imageType(bytes) {
-  const ascii = (start, end) => String.fromCharCode(...bytes.subarray(start, end));
-  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
-  if (bytes[0] === 0x89 && ascii(1, 8) === 'PNG\r\n\x1a\n') return 'image/png';
-  if (['GIF87a', 'GIF89a'].includes(ascii(0, 6))) return 'image/gif';
-  if (ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP') return 'image/webp';
-}
-
-async function fetchImage(source, fetcher) {
-  const response = await fetcher(source, {
-    redirect: 'manual', signal: AbortSignal.timeout(6000),
-    headers: { Accept: 'image/png,image/jpeg,image/webp,image/gif,application/octet-stream' },
-  });
-  const declared = response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
-  if (response.status !== 200 || !response.body || Number(response.headers.get('Content-Length')) > maxBytes ||
-    (declared && declared !== 'application/octet-stream' && !imageTypes.has(declared))) {
-    await response.body?.cancel();
-    return null;
-  }
-  const reader = response.body.getReader();
-  const chunks = [];
-  let length = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    length += value.byteLength;
-    if (length > maxBytes) { await reader.cancel(); return null; }
-    chunks.push(value);
-  }
-  const bytes = new Uint8Array(length);
-  let offset = 0;
-  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-  const type = imageType(bytes);
-  return type && (!imageTypes.has(declared) || declared === type) ? { bytes, type } : null;
-}
-
-async function saveImage(bucket, key, source, fetcher) {
-  const image = await fetchImage(source, fetcher);
-  if (image) {
-    await bucket.put(key, image.bytes, { onlyIf: { etagDoesNotMatch: '*' },
-      httpMetadata: { contentType: image.type } }).catch(() => {});
-  }
-  return image;
-}
-
+const imageKey = (user, source) => coverKey(webtoonCoverFromUrl(source).source, user, source);
 const coverSources = entries => new Set(entries.filter(entry => entry.kind === 'watch' && entry.watch?.type === 'webtoon')
   .map(entry => entry.watch.webtoonCover?.imageUrl).filter(Boolean));
 
@@ -69,7 +17,7 @@ export async function archiveNewWebtoonCovers(bucket, user, previous, entries, f
 }
 
 export async function handleWebtoonCover(request, bucket, readEntries, fetcher = fetch) {
-  const fail = status => new Response(null, { status, headers: responseHeaders });
+  const fail = status => new Response(null, { status, headers: coverHeaders });
   const user = request.headers.get('oai-authenticated-user-id');
   if (!user || user.length > 200) return fail(401);
   if (request.method !== 'GET') return fail(405);
@@ -79,14 +27,11 @@ export async function handleWebtoonCover(request, bucket, readEntries, fetcher =
   } catch { return fail(400); }
   try {
     const key = bucket ? await imageKey(user, source) : '';
-    const stored = await bucket?.get(key).catch(() => null);
-    const storedType = stored?.httpMetadata?.contentType;
-    if (stored && imageTypes.has(storedType)) {
-      return new Response(stored.body, { headers: { ...responseHeaders, 'Content-Type': storedType } });
-    }
+    const stored = await storedCover(bucket, key);
+    if (stored) return stored;
     if (!coverSources(await readEntries(user)).has(source)) return fail(404);
-    if (!bucket) return new Response(null, { status: 307, headers: { ...responseHeaders, Location: source } });
+    if (!bucket) return new Response(null, { status: 307, headers: { ...coverHeaders, Location: source } });
     const image = await saveImage(bucket, key, source, fetcher);
-    return image ? new Response(image.bytes, { headers: { ...responseHeaders, 'Content-Type': image.type } }) : fail(502);
+    return image ? coverResponse(image.bytes, image.type) : fail(502);
   } catch { return fail(502); }
 }

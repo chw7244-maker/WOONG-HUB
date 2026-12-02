@@ -25,3 +25,5 @@ export function normalizeReadingCoverUrl(value: unknown): string | undefined {
     if (url.href.length <= 2000) return url.href;
   } catch { return; }
 }
+
+export const savedReadingCoverUrl = (source?: string) => source ? `/api/watch/reading-cover?${new URLSearchParams({ src: source })}` : '';

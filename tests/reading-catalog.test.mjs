@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { handleReadingSearch } from '../worker/reading.mjs';
 import { hobbyCards } from '../src/lib/hobby-library.ts';
+import { savedReadingCoverUrl } from '../src/lib/reading.ts';
 import { initial, validateData } from '../src/lib/store.ts';
 import { validateWatch, watchCoverUrl } from '../src/lib/watch.ts';
 
@@ -30,7 +31,7 @@ test('book lookup prefers ISBN-13 and saves the chosen cover URL with reading pr
   assert.equal(record.isbn, item.isbn);
   assert.equal(record.progress, 7);
   assert.equal(record.totalPages, 100);
-  assert.equal(watchCoverUrl(record), item.thumbnail);
+  assert.equal(watchCoverUrl(record), savedReadingCoverUrl(item.thumbnail));
 });
 
 test('novel lookup keeps only verified titles and never forwards the key to official platforms', async () => {
@@ -67,8 +68,8 @@ test('a reading cover survives the backup round trip and appears across shelves'
       updatedAt: '2026-12-02T00:00:00Z', readingCoverUrl: 'https://comicthumb-phinf.pstatic.net/cover.jpg?type=m600x314' } };
   const { entries: [restored] } = validateData(JSON.parse(JSON.stringify({ ...initial, entries: [entry] })));
   assert.equal(restored.watch.progress, 14);
-  assert.equal(watchCoverUrl(restored.watch), entry.watch.readingCoverUrl);
-  assert.equal(hobbyCards([restored], 'all', new Set())[0].poster, entry.watch.readingCoverUrl);
+  assert.equal(watchCoverUrl(restored.watch), savedReadingCoverUrl(entry.watch.readingCoverUrl));
+  assert.equal(hobbyCards([restored], 'all', new Set())[0].poster, savedReadingCoverUrl(entry.watch.readingCoverUrl));
   assert.equal(watchCoverUrl(validateWatch({ ...restored.watch, readingCoverUrl: undefined })), '');
   assert.throws(() => validateWatch({ ...restored.watch, type: 'tv' }), /표지 주소/);
   assert.throws(() => validateWatch({ ...restored.watch, readingCoverUrl: 'https://pstatic.net.example.org/cover.jpg' }), /표지 주소/);

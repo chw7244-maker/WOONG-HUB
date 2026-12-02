@@ -1,6 +1,6 @@
 import type { Entry } from './store.ts';
 import { addCalendarDays, isCalendarDay } from './calendar.ts';
-import { normalizeIsbn, normalizeReadingCoverUrl } from './reading.ts';
+import { normalizeIsbn, normalizeReadingCoverUrl, savedReadingCoverUrl } from './reading.ts';
 import { savedWebtoonCoverUrl, validateWebtoonCatalog, validateWebtoonCover, type WebtoonCatalog, type WebtoonCover } from './webtoon.ts';
 
 export const watchTypes = { movie: '영화', tv: '드라마', webtoon: '웹툰', novel: '웹소설', book: '도서' } as const;
@@ -45,7 +45,7 @@ export type WatchCatalogItem = { id: number; title: string; year?: string; poste
 export const watchPosterUrl = (path?: string) => path ? `https://image.tmdb.org/t/p/w342${path}` : '';
 export const watchCoverUrl = (watch: WatchDetails) => watch.type === 'webtoon'
   ? watch.webtoonCover ? savedWebtoonCoverUrl(watch.webtoonCover) : ''
-  : isScreenType(watch.type) ? watchPosterUrl(watch.catalog?.posterPath) : watch.readingCoverUrl ?? '';
+  : isScreenType(watch.type) ? watchPosterUrl(watch.catalog?.posterPath) : savedReadingCoverUrl(watch.readingCoverUrl);
 export type WatchEntry = Entry & { kind: 'watch'; watch: WatchDetails };
 
 export const isWatchEntry = (entry: Entry): entry is WatchEntry => entry.kind === 'watch' && !!entry.watch;

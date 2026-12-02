@@ -6,7 +6,7 @@ import { ArrowUpRight, BookMarked, BookOpen, Check, ChevronDown, ChevronLeft, Ch
 import { isCalendarDay } from '@/lib/calendar';
 import { koreanDate, safeUrl, type Entry } from '@/lib/store';
 import { matchesSearch, searchTerms } from '@/lib/search';
-import { normalizeIsbn, type ReadingCandidate } from '@/lib/reading';
+import { normalizeIsbn, savedReadingCoverUrl, type ReadingCandidate } from '@/lib/reading';
 import { isReadingType, isScreenType, isWatchEntry, maxWatchProgress, progressLabel, watchCoverUrl, watchDays, watchPosterUrl, watchingNow, watchStatusLabels, watchStatuses, watchTypes, webtoonNewsEventKeys, webtoonNewsEvents, type WatchCatalogItem, type WatchEntry, type WatchStatus, type WatchType } from '@/lib/watch';
 import { existingWebtoon, webtoonMatchKey, type WebtoonCandidate } from '@/lib/webtoon';
 import Dialog from './dialog';
@@ -459,7 +459,7 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
         </WatchCandidate></li>)}
       </WatchSearchResults>}
       {reading && readingCover && <div className="watch-reading-cover">
-        <Cover key={readingCover} type={type} title="" image={readingCover}/>
+        <Cover key={readingCover} type={type} title="" image={readingCover === old?.readingCoverUrl ? savedReadingCoverUrl(readingCover) : readingCover}/>
         <span>표지 미리보기</span>
         <button type="button" className="text-button muted" onClick={() => setReadingCover(undefined)}>표지 제거</button>
       </div>}

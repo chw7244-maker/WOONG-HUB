@@ -32,7 +32,7 @@ import { useHubSync } from './sync-provider';
 import { CloudStorageSettings, SyncIndicator, SyncNotice } from './sync-status';
 import { type Entry, type HubData, type Kind, type WorkType, validateData, todayKST, koreanDate, safeUrl, mediaWidgets, mediaWidgetVisible, homeSections, newWidgets } from '@/lib/store';
 import { initialWorkView, revealWorkRecord, workDraftKey } from '@/lib/work-records';
-import { advanceWatch, isWatchEntry, restoreWatchProgress, watchTypes, type WatchDetails, type WatchEntry, type WatchType } from '@/lib/watch';
+import { advanceWatch, isWatchEntry, recordBookPage, restoreWatchProgress, watchTypeFilter, watchTypes, type WatchDetails, type WatchEntry, type WatchType } from '@/lib/watch';
 import HobbyLibrary, { HobbyTabs, hobbyOf } from './hobby-library';
 import FootballHub, { HobbyMatch, HomeMatch, useFootball } from './football-hub';
 import { saveFixture, savedFixtureEvents, type Fixture } from '@/lib/football';
@@ -45,7 +45,7 @@ const details: Record<string,{title:string;description:string;kind?:Kind}> = {
   spotify:{title:'Spotify 음악',description:'지금 듣는 음악부터 나의 플레이리스트까지.'},
   local:{title:'내 음원 라이브러리',description:'PC 음악 폴더의 곡 정보와 표지로 앨범 표지 벽을 만들어요.'},
   music:{title:'음악',description:'앨범, 플레이리스트와 감상 기록',kind:'music'},
-  watch:{title:'작품 보관함',description:'영화 · 드라마 · 웹툰'},
+  watch:{title:'작품 보관함',description:'영화 · 드라마 · 웹툰 · 웹소설 · 도서'},
   football:{title:'축구',description:'맨시티 경기 일정과 프리미어리그 순위표'},
   calendar:{title:'캘린더',description:'노션과 구글 일정, 나의 약속을 한곳에서.',kind:'event'},
   library:{title:'기록',description:'메모, 할 일과 북마크',kind:'note'},
@@ -89,7 +89,7 @@ export default function Hub({section}:{section:string}) {
   useEffect(()=>{
     if(section!=='watch')return;
     const type=new URLSearchParams(window.location.search).get('type');
-    setWatchTab(type==='webtoon'||type==='movie'||type==='tv'?type:'all');
+    setWatchTab(watchTypeFilter(type));
   },[section]);
   useEffect(()=>{if(!toast)return;const t=setTimeout(()=>setToast(null),toast.undo||toast.revert||toast.revertMany?12000:4500);return()=>clearTimeout(t);},[toast]);
   useEffect(()=>{const handle=(event:KeyboardEvent)=>{if(document.querySelector('[role="dialog"]'))return;if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='k'){event.preventDefault();setSearchOpen(true);}if(event.key==='Escape')setNotificationOpen(false);};document.addEventListener('keydown',handle);return()=>document.removeEventListener('keydown',handle);},[]);
@@ -114,23 +114,23 @@ export default function Hub({section}:{section:string}) {
     if(section==='work')setWorkView(view=>revealWorkRecord(view,entry));
     return true;
   }
-  function recordWatchProgress(entry:WatchEntry){
+  function recordWatchProgress(entry:WatchEntry,page?:number){
     const current=data.entries.find(item=>item.id===entry.id);
-    if(!current||!isWatchEntry(current)||current.watch.status==='completed')return;
+    if(!current||!isWatchEntry(current)||current.watch.type!==entry.watch.type||current.watch.status==='completed')return;
     if(current.watch.type==='movie'){
       save({...current,watch:{...current.watch,status:'completed',updatedAt:new Date().toISOString()}});
       return;
     }
-    const advanced=advanceWatch(current);
-    if(advanced!==current)save(advanced,{message:`${advanced.watch.progress}화까지 기록했어요.`,undo:{id:current.id,before:current.watch,advanced:advanced.watch}});
+    const advanced=page===undefined?advanceWatch(current):recordBookPage(current,page);
+    if(advanced!==current)save(advanced,{message:`${advanced.watch.progress}${current.watch.type==='book'?'쪽':'화'}까지 기록했어요.`,undo:{id:current.id,before:current.watch,advanced:advanced.watch}});
   }
   function undoWatchProgress(){
     if(!toast?.undo)return;
     const {id,before,advanced}=toast.undo;
     const current=data.entries.find(entry=>entry.id===id);
     const restored=current&&isWatchEntry(current)?restoreWatchProgress(current,before,advanced):null;
-    if(restored)save(restored,{message:'이전 회차로 되돌렸어요.'});
-    else notify('작품 기록이 바뀌어 회차를 되돌릴 수 없어요.');
+    if(restored)save(restored,{message:'이전 진행도로 되돌렸어요.'});
+    else notify('작품 기록이 바뀌어 진행도를 되돌릴 수 없어요.');
   }
   /** A change made in place (a game's stars, memo line or status), saved at once with an undo in the notice. */
   function quickSave(next:Entry,message:string){

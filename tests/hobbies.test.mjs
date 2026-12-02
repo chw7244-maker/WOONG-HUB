@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { advanceWatch, koreanWeekday, restoreWatchProgress, watchingNow, weeklyWatchPlan } from '../src/lib/watch.ts';
+import { advanceWatch, koreanWeekday, progressLabel, recordBookPage, restoreWatchProgress, validateWatch, watchingNow, watchStatusLabels, watchTypeFilter, weeklyWatchPlan } from '../src/lib/watch.ts';
 import { initial, todayKST, validateData } from '../src/lib/store.ts';
 import { mergeData } from '../src/lib/merge.ts';
 import { searchEntries } from '../src/lib/search.ts';
@@ -12,6 +12,8 @@ import { dashboardDay, dashboardEvents, nextDashboardEvent } from '../src/lib/ho
 import { hobbyCards } from '../src/lib/hobby-library.ts';
 import { emptyGame } from '../src/lib/games.ts';
 import { emptyMusic } from '../src/lib/music.ts';
+import { createLocalDatabase, applyLocalMigrations } from '../scripts/local-db.mjs';
+import { handleApi } from '../worker/api.mjs';
 
 const request = path => new Request(`https://hub.example${path}`, { headers: { 'oai-authenticated-user-id': 'owner' } });
 const day = Date.parse('2026-11-18T10:00:00Z');
@@ -64,6 +66,57 @@ test('works survive backup, three-way merge, searching and one-episode progressi
   assert.equal(advanceWatch({ ...saved, watch: { ...saved.watch, status: 'completed' } }).watch.progress, 1);
   assert.throws(() => validateData({ ...initial, entries: [{ ...saved, watch: { ...saved.watch, type: 'movie' } }] }));
   assert.throws(() => validateData({ ...initial, preferences: { ...initial.preferences, homeOrder: ['unknown'] } }));
+});
+
+test('reading uses chapter and page progress with reading-specific validation and undo', () => {
+  const updatedAt = new Date(day).toISOString();
+  const novel = { ...watch, id: 'novel', title: '바람의 역', watch: { type: 'novel', status: 'planned', updatedAt,
+    author: '  윤바람  ', readingPlatform: '연재 플랫폼', progress: 37 } };
+  const book = { ...watch, id: 'book', title: '숲의 서재', watch: { type: 'book', status: 'planned', updatedAt,
+    author: '박숲', publisher: '달빛출판', totalPages: 320, plannedDate: '2026-11-19' } };
+  const updatedNovel = advanceWatch(novel, new Date(day + 1000));
+  assert.equal(progressLabel(updatedNovel.watch), '38화까지 읽음');
+  const updatedBook = recordBookPage(book, 124, new Date(day + 2000));
+  assert.equal(progressLabel(updatedBook.watch), '124 / 320쪽');
+  assert.equal(updatedBook.watch.status, 'watching');
+  assert.equal(advanceWatch(updatedBook), updatedBook);
+  for (const page of [-1, 320.5, 321]) assert.equal(recordBookPage(updatedBook, page), updatedBook);
+  assert.equal(recordBookPage(updatedBook, 320).watch.progress, 320);
+  assert.equal(recordBookPage(updatedBook, 0).watch.progress, 0);
+  assert.deepEqual(validateWatch(restoreWatchProgress(updatedBook, book.watch, updatedBook.watch).watch), validateWatch(book.watch));
+  assert.equal(watchStatusLabels('book').completed, '읽기 완료');
+  assert.equal(watchTypeFilter('book'), 'book');
+  assert.equal(watchTypeFilter('constructor'), 'all');
+  assert.throws(() => validateWatch({ ...book.watch, progress: 321 }), /쪽수/);
+  assert.throws(() => validateWatch({ ...novel.watch, totalPages: 200 }), /쪽수/);
+  assert.throws(() => validateWatch({ ...book.watch, catalog: { id: 1, title: '잘못된 출처' } }));
+  const backup = validateData(JSON.parse(JSON.stringify({ ...initial, entries: [updatedNovel, updatedBook] })));
+  assert.equal(backup.entries[0].watch.author, '윤바람');
+  assert.equal(backup.entries[1].watch.publisher, '달빛출판');
+  assert.deepEqual(searchEntries(backup.entries, '윤바람 연재 플랫폼', 'watch').map(hit => hit.entry.id), ['novel']);
+  assert.deepEqual(searchEntries(backup.entries, '박숲 달빛출판', 'watch').map(hit => hit.entry.id), ['book']);
+  assert.deepEqual(weeklyWatchPlan(backup.entries, '2026-11-18').find(item => item.date === '2026-11-19').entries.map(item => item.id), ['book']);
+});
+
+test('reading records are available from a fresh client after a server save', async () => {
+  const DB = createLocalDatabase();
+  try {
+    await applyLocalMigrations(DB);
+    const updatedAt = new Date(day).toISOString();
+    const entries = [
+      { ...watch, id: 'novel', title: '바람의 역', watch: { type: 'novel', status: 'planned', updatedAt } },
+      { ...watch, id: 'book', title: '숲의 서재', watch: { type: 'book', status: 'watching', updatedAt,
+        author: '박숲', totalPages: 320, progress: 124 } },
+    ];
+    const response = await handleApi(new Request('https://hub.example/api/hub', { method: 'PUT', headers: {
+      'oai-authenticated-user-id': 'owner', Origin: 'https://hub.example', 'Content-Type': 'application/json',
+    }, body: JSON.stringify({ expectedRevision: 0, mutationId: 'reading-save', data: { ...initial, entries } }) }), { DB });
+    assert.equal(response.status, 200);
+    const fresh = await handleApi(request('/api/hub'), { DB });
+    assert.deepEqual((await fresh.json()).data.entries, entries);
+    assert.deepEqual(mergeData(initial, { ...initial, entries: [entries[0]] }, { ...initial, entries: [entries[1]] })
+      .data.entries.map(entry => entry.id).sort(), ['book', 'novel']);
+  } finally { DB.sqlite.close(); }
 });
 
 test('웹툰 소식 설정은 작품 백업과 회차 변경에 저장된다', () => {

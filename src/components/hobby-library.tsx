@@ -2,9 +2,10 @@
 
 import Link from 'next/link';
 import { useMemo, useState, type ReactNode } from 'react';
-import { Clapperboard, Gamepad2, Goal, Headphones, LayoutGrid, Music2, Star } from 'lucide-react';
+import { BookOpen, Clapperboard, Gamepad2, Goal, Headphones, LayoutGrid, Music2, Star } from 'lucide-react';
 import { hobbyCards, type HobbyView } from '@/lib/hobby-library';
 import type { Entry } from '@/lib/store';
+import { isReadingType } from '@/lib/watch';
 import { KmasCredit, NaverCoverCredit, TmdbCredit } from './watch-hub';
 
 const hobbyPages = [
@@ -34,7 +35,7 @@ export function HobbyTabs({ section }: { section: string }) {
 
 const views: { id: HobbyView; label: string; empty: string }[] = [
   { id: 'all', label: '전체', empty: '게임, 작품 또는 음악을 추가하면 여기에 모아 볼 수 있어요.' },
-  { id: 'active', label: '진행 중', empty: '플레이 중인 게임이나 보는 중인 작품이 없어요.' },
+  { id: 'active', label: '진행 중', empty: '플레이 중인 게임이나 감상·독서 중인 작품이 없어요.' },
   { id: 'favorites', label: '즐겨찾기', empty: '표지 오른쪽 위 별을 눌러 즐겨찾기에 담을 수 있어요.' },
 ];
 const firstShelf = 4;
@@ -89,7 +90,8 @@ function HobbyCoverCard({ card, favorite, onFavorite, onOpen }: {
   const { entry } = card;
   const image = card.poster || card.artwork;
   const [failedImage, setFailedImage] = useState('');
-  const Icon = entry.kind === 'games' ? Gamepad2 : entry.kind === 'music' ? Music2 : Clapperboard;
+  const Icon = entry.kind === 'games' ? Gamepad2 : entry.kind === 'music' ? Music2
+    : entry.watch && isReadingType(entry.watch.type) ? BookOpen : Clapperboard;
   const contents = <>
     <span className="hobby-cover-art" data-kind={entry.kind} aria-hidden="true">
       <Icon size={38} strokeWidth={1.4}/>

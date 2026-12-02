@@ -84,6 +84,24 @@
 .watch-news-link > strong { overflow-wrap: anywhere; }
 .watch-news-link:hover { background: var(--hover); }
 
+.watch-reading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  padding: 14px 18px;
+}
+.watch-reading-copy { flex: 1 1 150px; min-width: 0; }
+.watch-reading-copy h2 { color: var(--accent); margin-bottom: 3px; }
+.watch-reading-copy button { padding: 0; font-size: 16px; font-weight: 750; text-align: start; overflow-wrap: anywhere; }
+.watch-reading-copy button:hover { color: var(--accent); }
+.watch-reading-copy p { color: var(--muted); }
+.watch-page-progress { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.watch-page-progress label { display: grid; gap: 4px; color: var(--muted); font-size: 12px; }
+.watch-page-progress input { width: 100px; min-height: 44px; font-size: 16px; }
+.watch-reading > button, .watch-page-progress .button { min-height: 44px; }
+
 .watch-shelf { min-width: 0; }
 .watch-shelf-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
 .watch-shelf-heading h2 { font-size: 20px; font-weight: 750; }
@@ -136,6 +154,8 @@
 .watch-cover-movie { background: color-mix(in srgb, var(--panel) 87%, #818cf8); }
 .watch-cover-tv { background: color-mix(in srgb, var(--panel) 87%, #4cbbab); }
 .watch-cover-webtoon { background: color-mix(in srgb, var(--panel) 86%, #f59076); }
+.watch-cover-novel { background: color-mix(in srgb, var(--panel) 85%, #a88bd1); }
+.watch-cover-book { background: color-mix(in srgb, var(--panel) 86%, #d2a765); }
 .watch-cover img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: cover; }
 .watch-cover-placeholder {
   display: grid;
@@ -199,6 +219,7 @@
 .watch-editor-group:first-child legend { color: var(--muted); }
 .watch-editor-group .watch-segments { background: var(--bg); }
 .watch-title-fields { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.watch-title-fields-manual { grid-template-columns: minmax(0, 1fr); }
 .watch-state-options { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
 .watch-state-options button { min-width: 82px; padding-inline: 12px; }
 
@@ -296,6 +317,11 @@
   .watch-editor-dialog .dialog-heading h2 { font-size: 23px; }
   .watch-rating-options { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .watch-rating-options button, .watch-rating-preview button, .watch-editor-details summary { min-height: 44px; }
+}
+
+@media (max-width: 440px) {
+  .watch-segments { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .watch-segments button { min-height: 42px; }
 }
 
 @media (max-width: 370px) {

@@ -12,7 +12,7 @@ import {steamLibraryHref} from '@/lib/steam-account';
 import {steamStamp} from './steam-home';
 import Dialog from './dialog';
 
-const filters:{id:SearchFilter;label:string}[]=[{id:'all',label:'전체'},{id:'records',label:'HUB 기록'},{id:'watch',label:'영화·드라마·웹툰'},{id:'music',label:'음악'},{id:'games',label:'내 게임 기록'},{id:'steam',label:'Steam 보유 게임'}];
+const filters:{id:SearchFilter;label:string}[]=[{id:'all',label:'전체'},{id:'records',label:'HUB 기록'},{id:'watch',label:'작품'},{id:'music',label:'음악'},{id:'games',label:'내 게임 기록'},{id:'steam',label:'Steam 보유 게임'}];
 export default function UnifiedSearch({entries,query,onQuery,onClose,onEdit}:{entries:Entry[];query:string;onQuery:(value:string)=>void;onClose:()=>void;onEdit:(entry:Entry)=>void}){
   const {userId}=useHubSync(),[filter,setFilter]=useState<SearchFilter>('all'),[shown,setShown]=useState(20),[steam,setSteam]=useState<SteamSearchResult|null>(null),[loading,setLoading]=useState(false),[error,setError]=useState(''),[revision,setRevision]=useState(0);
   const [more,setMore]=useState(false),[moreError,setMoreError]=useState(''),generation=useRef(0),moreLock=useRef(false),abortMore=useRef<AbortController|null>(null);

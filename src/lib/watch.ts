@@ -2,14 +2,24 @@ import type { Entry } from './store.ts';
 import { addCalendarDays, isCalendarDay } from './calendar.ts';
 import { savedWebtoonCoverUrl, validateWebtoonCatalog, validateWebtoonCover, type WebtoonCatalog, type WebtoonCover } from './webtoon.ts';
 
-export const watchTypes = { movie: '영화', tv: '드라마', webtoon: '웹툰' } as const;
+export const watchTypes = { movie: '영화', tv: '드라마', webtoon: '웹툰', novel: '웹소설', book: '도서' } as const;
 export const watchStatuses = { planned: '볼 예정', watching: '보는 중', completed: '완료' } as const;
+export const readingStatuses = { planned: '읽을 예정', watching: '읽는 중', completed: '읽기 완료' } as const;
+const workStatuses = { planned: '예정', watching: '진행 중', completed: '완료' } as const;
+export const maxWatchProgress = 99999;
 export const watchDays = ['월', '화', '수', '목', '금', '토', '일'] as const;
 export const webtoonNewsEvents = { start: '연재 시작', resume: '연재 재개', hiatus: '휴재', completion: '완결' } as const;
 export type WebtoonNewsEvent = keyof typeof webtoonNewsEvents;
 export const webtoonNewsEventKeys = Object.keys(webtoonNewsEvents) as WebtoonNewsEvent[];
 export type WatchType = keyof typeof watchTypes;
 export type WatchStatus = keyof typeof watchStatuses;
+export const isReadingType = (type: WatchType | 'all'): type is 'novel' | 'book' => type === 'novel' || type === 'book';
+export const isScreenType = (type: WatchType | 'all'): type is 'movie' | 'tv' => type === 'movie' || type === 'tv';
+export const watchStatusLabels = (type: WatchType | 'all') => type === 'all' ? workStatuses : isReadingType(type) ? readingStatuses : watchStatuses;
+export function watchTypeFilter(value: string | null): WatchType | 'all' {
+  return value && Object.hasOwn(watchTypes, value) ? value as WatchType : 'all';
+}
+
 export type WatchDetails = {
   type: WatchType;
   status: WatchStatus;
@@ -23,12 +33,16 @@ export type WatchDetails = {
   newsEvents?: WebtoonNewsEvent[];
   webtoonCover?: WebtoonCover;
   webtoonCatalog?: WebtoonCatalog;
+  author?: string;
+  readingPlatform?: string;
+  publisher?: string;
+  totalPages?: number;
 };
 export type WatchCatalogItem = { id: number; title: string; year?: string; posterPath?: string };
 export const watchPosterUrl = (path?: string) => path ? `https://image.tmdb.org/t/p/w342${path}` : '';
 export const watchCoverUrl = (watch: WatchDetails) => watch.type === 'webtoon'
   ? watch.webtoonCover ? savedWebtoonCoverUrl(watch.webtoonCover) : ''
-  : watchPosterUrl(watch.catalog?.posterPath);
+  : isScreenType(watch.type) ? watchPosterUrl(watch.catalog?.posterPath) : '';
 export type WatchEntry = Entry & { kind: 'watch'; watch: WatchDetails };
 
 export const isWatchEntry = (entry: Entry): entry is WatchEntry => entry.kind === 'watch' && !!entry.watch;
@@ -46,15 +60,17 @@ export function validateWatchCatalog(value: unknown): WatchCatalogItem {
 
 export function validateWatch(value: unknown): WatchDetails {
   if (!value || typeof value !== 'object') throw new Error('작품 기록을 확인해주세요.');
-  const { type, status, progress, season, rating, weekday, plannedDate, updatedAt, catalog, newsEvents, webtoonCover, webtoonCatalog } = value as WatchDetails;
+  const { type, status, progress, season, rating, weekday, plannedDate, updatedAt, catalog, newsEvents, webtoonCover, webtoonCatalog,
+    author, readingPlatform, publisher, totalPages } = value as WatchDetails;
   const integer = (number: number | undefined, min: number, max: number) => number === undefined || (Number.isInteger(number) && number >= min && number <= max);
+  const optionalText = (value: string | undefined) => value === undefined || (typeof value === 'string' && value.trim().length <= 120);
   const validRating = rating === undefined || (typeof rating === 'number' && rating >= 0 && rating <= 5 && Number.isInteger(rating * 2));
   if (!Object.hasOwn(watchTypes, type) || !Object.hasOwn(watchStatuses, status) ||
     typeof updatedAt !== 'string' || updatedAt.length > 50 || !Number.isFinite(Date.parse(updatedAt)) ||
-    !integer(progress, 0, 99999) || !integer(season, 1, 999) || !validRating || !integer(weekday, 0, 6) ||
+    !integer(progress, 0, maxWatchProgress) || !integer(season, 1, 999) || !validRating || !integer(weekday, 0, 6) ||
     (type !== 'tv' && season !== undefined) || (type === 'movie' && progress !== undefined) ||
     (type !== 'webtoon' && (weekday !== undefined || webtoonCover !== undefined || webtoonCatalog !== undefined)) ||
-    (type === 'webtoon' && catalog !== undefined)) {
+    (!isScreenType(type) && catalog !== undefined)) {
     throw new Error('작품 분류, 별점 또는 회차를 확인해주세요.');
   }
   if (newsEvents !== undefined && (type !== 'webtoon' || !Array.isArray(newsEvents) || newsEvents.length > webtoonNewsEventKeys.length ||
@@ -62,12 +78,20 @@ export function validateWatch(value: unknown): WatchDetails {
     throw new Error('웹툰 소식 설정을 확인해주세요.');
   }
   if (plannedDate !== undefined && (type === 'webtoon' || !isCalendarDay(plannedDate))) throw new Error('감상 예정일을 확인해주세요.');
+  if (!optionalText(author) || !optionalText(readingPlatform) || !optionalText(publisher) ||
+    (author !== undefined && !isReadingType(type)) || (readingPlatform !== undefined && type !== 'novel') ||
+    (publisher !== undefined && type !== 'book') || (totalPages !== undefined &&
+      (type !== 'book' || !integer(totalPages, 1, maxWatchProgress) || (progress ?? 0) > totalPages))) {
+    throw new Error('독서 정보와 쪽수를 확인해주세요.');
+  }
   return { type, status, updatedAt, ...(progress !== undefined && { progress }), ...(season !== undefined && { season }),
     ...(rating !== undefined && { rating }), ...(weekday !== undefined && { weekday }), ...(catalog !== undefined && { catalog: validateWatchCatalog(catalog) }),
     ...(plannedDate !== undefined && { plannedDate }),
     ...(newsEvents?.length && { newsEvents: webtoonNewsEventKeys.filter(event => newsEvents.includes(event)) }),
     ...(webtoonCover !== undefined && { webtoonCover: validateWebtoonCover(webtoonCover) }),
-    ...(webtoonCatalog !== undefined && { webtoonCatalog: validateWebtoonCatalog(webtoonCatalog) }) };
+    ...(webtoonCatalog !== undefined && { webtoonCatalog: validateWebtoonCatalog(webtoonCatalog) }),
+    ...(author?.trim() && { author: author.trim() }), ...(readingPlatform?.trim() && { readingPlatform: readingPlatform.trim() }),
+    ...(publisher?.trim() && { publisher: publisher.trim() }), ...(totalPages !== undefined && { totalPages }) };
 }
 
 export function watchingNow(entries: Entry[]) {
@@ -76,20 +100,32 @@ export function watchingNow(entries: Entry[]) {
 }
 
 export function progressLabel(watch: WatchDetails) {
-  if (watch.progress === undefined || watch.progress === 0) return watchStatuses[watch.status];
+  if (watch.type === 'book' && watch.progress !== undefined) {
+    return watch.totalPages ? `${watch.progress} / ${watch.totalPages}쪽` : `${watch.progress}쪽까지 읽음`;
+  }
+  if (!watch.progress) return watchStatusLabels(watch.type)[watch.status];
+  if (watch.type === 'novel') return `${watch.progress}화까지 읽음`;
   return `${watch.season === undefined ? '' : `시즌 ${watch.season} · `}${watch.progress}화까지`;
 }
 
 export function advanceWatch(entry: WatchEntry, now = new Date()): WatchEntry {
   const { watch } = entry;
-  if (watch.type === 'movie' || watch.status === 'completed' || (watch.progress ?? 0) >= 99999) return entry;
+  if (watch.type === 'movie' || watch.type === 'book' || watch.status === 'completed' || (watch.progress ?? 0) >= maxWatchProgress) return entry;
   return { ...entry, watch: { ...watch, status: 'watching', progress: (watch.progress ?? 0) + 1, updatedAt: now.toISOString() } };
+}
+
+export function recordBookPage(entry: WatchEntry, page: number, now = new Date()): WatchEntry {
+  const { watch } = entry;
+  if (watch.type !== 'book' || watch.status === 'completed' || watch.progress === page ||
+    !Number.isInteger(page) || page < 0 || page > (watch.totalPages ?? maxWatchProgress)) return entry;
+  return { ...entry, watch: { ...watch, progress: page, status: page > 0 ? 'watching' : watch.status, updatedAt: now.toISOString() } };
 }
 
 export function restoreWatchProgress(entry: WatchEntry, before: WatchDetails, advanced: WatchDetails): WatchEntry | null {
   const { watch } = entry;
   const progressKeys = ['type', 'season', 'status', 'progress', 'updatedAt'] as const;
   if (progressKeys.some(key => watch[key] !== advanced[key])) return null;
+  if (watch.type === 'book' && (before.progress ?? 0) > (watch.totalPages ?? maxWatchProgress)) return null;
   return { ...entry, watch: { ...watch, progress: before.progress, status: before.status, updatedAt: before.updatedAt } };
 }
 

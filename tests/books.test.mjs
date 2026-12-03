@@ -22,10 +22,13 @@ const entry = (id, number=isbn, metadata={}) => ({id,kind:'watch',title:'책',de
 const data = (...entries) => ({...initial,entries});
 
 test('ISBN API sends documented fields and prioritizes the exact edition', async () => {
-  const result = await handleBookSearch(search('isbn','8954663303'),env,async (url, options) => {
+  const result = await handleBookSearch(search('isbn','8954663303'),env,async (input, options) => {
+    const url = new URL(input);
     assert.equal(url.origin+url.pathname,'https://www.nl.go.kr/seoji/SearchApi.do');
-    assert.deepEqual(Object.fromEntries(url.searchParams),{cert_key:env.NL_ISBN_API_KEY,result_style:'json',page_no:'1',page_size:'20',isbn});
-    assert.equal(options.redirect,'error');
+    assert.deepEqual(Object.fromEntries(url.searchParams),{cert_key:env.NL_ISBN_API_KEY,result_style:'json',page_no:'1',page_size:'10',isbn});
+    assert.equal(options.redirect,'manual');
+    assert.equal(options.cache,undefined);
+    assert.equal(options.cf.cacheTtl,0);
     return Response.json({TOTAL_COUNT:'4',docs:[
       {TITLE:'다른 판본',EA_ISBN:editionIsbn,AUTHOR:'김 작가',PUBLISHER:'출판사',EDITION_STMT:'개정판',FORM:'전자책'},
       {TITLE:'정확한 판본',EA_ISBN:isbn,EDITION_STMT:'초판',TITLE_URL:cover.replace('https:','http:')},
@@ -46,7 +49,8 @@ test('ISBN API sends documented fields and prioritizes the exact edition', async
 
 test('ISBN API maps title and author searches and returns safe failures', async () => {
   for (const field of ['title','author']) {
-    const result = await handleBookSearch(search(field,'이름'),env,(url)=>{
+    const result = await handleBookSearch(search(field,'이름'),env,(input)=>{
+      const url = new URL(input);
       assert.equal(url.searchParams.get(field),'이름');
       return Response.json({TOTAL_COUNT:'0',docs:[]});
     });
@@ -60,6 +64,13 @@ test('ISBN API maps title and author searches and returns safe failures', async 
   assert.deepEqual(await rejected.json(),{error:'catalog_key_rejected'});
   const failed = await handleBookSearch(search('title','책'),env,async ()=>{throw new Error(env.NL_ISBN_API_KEY);});
   assert.deepEqual(await failed.json(),{error:'catalog_failed'});
+  let calls = 0;
+  const redirected = await handleBookSearch(search('title','책'),env,async ()=>{
+    calls++;
+    return new Response(null,{status:302,headers:{Location:'https://example.com/redirect'}});
+  });
+  assert.equal(calls,1);
+  assert.deepEqual(await redirected.json(),{error:'catalog_failed'});
 });
 
 test('national library cover round-trips as a direct URL and does not enter the image archive', async () => {

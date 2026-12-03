@@ -1,11 +1,17 @@
 import { bookIsbnKey, nationalLibraryCoverUrl, normalizeIsbn } from '../src/lib/reading.ts';
+import { boundedJson } from './compress.mjs';
 
 const endpoint = 'https://www.nl.go.kr/seoji/SearchApi.do';
-const pageSize = 20;
+const pageSize = 10;
 const searchFields = new Set(['title', 'author', 'isbn']);
 const json = (body, status = 200) => Response.json(body, {status, headers:{
   'Cache-Control':'private, no-store', 'X-Content-Type-Options':'nosniff', 'Vary':'Cookie',
 }});
+function catalogFailure(stage, status, error = 'catalog_failed') {
+  // The request URL contains the certification key, so never log it or the exception.
+  console.warn('book_catalog_failure', {stage, status});
+  return json({error}, error === 'catalog_limited' ? 503 : 502);
+}
 
 export async function handleBookSearch(request, env, fetcher = fetch) {
   const user = request.headers.get('oai-authenticated-user-id');
@@ -25,19 +31,26 @@ export async function handleBookSearch(request, env, fetcher = fetch) {
     cert_key:key, result_style:'json', page_no:'1', page_size:String(pageSize), [field]:isbn ?? query,
   }).toString();
 
+  let stage = 'request';
   try {
-    const response = await fetcher(url, {redirect:'error', cache:'no-store', headers:{Accept:'application/json'},
+    const response = await fetcher(url.href, {redirect:'manual', cf:{cacheTtl:0}, headers:{Accept:'application/json'},
       signal:AbortSignal.any([request.signal, AbortSignal.timeout(8000)])});
-    if ([401,403].includes(response.status)) return json({error:'catalog_key_rejected'},502);
-    if (response.status === 429) return json({error:'catalog_limited'},503);
-    if (!response.ok) return json({error:'catalog_failed'},502);
-    const result = await response.json();
+    if (!response.ok) {
+      await response.body?.cancel();
+      const error = response.status === 429 ? 'catalog_limited' : [401,403].includes(response.status)
+        ? 'catalog_key_rejected' : 'catalog_failed';
+      return catalogFailure('upstream_http', response.status, error);
+    }
+    stage = 'decode';
+    const result = await boundedJson(response,1_000_000);
     const error = result.ERROR_CODE ?? result.ERROR?.CODE ?? result.errorCode;
     if (error !== undefined) {
-      return json({error:['010','011','10','11'].includes(String(error)) ? 'catalog_key_rejected' : 'catalog_failed'},502);
+      const code = String(error);
+      return catalogFailure('upstream_api', /^0(?:00|1[0-3])$/.test(code) ? code : undefined,
+        ['010','011','10','11'].includes(code) ? 'catalog_key_rejected' : 'catalog_failed');
     }
     if (!Array.isArray(result.docs)) {
-      return String(result.TOTAL_COUNT) === '0' ? json({items:[]}) : json({error:'catalog_failed'},502);
+      return String(result.TOTAL_COUNT) === '0' ? json({items:[]}) : catalogFailure('upstream_shape');
     }
     const clean = (value, limit) => typeof value === 'string' && !value.includes(key) ? value.trim().slice(0,limit) : '';
     const items = [];
@@ -60,6 +73,6 @@ export async function handleBookSearch(request, env, fetcher = fetch) {
     if (isbn) items.sort((a,b)=>Number(bookIsbnKey(b.isbn)===isbn)-Number(bookIsbnKey(a.isbn)===isbn));
     return json({items});
   } catch {
-    return json({error:'catalog_failed'},502);
+    return catalogFailure(stage);
   }
 }

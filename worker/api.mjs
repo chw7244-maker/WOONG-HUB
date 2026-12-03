@@ -1,5 +1,6 @@
 import { initial, validateData } from '../src/lib/store.ts';
 import { handleNews } from './news.mjs';
+import { handleBriefing } from './briefing.mjs';
 import { handleCalendar } from './calendar.mjs';
 import { handleSteam, handleSteamSearch } from './steam.mjs';
 import { handleSteamAccounts } from './steam-account.mjs';
@@ -63,6 +64,7 @@ export async function handleApi(request, env, ctx, footballCrests) {
     ]);
     return json({...health,integrations:{fixtures:football.fixtures?.items.length??null,standings:football.standings?.items.length??null,results:football.results?.items.length??null,weather:!!weather,weatherSource:weather?(weather.source??'open-meteo'):null}});
   }
+  if(path==='/api/news/briefing')return handleBriefing(request,env);
   if(path.startsWith('/api/news'))return handleNews(request,env,ctx);
   if(path==='/api/calendar'||path==='/api/calendar/sync')return handleCalendar(request,env);
   if(path==='/api/football')return handleFootball(request,ctx,{db:env.DB});

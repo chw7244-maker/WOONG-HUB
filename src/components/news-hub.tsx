@@ -7,6 +7,7 @@ import { newsCategories, newsCategory, newsKinds, newsSourceHost, newsSourceLabe
 import type { Entry } from '@/lib/store';
 import { webtoonNewsEvents } from '@/lib/watch';
 import { NewsPreferencesDialog } from './news-preferences';
+import NewsBriefing from './news-briefing';
 import { SectionFilters } from './section-controls';
 import { useNews, type NewsView } from './use-news';
 
@@ -155,7 +156,7 @@ export default function NewsHub({ games, documentRevision }: { games: Entry[]; d
 
   return <div className="news-hub">
     <header className="page-heading section-heading news-page-heading">
-      <div><h1>뉴스</h1></div>
+      <div><span className="news-eyebrow">NEWS</span><h1>뉴스</h1><p className="news-intro">관심 뉴스와 오늘의 브리핑을 한곳에서.</p></div>
       <div className="news-heading-actions">
         <button type="button" className="button secondary news-preferences-trigger" disabled={!response || savingPreferences} onClick={() => response && setEditor(response.preferences)}>
           <SlidersHorizontal size={16}/>관심 설정
@@ -166,6 +167,9 @@ export default function NewsHub({ games, documentRevision }: { games: Entry[]; d
       </div>
     </header>
 
+    <div className="news-editorial-layout">
+    <NewsBriefing/>
+    <div className="news-editorial-feed">
     <div className="news-controls">
       <div className="news-view-tabs" role="group" aria-label="뉴스 보기">
         {views.map(item => <button key={item.id} type="button" className={view === item.id ? 'selected' : ''} aria-pressed={view === item.id} onClick={() => selectView(item.id, category)}>
@@ -244,6 +248,9 @@ export default function NewsHub({ games, documentRevision }: { games: Entry[]; d
       </div>}
     </section>
 
+    </div>
+    </div>
+
     {editor && <NewsPreferencesDialog preferences={editor} games={games} onClose={() => setEditor(null)} onSave={async preferences => {
       await news.savePreferences(preferences);
       setFeedback('관심 설정을 저장했어요.');
@@ -265,10 +272,10 @@ function NewsRow({ article, news, onMute, onSource, savingPreferences }: {
   const sourceMode = news.response?.preferences.sourcePreferences?.find(source => source.host === sourceHost)?.mode;
   return <article className={`news-reading-row ${article.read ? 'article-read' : ''}`}>
     <div className="news-reading-copy">
+      <div className="news-reading-meta"><SourceMeta article={article}/><span className={`news-category-tag ${category.accent}`}>{category.label}</span></div>
       <a href={article.url} target="_blank" rel="noreferrer" onClick={() => { if (!article.read) news.setArticleState(article, 'read', true); }}>
         <h3>{article.title}<ArrowUpRight size={14} aria-hidden="true"/></h3>
       </a>
-      <div className="news-reading-meta"><SourceMeta article={article}/><span className={`news-category-tag ${category.accent}`}>{category.label}</span></div>
       {rec && <p className="news-recommendation">추천 · {rec.topicLabel}{recommendationKind ? ` · ${recommendationKind}` : ''}{rec.official ? ' · 공식 원문' : ''}{rec.preferredSource ? ' · 선호 출처' : ''}</p>}
       {article.description && <p className="news-reading-description">{article.description}</p>}
     </div>

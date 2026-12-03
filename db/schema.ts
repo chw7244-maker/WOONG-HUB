@@ -37,6 +37,13 @@ export const dailyBriefings = sqliteTable('daily_briefings', {
   publishedAt: text('published_at').notNull(),
 }, table => [primaryKey({ columns: [table.day, table.edition] })]);
 
+export const newsBriefingUploads = sqliteTable('news_briefing_uploads', {
+  userId: text('user_id').notNull(),
+  day: text('day').notNull(),
+  document: text('document').notNull(),
+  createdAt: text('created_at').notNull(),
+}, table => [primaryKey({ columns: [table.userId, table.day] })]);
+
 // Shared snapshot is only exposed inside the existing owner-private Site.
 export const notionCalendarSnapshots=sqliteTable('notion_calendar_snapshots',{
   key:text('key').primaryKey(),revision:integer('revision').notNull(),data:text('data').notNull(),mutationId:text('mutation_id').notNull(),updatedAt:text('updated_at').notNull(),

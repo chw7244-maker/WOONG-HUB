@@ -1,5 +1,6 @@
 import { initial, KEY, type HubData, validateData } from './store.ts';
 import { mergeData, same } from './merge.ts';
+import { hasNewDuplicateBook } from './watch.ts';
 
 export type Phase = 'connecting' | 'synced' | 'pending' | 'saving' | 'offline' | 'error' | 'auth';
 export type SyncState = {
@@ -81,6 +82,7 @@ export class SyncClient {
       }
       const body=await response.json();
       if(!response.ok && !(response.status===409&&body.error==='revision_conflict')) {
+        if(body.error==='duplicate_book_isbn')throw new Error('같은 ISBN의 도서가 이미 내 서재에 있어요.');
         if(response.status===413)throw new Error('저장 용량(1MB)을 초과했어요. 기록을 백업하고 일부 내용을 줄여주세요.');
         if(response.status===400)throw new Error('기록의 형식을 확인해주세요.');
         throw new Error('서버에 연결하지 못했어요. 잠시 후 다시 시도해주세요.');
@@ -122,6 +124,10 @@ export class SyncClient {
     if(!this.state.ready || !this.state.userId || this.state.phase==='auth'){this.update({error:'서버 연결과 로그인을 확인한 후 다시 저장해주세요.'});return false;}
     try {
       const data=validateData(next);
+      if(hasNewDuplicateBook(this.state.data.entries,data.entries)){
+        this.update({error:'같은 ISBN의 도서가 이미 내 서재에 있어요.'});
+        return false;
+      }
       if(new TextEncoder().encode(JSON.stringify(data)).byteLength>1024*1024)throw new Error('저장 용량(1MB)을 초과했어요. 백업 후 기록을 정리해주세요.');
       this.draftId=crypto.randomUUID();this.cache(data);
       this.update({data,phase:same(data,this.base)?'synced':this.env.online()?'pending':'offline',error:''});this.queue();return true;

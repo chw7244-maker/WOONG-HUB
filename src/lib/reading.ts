@@ -6,12 +6,34 @@ export type ReadingCandidate = {
   isbn?: string;
   url?: string;
   thumbnail?: string;
+  edition?: string;
+  format?: string;
 };
+
+export const nationalLibraryCoverSource = 'nl-isbn';
+export const nationalLibraryIsbnGuide = 'https://www.nl.go.kr/NL/contents/N31101030500.do';
 
 export function normalizeIsbn(value: unknown): string | undefined {
   if (typeof value !== 'string') return;
   const isbn = value.trim().replace(/[\s-]/g, '').toUpperCase();
   if (/^(?:\d{9}[\dX]|97[89]\d{10})$/.test(isbn)) return isbn;
+}
+
+export function bookIsbnKey(value: unknown): string | undefined {
+  const isbn = normalizeIsbn(value);
+  if (!isbn || isbn.length === 13) return isbn;
+  const digits = '978' + isbn.slice(0, 9);
+  const sum = [...digits].reduce((total, digit, index) => total + Number(digit) * (index % 2 ? 3 : 1), 0);
+  return digits + (10 - sum % 10) % 10;
+}
+
+export function nationalLibraryCoverUrl(value: unknown) {
+  if (typeof value !== 'string' || !/^(?:https?:\/\/|\/)/i.test(value) || /\\/.test(value)) return;
+  const url = readingHttpsUrl(value.replace(/^http:\/\//i, 'https://'), 'https://www.nl.go.kr');
+  if (!url || (url.hostname !== 'nl.go.kr' && !url.hostname.endsWith('.nl.go.kr')) ||
+    [...url.searchParams.keys()].some(key => /(?:key|token|auth|secret)/i.test(key))) return;
+  url.hash = '';
+  return url.href.length <= 2000 ? url.href : undefined;
 }
 
 export function normalizeReadingCoverUrl(value: unknown): string | undefined {

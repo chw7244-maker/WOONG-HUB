@@ -221,6 +221,20 @@
 .watch-title-fields { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
 .watch-reading-cover { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 10px; align-items: center; color: var(--muted); font-size: 13px; }
 .watch-reading-cover button { min-height: 44px; }
+.watch-library-title { font-size: 1.125rem; margin: 0; }
+.watch-book-lookup {
+  display: grid;
+  grid-template-columns: minmax(0, 105px) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+.watch-book-lookup > * { min-width: 0; }
+.watch-book-lookup button { min-height: 44px; }
+.watch-book-pick { font-size: .8125rem; color: var(--accent); }
+@media (max-width: 480px) {
+  .watch-book-lookup { grid-template-columns: minmax(0, 1fr) auto; }
+  .watch-book-lookup > label:first-child { grid-column: 1 / -1; }
+}
 .watch-state-options { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
 .watch-state-options button { min-width: 82px; padding-inline: 12px; }
 

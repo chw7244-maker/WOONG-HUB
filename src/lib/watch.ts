@@ -1,6 +1,6 @@
 import type { Entry } from './store.ts';
 import { addCalendarDays, isCalendarDay } from './calendar.ts';
-import { normalizeIsbn, normalizeReadingCoverUrl, readingCoverIdentity, savedReadingCoverUrl } from './reading.ts';
+import { bookIsbnKey, nationalLibraryCoverSource, nationalLibraryCoverUrl, normalizeIsbn, normalizeReadingCoverUrl, readingCoverIdentity, savedReadingCoverUrl } from './reading.ts';
 import { savedWebtoonCoverUrl, validateWebtoonCatalog, validateWebtoonCover, type WebtoonCatalog, type WebtoonCover } from './webtoon.ts';
 
 export const watchTypes = { movie: '영화', tv: '드라마', webtoon: '웹툰', novel: '웹소설', book: '도서' } as const;
@@ -41,6 +41,8 @@ export type WatchDetails = {
   totalPages?: number;
   readingCoverUrl?: string;
   readingCoverHidden?: true;
+  readingCoverSource?: typeof nationalLibraryCoverSource;
+  edition?: string;
 };
 export type WatchCatalogItem = { id: number; title: string; year?: string; posterPath?: string };
 export const watchPosterUrl = (path?: string) => path ? `https://image.tmdb.org/t/p/w342${path}` : '';
@@ -48,7 +50,8 @@ export function watchCoverUrl(watch: WatchDetails, entry?: Pick<Entry, 'id' | 'u
   if (watch.type === 'webtoon') return watch.webtoonCover ? savedWebtoonCoverUrl(watch.webtoonCover) : '';
   if (isScreenType(watch.type)) return watchPosterUrl(watch.catalog?.posterPath);
   if (watch.readingCoverHidden) return '';
-  if (watch.readingCoverUrl) return savedReadingCoverUrl(watch.readingCoverUrl);
+  if (watch.readingCoverUrl) return watch.readingCoverSource === nationalLibraryCoverSource
+    ? nationalLibraryCoverUrl(watch.readingCoverUrl) ?? '' : savedReadingCoverUrl(watch.readingCoverUrl);
   const work = entry && readingCoverIdentity(watch.type, entry.url, watch.isbn);
   return entry && work ? `/api/watch/reading-cover?${new URLSearchParams({ id: entry.id, work })}` : '';
 }
@@ -70,7 +73,7 @@ export function validateWatchCatalog(value: unknown): WatchCatalogItem {
 export function validateWatch(value: unknown): WatchDetails {
   if (!value || typeof value !== 'object') throw new Error('작품 기록을 확인해주세요.');
   const { type, status, progress, season, rating, weekday, plannedDate, updatedAt, catalog, newsEvents, webtoonCover, webtoonCatalog,
-    author, readingPlatform, publisher, isbn, totalPages, readingCoverUrl, readingCoverHidden } = value as WatchDetails;
+    author, readingPlatform, publisher, isbn, totalPages, readingCoverUrl, readingCoverHidden, readingCoverSource, edition } = value as WatchDetails;
   const integer = (number: number | undefined, min: number, max: number) => number === undefined || (Number.isInteger(number) && number >= min && number <= max);
   const optionalText = (value: string | undefined) => value === undefined || (typeof value === 'string' && value.trim().length <= 120);
   const validRating = rating === undefined || (typeof rating === 'number' && rating >= 0 && rating <= 5 && Number.isInteger(rating * 2));
@@ -89,12 +92,18 @@ export function validateWatch(value: unknown): WatchDetails {
   if (plannedDate !== undefined && (type === 'webtoon' || !isCalendarDay(plannedDate))) throw new Error('감상 예정일을 확인해주세요.');
   const normalizedIsbn = normalizeIsbn(isbn);
   if (isbn !== undefined && (type !== 'book' || !normalizedIsbn)) throw new Error('도서 ISBN을 확인해주세요.');
-  const coverUrl = normalizeReadingCoverUrl(readingCoverUrl);
+  const coverUrl = readingCoverSource === nationalLibraryCoverSource
+    ? nationalLibraryCoverUrl(readingCoverUrl) : normalizeReadingCoverUrl(readingCoverUrl);
+  if (readingCoverSource !== undefined &&
+    (type !== 'book' || readingCoverSource !== nationalLibraryCoverSource || !coverUrl)) {
+    throw new Error('도서 표지 출처를 확인해주세요.');
+  }
   if (readingCoverUrl !== undefined && (!isReadingType(type) || !coverUrl)) throw new Error('독서 표지 주소를 확인해주세요.');
   if (readingCoverHidden !== undefined && (!isReadingType(type) || readingCoverHidden !== true || coverUrl)) {
     throw new Error('독서 표지 표시 설정을 확인해주세요.');
   }
-  if (!optionalText(author) || !optionalText(readingPlatform) || !optionalText(publisher) ||
+  if (!optionalText(author) || !optionalText(readingPlatform) || !optionalText(publisher) || !optionalText(edition) ||
+    (edition !== undefined && type !== 'book') ||
     (author !== undefined && !isReadingType(type)) || (readingPlatform !== undefined && type !== 'novel') ||
     (publisher !== undefined && type !== 'book') || (totalPages !== undefined &&
       (type !== 'book' || !integer(totalPages, 1, maxWatchProgress) || (progress ?? 0) > totalPages))) {
@@ -108,7 +117,25 @@ export function validateWatch(value: unknown): WatchDetails {
     ...(webtoonCatalog !== undefined && { webtoonCatalog: validateWebtoonCatalog(webtoonCatalog) }),
     ...(author?.trim() && { author: author.trim() }), ...(readingPlatform?.trim() && { readingPlatform: readingPlatform.trim() }),
     ...(publisher?.trim() && { publisher: publisher.trim() }), ...(normalizedIsbn && { isbn: normalizedIsbn }),
-    ...(totalPages !== undefined && { totalPages }), ...(coverUrl && { readingCoverUrl: coverUrl }), ...(readingCoverHidden && { readingCoverHidden }) };
+    ...(edition?.trim() && { edition: edition.trim() }), ...(totalPages !== undefined && { totalPages }),
+    ...(coverUrl && { readingCoverUrl: coverUrl }), ...(readingCoverSource && { readingCoverSource }), ...(readingCoverHidden && { readingCoverHidden }) };
+}
+
+export const bookEntryIsbn = (entry?: Entry) =>
+  entry?.kind === 'watch' && entry.watch?.type === 'book' ? bookIsbnKey(entry.watch.isbn) : undefined;
+
+export function hasNewDuplicateBook(previous: Entry[], next: Entry[]) {
+  const before = new Map(previous.map(entry => [entry.id, bookEntryIsbn(entry)]));
+  const seen = new Set<string>(), changed = new Set<string>();
+  for (const entry of next) {
+    const isbn = bookEntryIsbn(entry);
+    if (!isbn) continue;
+    const changedIsbn = before.get(entry.id) !== isbn;
+    if (seen.has(isbn) && (changedIsbn || changed.has(isbn))) return true;
+    seen.add(isbn);
+    if (changedIsbn) changed.add(isbn);
+  }
+  return false;
 }
 
 export function watchingNow(entries: Entry[]) {

@@ -1,4 +1,5 @@
 import { type Entry, type HubData, validateData } from './store.ts';
+import { bookEntryIsbn } from './watch.ts';
 
 export const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -29,6 +30,21 @@ export function mergeData(base: HubData, local: HubData, remote: HubData): { dat
       while (output.has(copyId) || l.has(copyId) || r.has(copyId)) copyId = `${stem}-${n++}`;
       output.set(copyId, { ...mine, id: copyId, title: mine.title.slice(0,200-suffix.length) + suffix });
     }
+  }
+  // Keep server-side ISBN assignments when another device registers the same edition.
+  const claimed = new Set<string>();
+  for (const id of output.keys()) {
+    const isbn = bookEntryIsbn(r.get(id));
+    if (isbn) claimed.add(isbn);
+  }
+  for (const [id, entry] of output) {
+    const isbn = bookEntryIsbn(entry);
+    const previous = r.get(id);
+    if (!isbn || isbn === bookEntryIsbn(previous)) continue;
+    if (!claimed.has(isbn)) { claimed.add(isbn); continue; }
+    if (previous) output.set(id, previous);
+    else output.delete(id);
+    conflicts++;
   }
   const preferences = { ...remote.preferences };
   for (const key of ['theme','city','widgets','calendarHiddenSources','mediaWidgets','pinnedAudioSetup','pinnedNote','homeOrder','hiddenNewWidgets'] as const) {

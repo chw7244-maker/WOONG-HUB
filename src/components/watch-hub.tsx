@@ -6,8 +6,8 @@ import { ArrowUpRight, BookMarked, BookOpen, Check, ChevronDown, ChevronLeft, Ch
 import { isCalendarDay } from '@/lib/calendar';
 import { koreanDate, safeUrl, type Entry } from '@/lib/store';
 import { matchesSearch, searchTerms } from '@/lib/search';
-import { normalizeIsbn, readingCoverIdentity, savedReadingCoverUrl, type ReadingCandidate } from '@/lib/reading';
-import { isReadingType, isScreenType, isWatchEntry, maxWatchProgress, progressLabel, watchCoverUrl, watchDays, watchPosterUrl, watchingNow, watchStatusLabels, watchStatuses, watchTypes, webtoonNewsEventKeys, webtoonNewsEvents, type WatchCatalogItem, type WatchEntry, type WatchStatus, type WatchType } from '@/lib/watch';
+import { bookIsbnKey, nationalLibraryCoverSource, nationalLibraryIsbnGuide, normalizeIsbn, readingCoverIdentity, savedReadingCoverUrl, type ReadingCandidate } from '@/lib/reading';
+import { hasNewDuplicateBook, isReadingType, isScreenType, isWatchEntry, maxWatchProgress, progressLabel, watchCoverUrl, watchDays, watchPosterUrl, watchingNow, watchStatusLabels, watchStatuses, watchTypes, webtoonNewsEventKeys, webtoonNewsEvents, type WatchCatalogItem, type WatchEntry, type WatchStatus, type WatchType } from '@/lib/watch';
 import { existingWebtoon, webtoonMatchKey, type WebtoonCandidate } from '@/lib/webtoon';
 import Dialog from './dialog';
 import WebtoonCovers, { WebtoonCandidateImage } from './webtoon-covers';
@@ -61,7 +61,7 @@ function WatchCover({ entry }: { entry: WatchEntry }) {
 }
 
 function watchMeta(watch: WatchEntry['watch']) {
-  if (isReadingType(watch.type)) return [watchTypes[watch.type], watch.author, watch.readingPlatform || watch.publisher].filter(Boolean).join(' · ');
+  if (isReadingType(watch.type)) return [watchTypes[watch.type], watch.author, watch.readingPlatform || watch.publisher, watch.edition].filter(Boolean).join(' · ');
   return [watchTypes[watch.type], watch.webtoonCatalog?.platform
     || (watch.season ? `시즌 ${watch.season}` : watch.catalog?.year)].filter(Boolean).join(' · ');
 }
@@ -158,6 +158,8 @@ function WatchDetails({ entry, onClose, onEdit, onDelete, onSave, onProgress }: 
       <WatchCover entry={entry}/>
       <div className="watch-detail-copy">
         <p>{watchMeta(watch)}{watch.webtoonCatalog?.creator && ` · ${watch.webtoonCatalog.creator}`}</p>
+        {watch.type === 'book' && watch.isbn && <p>ISBN {watch.isbn}</p>}
+        {watch.readingCoverSource === nationalLibraryCoverSource && <BookCoverCredit/>}
         <p>{progressLabel(watch)}{watch.weekday !== undefined && ` · ${watchDays[watch.weekday]}요일 연재`}
           {watch.totalPages && watch.progress === undefined && ` · 총 ${watch.totalPages}쪽`}</p>
         {watch.rating !== undefined && <p><Star size={15} aria-hidden="true"/> {watch.rating} / 5</p>}
@@ -165,6 +167,9 @@ function WatchDetails({ entry, onClose, onEdit, onDelete, onSave, onProgress }: 
         {entry.detail && <p className="watch-detail-note">{entry.detail}</p>}
         <div className="button-row watch-detail-actions">
           <ProgressAction entry={entry} onProgress={onProgress}/>
+          {watch.type === 'book' && <button type="button" className="button secondary" onClick={() => onEdit(entry)}>
+            <Search size={15} aria-hidden="true"/>표지 찾기·교체
+          </button>}
           {watch.type === 'webtoon' && <button type="button" className="button secondary" aria-pressed={followingNews}
             aria-label={`${entry.title} 작품 소식 팔로우`}
             onClick={() => onSave({ ...entry, watch: { ...watch, newsEvents: followingNews ? undefined : [...webtoonNewsEventKeys] } })}>
@@ -213,7 +218,7 @@ export default function WatchHub({ entries, type, onTypeChange, onAdd, onEdit, o
   const terms = searchTerms(query);
   const matches = collection.filter(item => (type === 'all' || item.watch.type === type) &&
     matchesSearch([item.title, item.detail, watchTypes[item.watch.type], item.watch.webtoonCatalog?.platform ?? '', item.watch.webtoonCatalog?.creator ?? '',
-      item.watch.author ?? '', item.watch.readingPlatform ?? '', item.watch.publisher ?? '', item.watch.isbn ?? ''], terms));
+      item.watch.author ?? '', item.watch.readingPlatform ?? '', item.watch.publisher ?? '', item.watch.isbn ?? '', item.watch.edition ?? ''], terms));
   const reading = isReadingType(type);
   const recentReading = reading && !terms.length ? matches.find(entry => entry.watch.status === 'watching') : undefined;
   const statusLabels = watchStatusLabels(type);
@@ -231,15 +236,16 @@ export default function WatchHub({ entries, type, onTypeChange, onAdd, onEdit, o
       <h1>작품 보관함</h1>
       <div className="watch-heading-actions">
         {(type === 'all' || isScreenType(type)) && <details className="watch-quick-add"><summary className="button secondary">바로 추가</summary>{quickAdd}</details>}
-        <button type="button" className="button primary watch-add" aria-haspopup="dialog" onClick={() => onAdd(type === 'all' ? 'movie' : type)}><Plus size={16} aria-hidden="true"/>{reading ? `${watchTypes[type]} 추가` : '작품 추가'}</button>
+        <button type="button" className="button primary watch-add" aria-haspopup="dialog" onClick={() => onAdd(type === 'all' ? 'movie' : type)}><Plus size={16} aria-hidden="true"/>{type === 'book' ? '도서 찾기' : reading ? `${watchTypes[type]} 추가` : '작품 추가'}</button>
       </div>
       <div className="watch-segments watch-type-filter" role="group" aria-label="작품 종류">
         <button type="button" aria-pressed={type === 'all'} onClick={() => onTypeChange('all')}>전체</button>
         {types.map(value => <button key={value} type="button" aria-pressed={type === value} onClick={() => onTypeChange(value)}>{watchTypes[value]}</button>)}
       </div>
-      <label className="watch-library-search"><Search size={16} aria-hidden="true"/><input type="search" aria-label="내 작품 검색" placeholder="내 작품 검색" value={query} onChange={event => setQuery(event.target.value)}/></label>
+      <label className="watch-library-search"><Search size={16} aria-hidden="true"/><input type="search" aria-label={type === 'book' ? '내 서재 검색' : '내 작품 검색'} placeholder={type === 'book' ? '내 서재 검색' : '내 작품 검색'} value={query} onChange={event => setQuery(event.target.value)}/></label>
       {type === 'webtoon' && <button type="button" className="button secondary watch-cover-manager" aria-haspopup="dialog" onClick={() => setCoverDialog(true)}><Search size={15} aria-hidden="true"/>표지 찾기</button>}
     </header>
+    {type === 'book' && <h2 className="watch-library-title">내 서재</h2>}
     {linked && <button type="button" className="watch-news-link" aria-haspopup="dialog" onClick={() => setSelectedId(linked.id)}><span>뉴스에서 연 작품</span><strong>{linked.title}</strong><ChevronRight size={16} aria-hidden="true"/></button>}
     {linkedId && !linked && <p className="watch-feedback" role="status">연결된 작품 기록을 찾을 수 없어요.</p>}
     {recentReading && <section className="watch-reading panel" aria-labelledby="watch-reading-title">
@@ -287,7 +293,11 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
   const [readingPlatform, setReadingPlatform] = useState(old?.readingPlatform ?? '');
   const [publisher, setPublisher] = useState(old?.publisher ?? '');
   const [isbn, setIsbn] = useState(old?.isbn ?? '');
+  const [edition, setEdition] = useState(old?.edition ?? '');
+  const [bookQuery, setBookQuery] = useState(old?.type === 'book' ? old.isbn ?? entry?.title ?? '' : '');
+  const [bookField, setBookField] = useState(old?.isbn ? 'isbn' : 'title');
   const [readingCover, setReadingCover] = useState(old?.readingCoverUrl);
+  const [bookCoverSource, setBookCoverSource] = useState(old?.readingCoverSource);
   const [readingCoverHidden, setReadingCoverHidden] = useState(old?.readingCoverHidden ?? false);
   const [catalog, setCatalog] = useState(old?.catalog);
   const [webtoonCatalog, setWebtoonCatalog] = useState(old?.webtoonCatalog);
@@ -304,8 +314,9 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
   const details = useRef<HTMLDetailsElement>(null);
   const reading = isReadingType(type);
   const novel = type === 'novel';
+  const book = type === 'book';
   const coverIdentity = readingCoverIdentity(type, url, isbn);
-  const readingCoverPreview = readingCover ? readingCover === old?.readingCoverUrl ? savedReadingCoverUrl(readingCover) : readingCover
+  const readingCoverPreview = readingCover ? readingCover === old?.readingCoverUrl && !bookCoverSource ? savedReadingCoverUrl(readingCover) : readingCover
     : entry && old?.type === type && coverIdentity && coverIdentity === readingCoverIdentity(type, entry.url, old.isbn)
       ? watchCoverUrl({ ...old, readingCoverHidden: undefined }, entry) : '';
   const searchDisabled = isScreenType(type) && manual;
@@ -324,22 +335,32 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
   }
 
   async function search() {
-    if (!title.trim() || busy || searchDisabled) return;
+    const query = (book ? bookQuery : title).trim();
+    if (!query || busy || searchDisabled) return;
     clearSearch();
+    if (book && bookField === 'isbn' && !normalizeIsbn(query)) {
+      setMessage('ISBN은 10자리 또는 13자리로 입력해주세요.');
+      return;
+    }
     const controller = new AbortController();
     request.current = controller;
     setBusy(true);
     try {
       const webtoon = type === 'webtoon';
-      const params = new URLSearchParams({ q: webtoon ? title.trim() : title.trim().slice(0, 100) });
-      params.set(webtoon ? 'mode' : 'type', webtoon ? 'register' : type);
-      const response = await fetch(`/api/watch/${reading ? 'reading' : webtoon ? 'webtoons' : 'search'}?${params}`, { signal: controller.signal });
+      const params = new URLSearchParams({ q: webtoon || book ? query : query.slice(0, 100) });
+      if (book) params.set('field', bookField === 'title' && normalizeIsbn(query) ? 'isbn' : bookField);
+      else params.set(webtoon ? 'mode' : 'type', webtoon ? 'register' : type);
+      const response = await fetch(`/api/watch/${book ? 'books' : reading ? 'reading' : webtoon ? 'webtoons' : 'search'}?${params}`, { signal: controller.signal });
       const result = await response.json();
       if (controller.signal.aborted) return;
       if (!response.ok) {
         const missing = result.error === 'catalog_not_connected';
         if (isScreenType(type)) setManual(missing);
-        if (webtoon && result.error === 'catalog_key_rejected') {
+        if (book) {
+          setMessage(missing || result.error === 'catalog_key_rejected'
+            ? '국립중앙도서관 검색 연결을 확인해주세요. 도서 정보는 직접 저장할 수 있어요.'
+            : '도서 검색을 완료하지 못했어요. 다시 시도하거나 도서 정보를 직접 저장해주세요.');
+        } else if (webtoon && result.error === 'catalog_key_rejected') {
           setMessage('만화규장각에서 인증키를 거절했어요. 승인된 키가 Sites의 KMAS_API_KEY에 저장됐는지 확인해주세요.');
         } else if (reading && (missing || result.error === 'catalog_key_rejected')) {
           setMessage('카카오 검색 연결을 확인해주세요. 작품 정보를 직접 입력해 저장할 수 있어요.');
@@ -352,7 +373,7 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
         if (reading) setReadingItems(result.items);
         else if (webtoon) setWebtoonItems(result.items);
         else setItems(result.items);
-        if (!result.items.length) setMessage('일치하는 작품이 없어요. 다른 제목으로 검색해보세요.');
+        if (!result.items.length) setMessage(book ? '검색 결과가 없어요. 다른 제목, 저자 또는 ISBN으로 찾아보세요.' : '일치하는 작품이 없어요. 다른 제목으로 검색해보세요.');
       }
     } catch { if (!controller.signal.aborted) setMessage('검색 중 연결이 끊어졌어요.'); }
     finally { if (!controller.signal.aborted) setBusy(false); }
@@ -380,7 +401,34 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
   }
 
   function selectReading(item: ReadingCandidate) {
-    const sameWork = type === 'book' && isbn && item.isbn ? normalizeIsbn(isbn) === item.isbn : Boolean(url && item.url === url);
+    if (book) {
+      const currentIsbn = bookIsbnKey(isbn);
+      const resultIsbn = bookIsbnKey(item.isbn);
+      setError('');
+      if (old?.type === 'book') {
+        if (currentIsbn && resultIsbn && currentIsbn !== resultIsbn) {
+          setMessage('다른 ISBN의 판본이에요. 같은 판본의 표지를 선택해주세요.');
+          return;
+        }
+        if (!item.thumbnail) {
+          setMessage('이 결과에는 표지가 없어요. 현재 표지를 유지합니다.');
+          return;
+        }
+      } else {
+        setTitle(item.title);
+        setAuthor(item.author ?? '');
+        setPublisher(item.publisher ?? '');
+        setIsbn(item.isbn ?? '');
+        setEdition(item.edition ?? '');
+      }
+      setReadingCover(item.thumbnail);
+      setBookCoverSource(item.thumbnail ? nationalLibraryCoverSource : undefined);
+      setReadingCoverHidden(!item.thumbnail);
+      setSelectedResult(item);
+      setMessage('');
+      return;
+    }
+    const sameWork = Boolean(url && item.url === url);
     setReadingCover(current => item.thumbnail ?? (sameWork ? current : undefined));
     setReadingCoverHidden(false);
     setTitle(item.title);
@@ -426,21 +474,27 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
     const selectedEvents = form.getAll('newsEvents');
     const newsEvents = webtoonNewsEventKeys.filter(event => selectedEvents.includes(event));
     const updatedAt = new Date().toISOString();
-    if (!onSave({ id: entry?.id ?? crypto.randomUUID(), kind: 'watch', title: name, detail: String(form.get('detail') ?? '').trim(),
+    const next: Entry = { id: entry?.id ?? crypto.randomUUID(), kind: 'watch', title: name, detail: String(form.get('detail') ?? '').trim(),
       category: '', status: '', url: link, date: '', done: false, createdAt: entry?.createdAt ?? updatedAt,
       watch: { type, status, catalog, updatedAt, progress, season: optionalNumber('season'), rating, weekday: optionalNumber('weekday'),
         ...(type !== 'webtoon' && plannedDate && { plannedDate }),
         ...(reading && { author: author.trim() }),
         ...(reading && readingCover && { readingCoverUrl: readingCover }),
-        ...(reading && readingCoverHidden && { readingCoverHidden: true }),
+        ...(reading && !readingCover && (readingCoverHidden || (book && old?.type !== 'book')) && { readingCoverHidden: true }),
         ...(novel && { readingPlatform: readingPlatform.trim() }),
-        ...(type === 'book' && { publisher: publisher.trim(), isbn: bookIsbn, totalPages }),
+        ...(book && { publisher: publisher.trim(), isbn: bookIsbn, edition: edition.trim(), totalPages,
+          ...(readingCover && bookCoverSource && { readingCoverSource: bookCoverSource }) }),
         ...(type === 'webtoon' && newsEvents.length > 0 && { newsEvents }),
         ...(type === 'webtoon' && webtoonCover && { webtoonCover }),
-        ...(type === 'webtoon' && webtoonCatalog && { webtoonCatalog }) } })) setError('작품을 저장하지 못했어요. 다시 시도해주세요.');
+        ...(type === 'webtoon' && webtoonCatalog && { webtoonCatalog }) } };
+    if (book && hasNewDuplicateBook(entries, [...entries.filter(item => item.id !== next.id), next])) {
+      setError('같은 ISBN의 도서가 이미 내 서재에 있어요.');
+      return;
+    }
+    if (!onSave(next)) setError('작품을 저장하지 못했어요. 다시 시도해주세요.');
   }
 
-  return <Dialog title={entry ? '작품 수정' : reading ? `${watchTypes[type]} 추가` : '작품 추가'} onClose={onClose} className="watch-editor-dialog" focusField={false}>
+  return <Dialog title={entry ? '작품 수정' : book ? '도서 찾기' : reading ? `${watchTypes[type]} 추가` : '작품 추가'} onClose={onClose} className="watch-editor-dialog" focusField={false}>
     <form onSubmit={submit}><div className="entry-form">
       <fieldset className="watch-editor-group">
         <legend>{entry ? '작품 종류' : '어떤 작품을 추가할까요?'}</legend>
@@ -450,13 +504,24 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
             if (isScreenType(type) && catalog && url === tmdbTitle(type, catalog)) setUrl('');
             setCatalog(undefined);
             setReadingCover(undefined);
+            setBookCoverSource(undefined);
             setReadingCoverHidden(false);
             clearSearch();
             setType(value);
           }}>{watchTypes[value]}</button>)}
         </div>
       </fieldset>
-      <div className="watch-title-fields"><label>작품 제목 <input required maxLength={200} value={title} placeholder={type === 'book' ? '제목 또는 ISBN으로 검색' : undefined} onChange={event => { clearSearch(); setTitle(event.target.value); }}
+      {book && <div className="watch-book-lookup">
+        <label>검색 기준<select value={bookField} onChange={event => { clearSearch(); setBookField(event.target.value); }}>
+          <option value="title">제목</option><option value="author">저자</option><option value="isbn">ISBN</option>
+        </select></label>
+        <label>도서 검색어<input type="search" maxLength={120} value={bookQuery} onChange={event => { clearSearch(); setBookQuery(event.target.value); }}
+          onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); void search(); } }}/></label>
+        <button type="button" className="button secondary" disabled={busy || !bookQuery.trim()} onClick={() => void search()}>
+          <Search size={16} aria-hidden="true"/>{busy ? '검색 중' : '도서 검색'}
+        </button>
+      </div>}
+      {!book && <div className="watch-title-fields"><label>작품 제목 <input required maxLength={200} value={title} onChange={event => { clearSearch(); setTitle(event.target.value); }}
         onKeyDown={event => {
           if (event.key === 'Enter' && !event.nativeEvent.isComposing && !searchDisabled) {
             event.preventDefault();
@@ -465,20 +530,28 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
         }}/></label>
         <button type="button" className="button secondary" aria-label={busy ? '검색 중' : searchLabel}
           disabled={busy || !title.trim() || searchDisabled} onClick={() => void search()}><Search size={16} aria-hidden="true"/>{busy ? '검색 중' : '검색'}</button>
-      </div>
-      {readingItems.length > 0 && <WatchSearchResults source={novel ? '웹소설' : '다음 책'} count={readingItems.length}>
+      </div>}
+      {book && message && <p className="watch-feedback" role="status">{message}</p>}
+      {readingItems.length > 0 && <WatchSearchResults source={novel ? '웹소설' : '국립중앙도서관'} count={readingItems.length}>
         {readingItems.map((item, index) => <li key={index}><WatchCandidate title={item.title}
-          info={[item.author, item.platform, item.publisher, item.isbn].filter(Boolean).join(' · ')} selected={item === selectedResult} onSelect={() => selectReading(item)}>
+          info={[item.author, item.platform, item.publisher, item.isbn && `ISBN ${item.isbn}`, item.edition, item.format].filter(Boolean).join(' · ')} selected={item === selectedResult} onSelect={() => selectReading(item)}>
           <Cover type={type} title="" image={item.thumbnail ?? ''}/>
+          {book && <span className="watch-book-pick">{item.thumbnail ? '표지 선택' : '표지 없음'}</span>}
         </WatchCandidate></li>)}
       </WatchSearchResults>}
-      {reading && !readingCoverHidden && readingCoverPreview && <div className="watch-reading-cover">
+      {book && <label>도서 제목<input required maxLength={200} value={title} onChange={event => setTitle(event.target.value)}/></label>}
+      {((reading && !readingCoverHidden && readingCoverPreview) || (book && selectedResult && readingCoverHidden)) && <div className="watch-reading-cover">
         <Cover key={readingCoverPreview} type={type} title="" image={readingCoverPreview}/>
-        <span>표지 미리보기</span>
-        <button type="button" className="text-button muted" onClick={() => { setReadingCover(undefined); setReadingCoverHidden(true); }}>표지 제거</button>
+        <div><span>{readingCoverHidden ? '표지 없음' : '표지 미리보기'}</span>{bookCoverSource && <BookCoverCredit/>}</div>
+        {!readingCoverHidden && <button type="button" className="text-button muted" onClick={() => {
+          setReadingCover(undefined); setBookCoverSource(undefined); setReadingCoverHidden(true);
+        }}>표지 제거</button>}
       </div>}
-      {reading && readingCoverHidden && coverIdentity && <button type="button" className="text-button muted" onClick={() => {
-        if (entry && old?.type === type && coverIdentity === readingCoverIdentity(type, entry.url, old.isbn)) setReadingCover(old.readingCoverUrl);
+      {reading && readingCoverHidden && (book ? old?.type === 'book' && (old.readingCoverUrl || coverIdentity) : coverIdentity) && <button type="button" className="text-button muted" onClick={() => {
+        if (entry && old?.type === type && (book ? bookIsbnKey(isbn) === bookIsbnKey(old.isbn) : coverIdentity === readingCoverIdentity(type, entry.url, old.isbn))) {
+          setReadingCover(old.readingCoverUrl);
+          setBookCoverSource(old.readingCoverSource);
+        }
         setReadingCoverHidden(false);
       }}>표지 다시 표시</button>}
       {reading && <div className="watch-editor-field-grid">
@@ -489,8 +562,10 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
           max={maxWatchProgress} defaultValue={old?.type === type ? old.progress : undefined}/></label>
         {type === 'book' && <label>전체 쪽수<input name="totalPages" type="number" inputMode="numeric" min={1}
           max={maxWatchProgress} defaultValue={old?.totalPages}/></label>}
+        {book && <label>판본<input maxLength={120} value={edition} onChange={event => setEdition(event.target.value)}/></label>}
+        {book && <label>ISBN<input name="isbn" maxLength={24} value={isbn} onChange={event => setIsbn(event.target.value)}/></label>}
       </div>}
-      {message && <p className="watch-feedback" role="status">{message}</p>}
+      {!book && message && <p className="watch-feedback" role="status">{message}</p>}
       {manual && isScreenType(type) && <a className="text-button blue" target="_blank" rel="noreferrer" href={`https://www.themoviedb.org/search?${new URLSearchParams({ query: title.trim(), language: 'ko-KR' })}`}>TMDB에서 검색<ArrowUpRight size={13}/></a>}
       {items.length > 0 && <WatchSearchResults source="TMDB" count={items.length}>
         {items.map(item => <li key={item.id}><WatchCandidate title={item.title} info={item.year} selected={item === selectedResult} onSelect={() => select(item)}>
@@ -526,7 +601,6 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
             {(type === 'tv' || type === 'webtoon') && <label>마지막으로 본 회차<input name="progress" type="number" min={0} max={maxWatchProgress} defaultValue={old?.type === type ? old.progress : undefined}/></label>}
             {type === 'webtoon' && <label>연재 요일<select name="weekday" defaultValue={old?.type === type ? old.weekday ?? '' : ''}><option value="">미지정</option>{watchDays.map((day, index) => <option key={day} value={index}>{day}요일</option>)}</select></label>}
             {type !== 'webtoon' && <label>{reading ? '읽을 날짜 (선택)' : '감상 예정일 (선택)'}<input type="date" name="plannedDate" max="9999-12-31" defaultValue={old?.plannedDate}/></label>}
-            {type === 'book' && <label>ISBN<input name="isbn" maxLength={24} value={isbn} onChange={event => setIsbn(event.target.value)}/></label>}
           </div>
           {type === 'webtoon' && <fieldset className="watch-news-settings">
             <legend>관심 뉴스에 받을 소식</legend>
@@ -542,8 +616,12 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
       {(catalog || items.length > 0) && <TmdbCredit/>}
       {type === 'webtoon' && (webtoonCatalog || webtoonCover?.source === 'kmas' || webtoonItems.length > 0) && <KmasCredit/>}
       {type === 'webtoon' && webtoonCover?.source === 'naver' && <NaverCoverCredit/>}
-    </div><div className="dialog-footer"><button type="button" className="button secondary" onClick={onClose}>취소</button><button type="submit" className="button primary">{entry ? '변경사항 저장' : '보관함에 저장'}</button></div></form>
+    </div><div className="dialog-footer"><button type="button" className="button secondary" onClick={onClose}>취소</button><button type="submit" className="button primary">{entry ? '변경사항 저장' : book ? '내 서재에 저장' : '보관함에 저장'}</button></div></form>
   </Dialog>;
+}
+
+function BookCoverCredit() {
+  return <p className="watch-feedback">표지 출처 <a href={nationalLibraryIsbnGuide} target="_blank" rel="noreferrer">국립중앙도서관</a></p>;
 }
 
 function WatchSearchResults({ source, count, children }: { source: string; count: number; children: ReactNode }) {

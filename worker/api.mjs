@@ -14,6 +14,8 @@ import { handleSpotifyData } from './spotify-data.mjs';
 import { footballSnapshot, handleCrest, handleFootball } from './football.mjs';
 import { handleWatchSearch } from './watch.mjs';
 import { handleReadingSearch } from './reading.mjs';
+import { handleBookSearch } from './books.mjs';
+import { hasNewDuplicateBook } from '../src/lib/watch.ts';
 import { archiveNewReadingCovers, handleReadingCover } from './reading-cover.mjs';
 import { handleWebtoonSearch } from './webtoon.mjs';
 import { archiveNewWebtoonCovers, handleWebtoonCover } from './webtoon-cover.mjs';
@@ -72,6 +74,7 @@ export async function handleApi(request, env, ctx, footballCrests) {
   if(path==='/api/football/crest')return handleCrest(request,ctx,{db:env.DB,bucket:env.WEBTOON_COVERS,footballCrests});
   if(path==='/api/watch/search')return handleWatchSearch(request,env);
   if(path==='/api/watch/reading')return handleReadingSearch(request,env);
+  if(path==='/api/watch/books')return handleBookSearch(request,env);
   if(path==='/api/watch/webtoons')return handleWebtoonSearch(request,env);
   if(path==='/api/watch/webtoon-cover'||path==='/api/watch/reading-cover'){
     const readEntries=async user=>{
@@ -117,6 +120,7 @@ export async function handleApi(request, env, ctx, footballCrests) {
       return json(documentResponse(before,userId));
     }
     if((before?.revision??0)!==input.expectedRevision)return json({error:'revision_conflict',...documentResponse(before,userId)},409);
+    if(hasNewDuplicateBook(before?JSON.parse(before.data).entries:[],data.entries))return json({error:'duplicate_book_isbn'},409);
     const updatedAt=new Date().toISOString();const revision=input.expectedRevision+1;
     const result=input.expectedRevision===0
       ?await env.DB.prepare('INSERT OR IGNORE INTO hub_documents (user_id, revision, data, mutation_id, updated_at) VALUES (?, ?, ?, ?, ?)').bind(userId,revision,serialized,input.mutationId,updatedAt).run()

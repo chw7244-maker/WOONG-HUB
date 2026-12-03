@@ -1,10 +1,10 @@
-import { nationalLibraryCoverSource, normalizeReadingCoverUrl, readingCoverIdentity } from '../src/lib/reading.ts';
+import { normalizeReadingCoverUrl, readingCoverIdentity } from '../src/lib/reading.ts';
 import { isReadingType } from '../src/lib/watch.ts';
 import { coverHeaders, coverKey, coverResponse, saveImage, storedCover } from './cover-storage.mjs';
 import { findReadingCover } from './reading.mjs';
 
 function readingSource(entry) {
-  if (entry.kind === 'watch' && isReadingType(entry.watch?.type) && entry.watch.readingCoverSource !== nationalLibraryCoverSource) {
+  if (entry.kind === 'watch' && isReadingType(entry.watch?.type) && !entry.watch.readingCoverSource) {
     return normalizeReadingCoverUrl(entry.watch.readingCoverUrl);
   }
 }

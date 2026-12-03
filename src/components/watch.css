@@ -231,6 +231,7 @@
 .watch-book-lookup > * { min-width: 0; }
 .watch-book-lookup button { min-height: 44px; }
 .watch-book-pick { font-size: .8125rem; color: var(--accent); }
+.watch-book-candidate { height: 100%; }
 @media (max-width: 480px) {
   .watch-book-lookup { grid-template-columns: minmax(0, 1fr) auto; }
   .watch-book-lookup > label:first-child { grid-column: 1 / -1; }

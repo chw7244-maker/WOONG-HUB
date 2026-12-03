@@ -11,7 +11,10 @@ export type ReadingCandidate = {
 };
 
 export const nationalLibraryCoverSource = 'nl-isbn';
+export const daumBookCoverSource = 'daum-book';
+export type BookCoverSource = typeof nationalLibraryCoverSource | typeof daumBookCoverSource;
 export const nationalLibraryIsbnGuide = 'https://www.nl.go.kr/NL/contents/N31101030500.do';
+export const daumBookCoverGuide = 'https://developers.kakao.com/docs/ko/daum-search/dev-guide#search-book';
 
 export function normalizeIsbn(value: unknown): string | undefined {
   if (typeof value !== 'string') return;
@@ -46,6 +49,13 @@ export function normalizeReadingCoverUrl(value: unknown): string | undefined {
     url.hash = '';
     if (url.href.length <= 2000) return url.href;
   } catch { return; }
+}
+
+export function bookCoverUrl(value: unknown, source: BookCoverSource) {
+  if (source === nationalLibraryCoverSource) return nationalLibraryCoverUrl(value);
+  if (source !== daumBookCoverSource) return;
+  const url = normalizeReadingCoverUrl(value);
+  if (url && /\.(?:daumcdn\.net|kakaocdn\.net)$/.test(new URL(url).hostname)) return url;
 }
 
 export const savedReadingCoverUrl = (source?: string) => source ? `/api/watch/reading-cover?${new URLSearchParams({ src: source })}` : '';

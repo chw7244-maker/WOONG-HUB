@@ -6,7 +6,7 @@ import { ArrowUpRight, BookMarked, BookOpen, Check, ChevronDown, ChevronLeft, Ch
 import { isCalendarDay } from '@/lib/calendar';
 import { koreanDate, safeUrl, type Entry } from '@/lib/store';
 import { matchesSearch, searchTerms } from '@/lib/search';
-import { bookIsbnKey, nationalLibraryCoverSource, nationalLibraryIsbnGuide, normalizeIsbn, readingCoverIdentity, savedReadingCoverUrl, type ReadingCandidate } from '@/lib/reading';
+import { bookCoverUrl, bookIsbnKey, daumBookCoverGuide, daumBookCoverSource, nationalLibraryCoverSource, nationalLibraryIsbnGuide, normalizeIsbn, readingCoverIdentity, savedReadingCoverUrl, type BookCoverSource, type ReadingCandidate } from '@/lib/reading';
 import { hasNewDuplicateBook, isReadingType, isScreenType, isWatchEntry, maxWatchProgress, progressLabel, watchCoverUrl, watchDays, watchPosterUrl, watchingNow, watchStatusLabels, watchStatuses, watchTypes, webtoonNewsEventKeys, webtoonNewsEvents, type WatchCatalogItem, type WatchEntry, type WatchStatus, type WatchType } from '@/lib/watch';
 import { existingWebtoon, webtoonMatchKey, type WebtoonCandidate } from '@/lib/webtoon';
 import Dialog from './dialog';
@@ -39,7 +39,7 @@ const watchGroups = ['watching', 'planned', 'completed'] as const;
 const shelfLimit = 20;
 const phoneShelfLimit = 10;
 
-function Cover({ type, title, image }: { type: WatchType; title: string; image: string }) {
+function Cover({ type, title, image, onError }: { type: WatchType; title: string; image: string; onError?: () => void }) {
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(false);
   const Icon = icons[type];
@@ -50,7 +50,7 @@ function Cover({ type, title, image }: { type: WatchType; title: string; image: 
   }, [failed, image, retry]);
   return <span className={`watch-cover watch-cover-${type}`} aria-hidden="true">
     {image && !failed
-      ? <img src={retry ? `${image}&retry=1` : image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)}/>
+      ? <img src={retry ? `${image}&retry=1` : image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => { setFailed(true); onError?.(); }}/>
       : <span className="watch-cover-placeholder"><Icon strokeWidth={1.25}/>{title && <strong>{title}</strong>}</span>}
   </span>;
 }
@@ -159,7 +159,7 @@ function WatchDetails({ entry, onClose, onEdit, onDelete, onSave, onProgress }: 
       <div className="watch-detail-copy">
         <p>{watchMeta(watch)}{watch.webtoonCatalog?.creator && ` · ${watch.webtoonCatalog.creator}`}</p>
         {watch.type === 'book' && watch.isbn && <p>ISBN {watch.isbn}</p>}
-        {watch.readingCoverSource === nationalLibraryCoverSource && <BookCoverCredit/>}
+        {watch.readingCoverSource && <BookCoverCredit source={watch.readingCoverSource}/>}
         <p>{progressLabel(watch)}{watch.weekday !== undefined && ` · ${watchDays[watch.weekday]}요일 연재`}
           {watch.totalPages && watch.progress === undefined && ` · 총 ${watch.totalPages}쪽`}</p>
         {watch.rating !== undefined && <p><Star size={15} aria-hidden="true"/> {watch.rating} / 5</p>}
@@ -400,7 +400,7 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
     setError('');
   }
 
-  function selectReading(item: ReadingCandidate) {
+  function selectReading(item: ReadingCandidate, cover?: BookCover) {
     if (book) {
       const currentIsbn = bookIsbnKey(isbn);
       const resultIsbn = bookIsbnKey(item.isbn);
@@ -410,7 +410,7 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
           setMessage('다른 ISBN의 판본이에요. 같은 판본의 표지를 선택해주세요.');
           return;
         }
-        if (!item.thumbnail) {
+        if (!cover) {
           setMessage('이 결과에는 표지가 없어요. 현재 표지를 유지합니다.');
           return;
         }
@@ -421,9 +421,9 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
         setIsbn(item.isbn ?? '');
         setEdition(item.edition ?? '');
       }
-      setReadingCover(item.thumbnail);
-      setBookCoverSource(item.thumbnail ? nationalLibraryCoverSource : undefined);
-      setReadingCoverHidden(!item.thumbnail);
+      setReadingCover(cover?.url);
+      setBookCoverSource(cover?.source);
+      setReadingCoverHidden(!cover);
       setSelectedResult(item);
       setMessage('');
       return;
@@ -533,16 +533,18 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
       </div>}
       {book && message && <p className="watch-feedback" role="status">{message}</p>}
       {readingItems.length > 0 && <WatchSearchResults source={novel ? '웹소설' : '국립중앙도서관'} count={readingItems.length}>
-        {readingItems.map((item, index) => <li key={index}><WatchCandidate title={item.title}
-          info={[item.author, item.platform, item.publisher, item.isbn && `ISBN ${item.isbn}`, item.edition, item.format].filter(Boolean).join(' · ')} selected={item === selectedResult} onSelect={() => selectReading(item)}>
-          <Cover type={type} title="" image={item.thumbnail ?? ''}/>
-          {book && <span className="watch-book-pick">{item.thumbnail ? '표지 선택' : '표지 없음'}</span>}
-        </WatchCandidate></li>)}
+        {readingItems.map((item, index) => <li key={JSON.stringify([index, item.isbn, item.title, item.thumbnail])}>
+          {book ? <BookCandidate item={item} selected={item === selectedResult} onSelect={cover => selectReading(item, cover)}/>
+            : <WatchCandidate title={item.title} info={[item.author, item.platform].filter(Boolean).join(' · ')}
+                selected={item === selectedResult} onSelect={() => selectReading(item)}>
+                <Cover type={type} title="" image={item.thumbnail ?? ''}/>
+              </WatchCandidate>}
+        </li>)}
       </WatchSearchResults>}
       {book && <label>도서 제목<input required maxLength={200} value={title} onChange={event => setTitle(event.target.value)}/></label>}
       {((reading && !readingCoverHidden && readingCoverPreview) || (book && selectedResult && readingCoverHidden)) && <div className="watch-reading-cover">
         <Cover key={readingCoverPreview} type={type} title="" image={readingCoverPreview}/>
-        <div><span>{readingCoverHidden ? '표지 없음' : '표지 미리보기'}</span>{bookCoverSource && <BookCoverCredit/>}</div>
+        <div><span>{readingCoverHidden ? '표지 없음' : '표지 미리보기'}</span>{bookCoverSource && <BookCoverCredit source={bookCoverSource}/>}</div>
         {!readingCoverHidden && <button type="button" className="text-button muted" onClick={() => {
           setReadingCover(undefined); setBookCoverSource(undefined); setReadingCoverHidden(true);
         }}>표지 제거</button>}
@@ -620,8 +622,59 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
   </Dialog>;
 }
 
-function BookCoverCredit() {
-  return <p className="watch-feedback">표지 출처 <a href={nationalLibraryIsbnGuide} target="_blank" rel="noreferrer">국립중앙도서관</a></p>;
+type BookCover = { url: string; source: BookCoverSource };
+
+function BookCoverCredit({ source }: { source: BookCoverSource }) {
+  const daum = source === daumBookCoverSource;
+  return <p className="watch-feedback">표지 출처 <a href={daum ? daumBookCoverGuide : nationalLibraryIsbnGuide} target="_blank" rel="noreferrer">{daum ? '다음 책' : '국립중앙도서관'}</a></p>;
+}
+
+function BookCandidate({ item, selected, onSelect }: {
+  item: ReadingCandidate; selected: boolean; onSelect: (cover?: BookCover) => void;
+}) {
+  const card = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+  const [originalFailed, setOriginalFailed] = useState(false);
+  const [fallbackFailed, setFallbackFailed] = useState(false);
+  const [fallback, setFallback] = useState<BookCover | null>();
+  const original = !originalFailed && item.thumbnail;
+  const lookup = !original && Boolean(item.isbn);
+
+  useEffect(() => {
+    const element = card.current;
+    if (!element || visible) return;
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) setVisible(true);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [visible]);
+
+  useEffect(() => {
+    if (!visible || !lookup || !item.isbn) return;
+    const controller = new AbortController();
+    fetch(`/api/watch/book-cover?${new URLSearchParams({isbn:item.isbn})}`, {signal:controller.signal})
+      .then(async response => response.ok ? (await response.json()).cover as BookCover | null : null)
+      .then(cover => {
+        if (controller.signal.aborted) return;
+        const url = cover?.source === daumBookCoverSource && bookCoverUrl(cover.url, cover.source);
+        setFallback(url ? {url, source:daumBookCoverSource} : null);
+      })
+      .catch(() => { if (!controller.signal.aborted) setFallback(null); });
+    return () => controller.abort();
+  }, [item.isbn, lookup, visible]);
+
+  const cover: BookCover | undefined = original ? {url:original,source:nationalLibraryCoverSource}
+    : !fallbackFailed ? fallback ?? undefined : undefined;
+  const info = [item.author, item.publisher, item.isbn && `ISBN ${item.isbn}`, item.edition, item.format].filter(Boolean).join(' · ');
+  return <div ref={card} className="watch-book-candidate">
+    <WatchCandidate title={item.title} info={info} selected={selected} onSelect={() => onSelect(cover)}>
+      <Cover key={cover?.url} type="book" title="" image={cover?.url ?? ''}
+        onError={cover?.source === daumBookCoverSource ? () => setFallbackFailed(true) : () => setOriginalFailed(true)}/>
+      <span className="watch-book-pick">{cover ? cover.source === daumBookCoverSource ? '다음 책 표지 선택' : '표지 선택'
+        : lookup && fallback === undefined ? '표지 확인 중' : originalFailed ? '표지를 불러오지 못했어요' : '표지 없음'}</span>
+    </WatchCandidate>
+  </div>;
 }
 
 function WatchSearchResults({ source, count, children }: { source: string; count: number; children: ReactNode }) {

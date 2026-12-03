@@ -1,4 +1,4 @@
-import { daumBookId, naverSeriesOrigin, normalizeIsbn, normalizeReadingCoverUrl, readingHttpsUrl, readingNovelLink } from '../src/lib/reading.ts';
+import { bookCoverUrl, bookIsbnKey, daumBookCoverSource, daumBookId, naverSeriesOrigin, normalizeIsbn, normalizeReadingCoverUrl, readingHttpsUrl, readingNovelLink } from '../src/lib/reading.ts';
 import { boundedJson, boundedText } from './compress.mjs';
 import { decodeHtml, openGraph } from './open-graph.mjs';
 
@@ -92,6 +92,27 @@ export async function findReadingCover(entry, env, fetcher, requestSignal) {
   const result = await kakaoSearch('v3/search/book', { query: isbn ?? entry.title.slice(0, 100), target: isbn ? 'isbn' : 'title', size: '20' }, key, fetcher, signal);
   const item = result.documents?.find(item => isbn ? bookIsbns(item?.isbn).includes(isbn) : daumBookId(item?.url) === bookId);
   return normalizeReadingCoverUrl(item?.thumbnail);
+}
+
+export async function handleBookCoverLookup(request, env, fetcher = fetch) {
+  const user = request.headers.get('oai-authenticated-user-id');
+  if (!user || user.length > 200) return json({error:'authentication_required'},401);
+  if (request.method !== 'GET') return json({error:'method_not_allowed'},405);
+  const isbn = bookIsbnKey(new URL(request.url).searchParams.get('isbn'));
+  if (!isbn) return json({error:'invalid_query'},400);
+  const key = env.KAKAO_REST_API_KEY?.trim();
+  if (!key) return json({cover:null});
+  try {
+    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(6000)]);
+    const result = await kakaoSearch('v3/search/book', {query:isbn,target:'isbn',size:String(maxResults)}, key, fetcher, signal);
+    if (result.error) return json({error:result.error},502);
+    for (const item of result.documents) {
+      if (!bookIsbns(item?.isbn).some(candidate => bookIsbnKey(candidate) === isbn)) continue;
+      const url = bookCoverUrl(item.thumbnail, daumBookCoverSource);
+      if (url) return json({cover:{url,source:daumBookCoverSource}});
+    }
+    return json({cover:null});
+  } catch { return json({error:'catalog_unavailable'},502); }
 }
 
 async function novelSearch(query, key, fetcher, signal) {

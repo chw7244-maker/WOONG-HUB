@@ -13,7 +13,7 @@ import { handleSpotifyAuth } from './spotify-auth.mjs';
 import { handleSpotifyData } from './spotify-data.mjs';
 import { footballSnapshot, handleCrest, handleFootball } from './football.mjs';
 import { handleWatchSearch } from './watch.mjs';
-import { handleReadingSearch } from './reading.mjs';
+import { handleBookCoverLookup, handleReadingSearch } from './reading.mjs';
 import { handleBookSearch } from './books.mjs';
 import { hasNewDuplicateBook } from '../src/lib/watch.ts';
 import { archiveNewReadingCovers, handleReadingCover } from './reading-cover.mjs';
@@ -75,6 +75,7 @@ export async function handleApi(request, env, ctx, footballCrests) {
   if(path==='/api/watch/search')return handleWatchSearch(request,env);
   if(path==='/api/watch/reading')return handleReadingSearch(request,env);
   if(path==='/api/watch/books')return handleBookSearch(request,env);
+  if(path==='/api/watch/book-cover')return handleBookCoverLookup(request,env);
   if(path==='/api/watch/webtoons')return handleWebtoonSearch(request,env);
   if(path==='/api/watch/webtoon-cover'||path==='/api/watch/reading-cover'){
     const readEntries=async user=>{

@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { handleBookSearch } from '../worker/books.mjs';
+import { handleBookCoverLookup } from '../worker/reading.mjs';
 import { handleApi } from '../worker/api.mjs';
 import { archiveNewReadingCovers } from '../worker/reading-cover.mjs';
 import { createLocalDatabase, applyLocalMigrations } from '../scripts/local-db.mjs';
 import { initial, validateData } from '../src/lib/store.ts';
 import { mergeData } from '../src/lib/merge.ts';
-import { nationalLibraryCoverSource } from '../src/lib/reading.ts';
+import { daumBookCoverSource, nationalLibraryCoverSource } from '../src/lib/reading.ts';
 import { watchCoverUrl } from '../src/lib/watch.ts';
 
 const env = {NL_ISBN_API_KEY:'fixture-secret-9780'};
@@ -89,6 +90,41 @@ test('national library cover round-trips as a direct URL and does not enter the 
   assert.deepEqual(accessed,[]);
   const withoutCover = entry('missing',editionIsbn,{readingCoverHidden:true});
   assert.equal(watchCoverUrl(withoutCover.watch,withoutCover),'');
+});
+
+test('a missing or broken book cover can be replaced only by the same ISBN edition', async () => {
+  const firstEdition = '9788932907598';
+  const revisedEdition = '9788932923864';
+  const correct = 'https://search1.kakaocdn.net/cover-2023.jpg';
+  const headers = authenticated;
+  const request = new Request(origin+'/api/watch/book-cover?isbn='+revisedEdition,{headers});
+  const key = {KAKAO_REST_API_KEY:'fixture-kakao'};
+  const result = await handleBookCoverLookup(request,key,(input,options)=>{
+    const url=new URL(input);
+    assert.equal(url.origin+url.pathname,'https://dapi.kakao.com/v3/search/book');
+    assert.equal(url.searchParams.get('query'),revisedEdition);
+    assert.equal(url.searchParams.get('target'),'isbn');
+    assert.equal(options.headers.Authorization,'KakaoAK fixture-kakao');
+    return Response.json({documents:[
+      {isbn:firstEdition,thumbnail:'https://search1.kakaocdn.net/cover-2007.jpg'},
+      {isbn:'8932923868',thumbnail:correct},
+    ]});
+  });
+  assert.deepEqual(await result.json(),{cover:{url:correct,source:daumBookCoverSource}});
+  const noMatch = await handleBookCoverLookup(request,key,()=>Response.json({documents:[
+    {isbn:firstEdition,thumbnail:'https://search1.kakaocdn.net/cover-2007.jpg'},
+    {isbn:revisedEdition,thumbnail:'https://www.nl.go.kr/not-a-daum-cover.jpg'},
+  ]}));
+  assert.deepEqual(await noMatch.json(),{cover:null});
+  const missing = await handleBookCoverLookup(request,{},()=>assert.fail('missing key should not call upstream'));
+  assert.deepEqual(await missing.json(),{cover:null});
+
+  const stored = validateData(data(entry('edition',revisedEdition,{readingCoverUrl:correct,readingCoverSource:daumBookCoverSource}))).entries[0];
+  assert.equal(watchCoverUrl(stored.watch,stored),correct);
+  assert.throws(()=>validateData(data(entry('edition',revisedEdition,{readingCoverUrl:cover,readingCoverSource:daumBookCoverSource}))));
+  const calls=[];
+  await archiveNewReadingCovers({head:async key=>calls.push(key)},'reader',[],[stored],async url=>calls.push(url));
+  assert.deepEqual(calls,[]);
 });
 
 test('the hub rejects new duplicate ISBNs and preserves existing records and distinct editions', async t => {

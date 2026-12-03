@@ -1,6 +1,6 @@
 import type { Entry } from './store.ts';
 import { addCalendarDays, isCalendarDay } from './calendar.ts';
-import { bookIsbnKey, nationalLibraryCoverSource, nationalLibraryCoverUrl, normalizeIsbn, normalizeReadingCoverUrl, readingCoverIdentity, savedReadingCoverUrl } from './reading.ts';
+import { bookCoverUrl, bookIsbnKey, normalizeIsbn, normalizeReadingCoverUrl, readingCoverIdentity, savedReadingCoverUrl, type BookCoverSource } from './reading.ts';
 import { savedWebtoonCoverUrl, validateWebtoonCatalog, validateWebtoonCover, type WebtoonCatalog, type WebtoonCover } from './webtoon.ts';
 
 export const watchTypes = { movie: '영화', tv: '드라마', webtoon: '웹툰', novel: '웹소설', book: '도서' } as const;
@@ -41,7 +41,7 @@ export type WatchDetails = {
   totalPages?: number;
   readingCoverUrl?: string;
   readingCoverHidden?: true;
-  readingCoverSource?: typeof nationalLibraryCoverSource;
+  readingCoverSource?: BookCoverSource;
   edition?: string;
 };
 export type WatchCatalogItem = { id: number; title: string; year?: string; posterPath?: string };
@@ -50,8 +50,8 @@ export function watchCoverUrl(watch: WatchDetails, entry?: Pick<Entry, 'id' | 'u
   if (watch.type === 'webtoon') return watch.webtoonCover ? savedWebtoonCoverUrl(watch.webtoonCover) : '';
   if (isScreenType(watch.type)) return watchPosterUrl(watch.catalog?.posterPath);
   if (watch.readingCoverHidden) return '';
-  if (watch.readingCoverUrl) return watch.readingCoverSource === nationalLibraryCoverSource
-    ? nationalLibraryCoverUrl(watch.readingCoverUrl) ?? '' : savedReadingCoverUrl(watch.readingCoverUrl);
+  if (watch.readingCoverUrl) return watch.readingCoverSource
+    ? bookCoverUrl(watch.readingCoverUrl, watch.readingCoverSource) ?? '' : savedReadingCoverUrl(watch.readingCoverUrl);
   const work = entry && readingCoverIdentity(watch.type, entry.url, watch.isbn);
   return entry && work ? `/api/watch/reading-cover?${new URLSearchParams({ id: entry.id, work })}` : '';
 }
@@ -92,10 +92,10 @@ export function validateWatch(value: unknown): WatchDetails {
   if (plannedDate !== undefined && (type === 'webtoon' || !isCalendarDay(plannedDate))) throw new Error('감상 예정일을 확인해주세요.');
   const normalizedIsbn = normalizeIsbn(isbn);
   if (isbn !== undefined && (type !== 'book' || !normalizedIsbn)) throw new Error('도서 ISBN을 확인해주세요.');
-  const coverUrl = readingCoverSource === nationalLibraryCoverSource
-    ? nationalLibraryCoverUrl(readingCoverUrl) : normalizeReadingCoverUrl(readingCoverUrl);
+  const coverUrl = readingCoverSource !== undefined
+    ? bookCoverUrl(readingCoverUrl, readingCoverSource) : normalizeReadingCoverUrl(readingCoverUrl);
   if (readingCoverSource !== undefined &&
-    (type !== 'book' || readingCoverSource !== nationalLibraryCoverSource || !coverUrl)) {
+    (type !== 'book' || !coverUrl)) {
     throw new Error('도서 표지 출처를 확인해주세요.');
   }
   if (readingCoverUrl !== undefined && (!isReadingType(type) || !coverUrl)) throw new Error('독서 표지 주소를 확인해주세요.');

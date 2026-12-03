@@ -77,6 +77,7 @@ export default function NewsHub({ games, documentRevision }: { games: Entry[]; d
   const successful = sources.filter(source => source.ok).length;
   const quickLinks = directNewsSites.filter(source => category === 'all' || source.category === category);
   const sourceHeading = category === 'all' ? '수집 출처' : `${newsCategory(category).label} 수집 출처`;
+  const viewLabel = view === 'hidden' ? '숨긴 기사' : views.find(item => item.id === view)?.label;
 
   function selectView(nextView: NewsView, nextCategory: string) {
     const url = new URL(window.location.href);
@@ -156,7 +157,7 @@ export default function NewsHub({ games, documentRevision }: { games: Entry[]; d
 
   return <div className="news-hub">
     <header className="page-heading section-heading news-page-heading">
-      <div><span className="news-eyebrow">NEWS</span><h1>뉴스</h1><p className="news-intro">관심 뉴스와 오늘의 브리핑을 한곳에서.</p></div>
+      <h1>뉴스</h1>
       <div className="news-heading-actions">
         <button type="button" className="button secondary news-preferences-trigger" disabled={!response || savingPreferences} onClick={() => response && setEditor(response.preferences)}>
           <SlidersHorizontal size={16}/>관심 설정
@@ -207,12 +208,12 @@ export default function NewsHub({ games, documentRevision }: { games: Entry[]; d
       <span>{news.error || feedback || news.message}</span>
       {news.error && <button type="button" className="text-button blue" onClick={() => void news.reload()}>다시 불러오기</button>}
     </div>}
-    <section className="journal-reading-section" aria-busy={news.loading}>
-      <div className="journal-section-heading">
-        <h2>{view === 'hidden' ? '숨긴 기사' : views.find(item => item.id === view)?.label}</h2>
+    <section className="journal-reading-section" aria-label={viewLabel} aria-busy={news.loading}>
+      {(view === 'hidden' || view === 'saved' || (view === 'interest' && response)) && <div className="journal-section-heading">
+        {view === 'hidden' && <h2>{viewLabel}</h2>}
         {view === 'saved' && <a href="/api/news/export" className="text-button muted" download><ArrowDownToLine size={15}/>스크랩 백업</a>}
         {view === 'interest' && response && <span className="news-follow-count">주제 {activeTopics.length}개{response.followedWebtoons ? ` · 웹툰 ${response.followedWebtoons}편` : ''}</span>}
-      </div>
+      </div>}
       {news.loading && !response ? <div className="news-loading"><RefreshCw className="spinning" size={22}/><p>기사를 불러오는 중이에요.</p></div>
         : visible.length ? <div className="news-reading-list">
           {visible.map(article => <NewsRow key={article.id} article={article} news={news} onMute={muteTopic} onSource={changeSource} savingPreferences={savingPreferences}/>)}

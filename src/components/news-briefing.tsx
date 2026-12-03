@@ -39,7 +39,7 @@ function BriefingList({ value, preview = false }: { value: Briefing; preview?: b
 }
 
 export default function NewsBriefing() {
-  const [enabled,setEnabled] = useState(false);
+  const [unavailable,setUnavailable] = useState(false);
   const [day,setDay] = useState(seoulDay);
   const [published,setPublished] = useState<BriefingResponse|null>(null);
   const [draft,setDraft] = useState<{ csv:string; value:Briefing }|null>(null);
@@ -62,10 +62,10 @@ export default function NewsBriefing() {
     fetch(briefingEndpoint + '?day=' + encodeURIComponent(day),{signal:controller.signal,cache:'no-store'})
       .then(async response => {
         if (controller.signal.aborted) return;
-        if (response.status === 404) { setEnabled(false); return; }
-        if (!response.ok) { setEnabled(true); throw new Error('브리핑을 불러오지 못했어요.'); }
+        if (response.status === 404) { setUnavailable(true); return; }
+        if (!response.ok) throw new Error('브리핑을 불러오지 못했어요.');
         const data = await response.json() as BriefingResponse;
-        if (!controller.signal.aborted) { setEnabled(true); setPublished(data); }
+        if (!controller.signal.aborted) setPublished(data);
       })
       .catch(() => { if (!controller.signal.aborted) setReadError('브리핑을 불러오지 못했어요.'); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
@@ -100,7 +100,7 @@ export default function NewsBriefing() {
     } catch (error) { setImportError(error instanceof Error ? error.message : '저장하지 못했어요.'); }
     finally { setBusy(false); }
   }
-  if (!enabled) return null;
+  if (unavailable) return null;
   return <section className="briefing-panel" aria-labelledby="briefing-title" onKeyDown={event => {
     if (event.key === 'Escape' && managing) { setManaging(false); actionsButton.current?.focus(); }
   }}>

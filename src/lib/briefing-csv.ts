@@ -1,6 +1,6 @@
 export const briefingCsvLimit = 128 * 1024;
 export const briefingEndpoint = '/api/news/briefing';
-const header = 'schema_version,brief_date,category,rank,title_ko,summary_ko,why_it_matters_ko,source_name,source_url,source_language,source_published_date,event_date,event_status,region';
+export const briefingCsvHeader = 'schema_version,brief_date,category,rank,title_ko,summary_ko,why_it_matters_ko,source_name,source_url,source_language,source_published_date,event_date,event_status,region';
 const categories = ['games', 'audio-music', 'music'] as const;
 type Category = typeof categories[number];
 export type BriefingItem = {
@@ -9,7 +9,7 @@ export type BriefingItem = {
   eventDate: string; status: string; region: string;
 };
 export type Briefing = { day: string; items: BriefingItem[] };
-export type BriefingResponse = { day: string; briefing: Briefing | null; result?: 'saved' | 'unchanged' };
+export type BriefingResponse = { source?: 'manual' | 'automated'; day: string; briefing: Briefing | null; result?: 'saved' | 'unchanged' };
 
 export function isBriefingDay(day: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
@@ -61,7 +61,7 @@ function canonicalSource(raw: string) {
 export function parseBriefingCsv(csv: string): Briefing {
   if (new TextEncoder().encode(csv).byteLength > briefingCsvLimit) throw new Error('CSV는 128KB까지 올릴 수 있어요.');
   const [labels, ...rows] = csvRecords(csv.replace(/^\uFEFF/, ''));
-  if (!labels || labels.length !== 14 || labels.join(',') !== header) throw new Error('브리핑 CSV v1의 열 이름과 순서를 확인해 주세요.');
+  if (!labels || labels.length !== 14 || labels.join(',') !== briefingCsvHeader) throw new Error('브리핑 CSV v1의 열 이름과 순서를 확인해 주세요.');
   if (!rows.length || rows.length > 100) throw new Error('브리핑 소식은 1~100건까지 올릴 수 있어요.');
   let day = '';
   const slots = new Set<string>(), links = new Set<string>();

@@ -73,3 +73,45 @@ test('one brief per account/day, duplicate import is harmless and conflicting co
   assert.equal(e.DB.sqlite.prepare('SELECT title FROM news_articles').get().title,'기존 기사');
   assert.equal(e.DB.sqlite.prepare('SELECT document FROM daily_briefings').get().document,'{}');
 });
+
+const writerPath=path+'/automation';
+const date=new Date('2026-12-02T15:01:00Z');
+const key='local-fixture-writer-token-0123456789abcdef';
+const digest=Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key))).toString('hex');
+const {handleAutomatedBriefing}=await import('../worker/briefing.mjs');
+function service(method,query='',body,secret=key,header={}) {
+  return new Request(root+writerPath+query,{method,headers:{...header,'Content-Type':'text/csv','X-Woong-Briefing-Key':secret},...(body!==undefined?{body}:{})});
+}
+test('the scheduled writer is opt-in, authenticates independently and rejects browser origin and visitor requests',async t=>{
+  const basic=await fixture(t), e={...basic,NEWS_BRIEFING_WRITER_SHA256:digest};
+  assert.equal((await handleApi(service('GET'),basic)).status,404);
+  assert.equal((await handleApi(service('GET','',undefined,'wrong token more than 24 chars'),e)).status,401);
+  assert.equal((await handleApi(service('GET','',undefined,key,{Origin:root}),e)).status,401);
+  assert.equal((await handleApi(service('GET','',undefined,key,{'oai-authenticated-user-id':'owner'}),e)).status,401);
+  const contract=await (await handleAutomatedBriefing(service('GET','?format=contract'),e,date)).json();
+  assert.equal(contract.header,header);assert.equal(contract.today,'2026-12-03');
+  assert.deepEqual(contract.categories,['games','audio-music','music']);
+});
+test('automated CSV creates one artifact per Seoul day and leaves a same-day owner upload in control',async t=>{
+  const e={...await fixture(t),NEWS_BRIEFING_WRITER_SHA256:digest};
+  const run=(method,query='',body)=>handleAutomatedBriefing(service(method,query,body),e,date);
+  await handleApi(request('PUT',path,csv.replace('게임 소식','수동 소식')),e);
+  const today='?day=2026-12-03';
+  const fresh=await (await run('GET',today)).json();
+  assert.equal(fresh.result,'empty');
+  assert.equal((await handleAutomatedBriefing(service('PUT','',csv),e,new Date('2026-12-03T15:00:00Z'))).status,422);
+  assert.equal((await run('PUT','',csv.replace('https://','file:///'))).status,400);
+  assert.equal((await run('PUT','',csv)).status,201);
+  assert.equal((await (await run('PUT','',csv)).json()).result,'unchanged');
+  assert.equal((await run('PUT','',csv.replace('게임 소식','덮어쓰기'))).status,409);
+  const result=await (await run('GET',today)).json();
+  assert.equal(result.count,2);assert.equal(result.result,'published');
+  assert.deepEqual(result.sourceUrls,['https://example.com/game','https://example.com/music']);
+  const owner=await (await handleApi(get(),e)).json();
+  assert.equal(owner.source,'manual');assert.equal(owner.briefing.items[0].title,'수동 소식');
+  const other=await (await handleApi(get('2026-12-03','other'),e)).json();
+  assert.equal(other.source,'automated');assert.equal(other.briefing.items[0].title,'게임 소식');
+  assert.equal((await handleApi(get('2026-12-03',''),e)).status,401);
+  assert.equal(e.DB.sqlite.prepare('SELECT count(*) AS n FROM news_briefing_uploads').get().n,1);
+  assert.equal(e.DB.sqlite.prepare('SELECT count(*) AS n FROM news_briefing_automated').get().n,1);
+});

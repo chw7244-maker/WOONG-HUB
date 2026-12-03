@@ -106,7 +106,7 @@ export default function NewsBriefing() {
   }}>
     <div className="briefing-heading">
       <span className="briefing-icon"><List size={18} aria-hidden="true"/></span>
-      <h2 id="briefing-title">오늘의 브리핑{current && <span>{current.items.length}건</span>}</h2>
+      <h2 id="briefing-title">오늘의 브리핑{current && <span>{published?.source === 'automated' ? '자동 · ' : ''}{current.items.length}건</span>}</h2>
       <button ref={actionsButton} type="button" className="briefing-menu" aria-label="브리핑 관리" aria-controls={managementId} aria-expanded={managing}
         onClick={() => setManaging(!managing)}><Ellipsis size={21} aria-hidden="true"/></button>
     </div>

@@ -44,6 +44,13 @@ export const newsBriefingUploads = sqliteTable('news_briefing_uploads', {
   createdAt: text('created_at').notNull(),
 }, table => [primaryKey({ columns: [table.userId, table.day] })]);
 
+// Site-wide published editorial content, separate from visitor CSV uploads.
+export const newsBriefingAutomated = sqliteTable('news_briefing_automated', {
+  day: text('day').notNull().primaryKey(),
+  document: text('document').notNull(),
+  createdAt: text('created_at').notNull(),
+});
+
 // Shared snapshot is only exposed inside the existing owner-private Site.
 export const notionCalendarSnapshots=sqliteTable('notion_calendar_snapshots',{
   key:text('key').primaryKey(),revision:integer('revision').notNull(),data:text('data').notNull(),mutationId:text('mutation_id').notNull(),updatedAt:text('updated_at').notNull(),

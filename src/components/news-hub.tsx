@@ -169,8 +169,6 @@ export default function NewsHub({ games, documentRevision }: { games: Entry[]; d
     </header>
 
     <div className="news-editorial-layout">
-    <NewsBriefing/>
-    <div className="news-editorial-feed">
     <div className="news-controls">
       <div className="news-view-tabs" role="group" aria-label="뉴스 보기">
         {views.map(item => <button key={item.id} type="button" className={view === item.id ? 'selected' : ''} aria-pressed={view === item.id} onClick={() => selectView(item.id, category)}>
@@ -192,6 +190,8 @@ export default function NewsHub({ games, documentRevision }: { games: Entry[]; d
       </div>
     </div>
 
+    <NewsBriefing/>
+    <div className="news-editorial-feed">
     <nav className="news-topics-nav" aria-label="뉴스 분야">
       <button type="button" aria-pressed={category === 'all'} className={category === 'all' ? 'selected' : ''} onClick={() => selectView(view, 'all')}>전체 분야</button>
       {newsCategories.map(item => <button key={item.id} type="button" aria-pressed={category === item.id} className={category === item.id ? 'selected' : ''} onClick={() => selectView(view, item.id)}>{item.label}</button>)}

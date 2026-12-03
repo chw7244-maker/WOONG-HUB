@@ -20,6 +20,7 @@ import '../components/home-priorities.css';
 import '../components/weather.css';
 import '../components/hobbies.css';
 import '../components/home-journal.css';
+import '../components/home-today.css';
 import '../components/pages-journal.css';
 import '../components/news-briefing.css';
 import '../components/work.css';

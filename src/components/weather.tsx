@@ -208,33 +208,18 @@ export default function WeatherCard({ city, onCityChange, compact = false, state
   </section>;
 
   if (!compact) return panel;
-  const hours = weather?.hours.slice(0, 24) ?? [];
-  const alert = wetHour ? weatherSummary : '';
   return <details className="home-weather">
     <summary aria-label={`${cityLabel ?? '날씨'} ${weather ? degrees(weather.current.temperature)+' '+label : weatherSummary}, 예보 펼치기`}>
-      <Icon className="home-weather-icon" size={34} strokeWidth={1.7} aria-hidden="true"/>
-      <span className="home-weather-now">
-        <strong>{weather ? degrees(weather.current.temperature) : '–'}</strong>
-        <span>{weather ? label : weatherSummary}</span>
+      {weather?.current.code === 0 && !weather.current.night
+        ? <span className="home-weather-icon"><img src="/home/sun.svg" alt="" width={20} height={20}/></span>
+        : <Icon className="home-weather-icon" size={30} strokeWidth={1.7} aria-hidden="true"/>}
+      <span className="home-weather-meta" title={weather ? [cityLabel, label].filter(Boolean).join(' · ') : cityLabel}>
+        {weather ? [cityLabel, label].filter(Boolean).join(' · ') : cityLabel ?? '날씨'}
       </span>
-      <span className="home-weather-meta">{cityLabel}{today && ` · 최고 ${degrees(today.high)} 최저 ${degrees(today.low)}`}</span>
-      {alert && <span className="home-weather-alert">{alert}</span>}
-      {hours.length > 1 && <HourlySpark hours={hours}/>}
+      <span className="home-weather-now">
+        {weather ? <strong>{degrees(weather.current.temperature)}</strong> : <span>{weatherSummary}</span>}
+      </span>
     </summary>
     {panel}
   </details>;
-}
-
-/** A small temperature curve for the next 24 hours, drawn from the same hourly forecast as the detailed list. */
-function HourlySpark({ hours }: { hours: WeatherForecast['hours'] }) {
-  const temps = hours.map(hour => hour.temperature ?? NaN);
-  const known = temps.filter(Number.isFinite);
-  if (known.length < 2) return null;
-  const min = Math.min(...known), max = Math.max(...known), span = max - min || 1;
-  const points = temps.map((temp, index) => Number.isFinite(temp) ? `${(index / (temps.length - 1) * 300).toFixed(1)},${(36 - (temp - min) / span * 30).toFixed(1)}` : '').filter(Boolean);
-  const marks = [0, 6, 12, 18].filter(index => index < hours.length).map(index => ({ index, text: index === 0 ? '지금' : `${hours[index].time.slice(11, 13)}시` }));
-  return <span className="home-weather-spark" aria-hidden="true">
-    <svg viewBox="0 0 300 40" preserveAspectRatio="none"><path className="home-weather-area" d={`M${points.join(' L')} L300,40 L0,40 Z`}/><path className="home-weather-line" d={`M${points.join(' L')}`}/></svg>
-    <span>{marks.map(mark => <span key={mark.index}>{mark.text}</span>)}</span>
-  </span>;
 }

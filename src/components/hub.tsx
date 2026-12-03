@@ -1,10 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowUpRight, AudioLines, Bell, CalendarDays, Check, ChevronDown, ChevronLeft, Gamepad2, Headphones, ListTodo, Moon, Newspaper, Plus, SlidersHorizontal, Sun, X, BriefcaseBusiness, Link2, Database, type LucideIcon, SquarePen } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { AudioLines, Bell, CalendarDays, Check, ChevronDown, ChevronLeft, Gamepad2, Headphones, ListTodo, Moon, Newspaper, Plus, SlidersHorizontal, Sun, X, BriefcaseBusiness, Database, type LucideIcon, SquarePen } from 'lucide-react';
 import WeatherCard, { WeatherCitySelect, useForecast } from './weather';
-import NewsHub, { HomeNews } from './news-hub';
+import NewsHub from './news-hub';
 import AudioHub, { AudioEntryModal } from './audio-hub';
 import { GameEntryModal } from './games-hub';
 import GamePlatforms from './game-platforms';
@@ -13,7 +13,6 @@ import { AlbumQuickAdd, WatchQuickAdd } from './quick-add';
 import LibraryHub from './library-hub';
 import LocalMusic from './local-music';
 import SpotifyAccount from './spotify-account';
-import SteamHome from './steam-home';
 import UnifiedSearch from './unified-search';
 import {musicSummary,spotifyMusicDraft} from '@/lib/music';
 import {rememberTheme} from '@/lib/theme-boot';
@@ -23,21 +22,21 @@ import WeekBoard, { HomeHero, HomeTasks } from './home-dashboard';
 import NoteEditor from './note-editor';
 import WorkEditor from './work-editor';
 import WorkHub from './work-hub';
-import { HomeMusic } from './hobby-highlights';
-import { dashboardEvents, pinnedSetup, recentListeningGear } from '@/lib/home-dashboard';
+import { dashboardEvents, pinnedSetup } from '@/lib/home-dashboard';
 import ConnectionSettings from './connection-settings';
 import Dialog from './dialog';
 import { isSetup } from '@/lib/audio';
 import { useHubSync } from './sync-provider';
 import { CloudStorageSettings, SyncIndicator, SyncNotice } from './sync-status';
-import { type Entry, type HubData, type Kind, type WorkType, validateData, todayKST, koreanDate, safeUrl, mediaWidgets, mediaWidgetVisible, homeSections, newWidgets } from '@/lib/store';
+import { type Entry, type HubData, type Kind, type WorkType, validateData, todayKST, koreanDate, safeUrl, mediaWidgets, mediaWidgetVisible, newWidgets } from '@/lib/store';
 import { initialWorkView, revealWorkRecord, workDraftKey } from '@/lib/work-records';
-import { advanceWatch, isWatchEntry, recordBookPage, restoreWatchProgress, watchTypeFilter, watchTypes, type WatchDetails, type WatchEntry, type WatchType } from '@/lib/watch';
+import { advanceWatch, isWatchEntry, recordBookPage, restoreWatchProgress, watchTypeFilter, type WatchDetails, type WatchEntry, type WatchType } from '@/lib/watch';
 import HobbyLibrary, { HobbyTabs, hobbyOf } from './hobby-library';
-import FootballHub, { HobbyMatch, HomeMatch, useFootball } from './football-hub';
+import FootballHub, { HobbyMatch, useFootball } from './football-hub';
 import { saveFixture, savedFixtureEvents, type Fixture } from '@/lib/football';
-import WatchHub, { HomeWatch, WatchEntryModal } from './watch-hub';
+import WatchHub, { WatchEntryModal } from './watch-hub';
 import HomeWidgetControls from './home-widget-controls';
+import { HomeFootball, HomeNews, HomeWorks } from './home-stories';
 
 const details: Record<string,{title:string;description:string;kind?:Kind}> = {
   news:{title:'뉴스 허브',description:'관심 있는 소식을 읽고, 오래 기억할 기사를 모으세요.'},
@@ -182,12 +181,9 @@ export default function Hub({section}:{section:string}) {
   const entries=(kind:Kind)=>data.entries.filter(e=>e.kind===kind);
   const today=now?todayKST(now):'',events=entries('event').filter(e=>e.date.slice(0,10)>=today).sort((a,b)=>a.date.localeCompare(b.date));
   const selectedSetup=pinnedSetup(entries('audio'),data.preferences.pinnedAudioSetup);
-  const homeAudio=section==='home'&&(selectedSetup??recentListeningGear(entries('audio'),entries('music'))[0]?.entry);
-  const recentRecords=section==='home'?data.entries.filter(e=>['note','audio','games','music','watch'].includes(e.kind)).sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(0,4):[];
   const hiddenNewWidgets=data.preferences.hiddenNewWidgets??[];
   const visible=(w:string)=>newWidgets.includes(w)?!hiddenNewWidgets.includes(w):mediaWidgets.includes(w)?mediaWidgetVisible(data.preferences,w):data.preferences.widgets.includes(w);
-  const homeOrder=[...new Set([...(data.preferences.homeOrder??[]),...homeSections])].filter(id=>id!=='week');
-  const homeForecast=useForecast(data.preferences.city,ready&&section==='home'&&(visible('weather')||visible('calendar')));
+  const homeForecast=useForecast(data.preferences.city,ready&&section==='home'&&visible('weather'));
   function addTodo(title:string){return save({id:crypto.randomUUID(),kind:'todo',title,detail:'',category:'',status:'',url:'',date:today,done:false,createdAt:new Date().toISOString()},{message:'오늘 할 일에 추가했어요.'});}
   const calendarEntries=entries('event');
   const hiddenCalendars=data.preferences.calendarHiddenSources??[];
@@ -195,9 +191,10 @@ export default function Hub({section}:{section:string}) {
   const savedFixtureIds=new Set(savedFixtures.map(fixture=>fixture.id));
   const hasSavedFixtures=savedFixtures.length>0;
   const football=useFootball(hasSavedFixtures?'calendar':'home',ready&&(
-    (section==='home'&&(visible('football')||(visible('calendar')&&hasSavedFixtures))) ||
+    (section==='home'&&visible('calendar')&&hasSavedFixtures) ||
     (section==='calendar'&&hasSavedFixtures) || section==='hobbies'
   ));
+  const homeFootball=useFootball('full',ready&&section==='home'&&visible('football'));
   const matchEvents=savedFixtureEvents(savedFixtures,football.data?.fixtures,now?.getTime()??Date.now(),football.error);
   const homeEvents=section==='home'&&visible('calendar')?dashboardEvents(calendarEntries,calendar.data?.snapshot,hiddenCalendars,matchEvents):[];
   function addFixture(match:Fixture){
@@ -218,38 +215,8 @@ export default function Hub({section}:{section:string}) {
   const activeKind:Kind=currentInfo?.kind??'note';
   const workEntries=section==='work'||modal?.kind==='work'
     ? entries('work').sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt)) : [];
-  const widgetsEditor=<HomeWidgetControls order={homeOrder} visible={visible} onToggle={toggleWidget} onOrder={order=>preference({homeOrder:order})}/>;
+  const widgetsEditor=<HomeWidgetControls visible={visible} onToggle={toggleWidget}/>;
   const openEntry=(entry:Entry)=>setModal({kind:entry.kind,entry});
-  const homePanels:Record<string,React.ReactNode>=section==='home'?{
-    resume:['interests','spotify','steam','watch'].some(visible)&&<section className="hub-summary-card hub-resume-card" aria-labelledby="home-resume-title">
-      <div className="hub-summary-heading"><h2 id="home-resume-title">이어서 하기</h2><Link href="/hobbies/" className="hub-summary-action">취미 보기</Link></div>
-      <div className="hub-resume-grid hub-continuation">
-        {visible('watch')&&<HomeWatch entries={entries('watch')} onEdit={openEntry}/>}
-        {visible('steam')&&<SteamHome compact key={sync.userId}/>}
-        {visible('spotify')&&<HomeMusic entries={entries('music')} onOpen={openEntry}/>}
-        {visible('interests')&&<div className="hub-continuation-item"><span className="hub-continuation-icon" aria-hidden="true"><Headphones size={17}/></span>
-          <div className="hub-continuation-copy"><small>오디오 · {selectedSetup?'고정 조합':homeAudio?'최근 감상 장비':'컬렉션'}</small>
-            {homeAudio?<button type="button" onClick={()=>openEntry(homeAudio)}>{homeAudio.title}</button>:<Link href="/audio/">청음 조합 열기</Link>}
-          </div></div>}
-      </div>
-    </section>,
-    recent:visible('note')&&recentRecords.length>0&&<section className="hub-home-section" aria-labelledby="home-recent-title">
-      <div className="hub-section-heading"><h2 id="home-recent-title">최근 기록</h2><button type="button" className="text-button blue" onClick={()=>setSearchOpen(true)}>기록 검색<ArrowUpRight size={13}/></button></div>
-      <div className="hub-records-strip">{recentRecords.map(entry=><button key={entry.id} type="button" onClick={()=>openEntry(entry)}><small>{entry.watch?watchTypes[entry.watch.type]:kindLabels[entry.kind]}</small><strong>{entry.title}</strong><ArrowUpRight size={13}/></button>)}</div>
-    </section>,
-    links:visible('bookmarks')&&<section className="quick-links-section">
-      <PanelHeading title="즐겨찾는 곳"><button type="button" className="text-button muted" onClick={()=>setModal({kind:'bookmark'})}><Plus size={14}/>추가</button></PanelHeading>
-      <div className="quick-links">{shortcuts.map(({title,subtitle,url,icon:Icon,color})=><a className="quick-link" key={title} href={url} target={url.startsWith('/')?undefined:'_blank'} rel="noreferrer">
-        <span className={`shortcut-icon ${color}`}><Icon size={20} strokeWidth={1.7} aria-hidden="true"/></span><span className="quick-link-copy"><strong>{title}</strong><small>{subtitle}</small></span>
-      </a>)}</div>
-      {entries('bookmark').length>0&&<div className="personal-links">{entries('bookmark').slice(0,6).map(e=><a href={safeUrl(e.url)} target="_blank" rel="noreferrer" key={e.id}><Link2 size={12}/>{e.title}<ArrowUpRight size={12}/></a>)}</div>}
-    </section>,
-    news:(visible('news')||visible('football'))&&<div className="journal-news-column">
-      {visible('football')&&<HomeMatch now={now} football={football} saved={savedFixtureIds} onSave={addFixture}/>}
-      {visible('news')&&<HomeNews documentRevision={sync.revision}/>}
-    </div>,
-  }:{};
-
   return <div className={section==='home'?'app-shell journal-home':'app-shell'}>
     <HubNavigation section={section}
       hasNotifications={events.some(event=>event.date.startsWith(today))} notificationOpen={notificationOpen}
@@ -261,21 +228,30 @@ export default function Hub({section}:{section:string}) {
       <main className="main-content">
         <div className="sync-status-row"><SyncIndicator/></div>
         <SyncNotice onLegacyBackup={exportLegacy}/>
-        {!ready?<div className="loading-state"><AudioLines size={36}/><p>{sync.phase==='connecting'?'나의 서버 저장소를 확인하고 있어요.':'서버에 다시 연결하면 기록을 불러옵니다.'}</p>{sync.phase!=='connecting'&&<button className="button secondary" onClick={()=>void sync.client.retry()}>다시 연결</button>}</div>:section==='home'?<>
-          <header className="home-hero">
-            <HomeHero now={now?.getTime()??0} today={today} events={homeEvents} entries={data.entries}/>
-            {visible('weather')&&<WeatherCard city={data.preferences.city} onCityChange={city=>preference({city})} compact state={homeForecast}/>}
-          </header>
-          <div className="home-main" data-single={!(visible('calendar')&&visible('todos'))||undefined}>
-            {visible('calendar')&&<WeekBoard now={now?.getTime()??0} userId={sync.userId} today={today} events={homeEvents} entries={calendarEntries} hidden={hiddenCalendars} calendar={calendar} forecast={homeForecast.weather} onEdit={editEvent} onAdd={addCalendarEvent}/>}
-            {visible('todos')&&<HomeTasks today={today} entries={data.entries} onEdit={openEntry} onToggle={toggle} onAdd={addTodo}/>}
+        {!ready?<div className="loading-state"><AudioLines size={36}/><p>{sync.phase==='connecting'?'나의 서버 저장소를 확인하고 있어요.':'서버에 다시 연결하면 기록을 불러옵니다.'}</p>{sync.phase!=='connecting'&&<button className="button secondary" onClick={()=>void sync.client.retry()}>다시 연결</button>}</div>:section==='home'?<section className="today-dashboard" aria-label="홈">
+          <div className="today-primary">
+            <header className="today-hero">
+              <HomeHero today={today}/>
+              {visible('weather')&&<WeatherCard city={data.preferences.city} onCityChange={city=>preference({city})} compact state={homeForecast}/>}
+            </header>
+            {(visible('calendar')||visible('todos'))&&<div className="today-planner">
+              {visible('calendar')&&<WeekBoard userId={sync.userId} today={today} events={homeEvents} entries={calendarEntries}
+                hidden={hiddenCalendars} calendar={calendar} onEdit={editEvent} onAdd={addCalendarEvent}/>}
+              {visible('todos')&&<HomeTasks today={today} entries={data.entries} onEdit={openEntry} onToggle={toggle} onAdd={addTodo}/>}
+            </div>}
+            {visible('watch')&&<HomeWorks entries={entries('watch')} onAdd={()=>setModal({kind:'watch'})}
+              onEdit={openEntry} onDelete={setDeleteEntry} onSave={save} onProgress={recordWatchProgress}/>}
           </div>
-          <div className="home-section-bar">
-            <h2>더 둘러보기</h2>
-            <button type="button" className="home-link" aria-haspopup="dialog" onClick={()=>setEditWidgets(true)}><SlidersHorizontal size={15} aria-hidden="true"/>홈 위젯 편집</button>
+          <aside className="today-sidebar" aria-label="축구와 뉴스">
+            {visible('football')&&<HomeFootball now={now} football={homeFootball} saved={savedFixtureIds} onSave={addFixture}/>}
+            {visible('news')&&<HomeNews/>}
+          </aside>
+          <div className="today-settings">
+            <button type="button" className="today-link" aria-haspopup="dialog" onClick={()=>setEditWidgets(true)}>
+              <SlidersHorizontal size={15} aria-hidden="true"/>홈 위젯 편집
+            </button>
           </div>
-          <div className="hub-home-panels home-bento">{homeOrder.map(id=><Fragment key={id}>{homePanels[id]}</Fragment>)}</div>
-        </>:<>
+        </section>:<>
           {hobbyOf(section)&&<HobbyTabs section={section}/>}
           {section!=='news'&&section!=='hobbies'&&section!=='work'&&section!=='watch'&&!gameSection&&<div className="page-heading section-heading"><div><h1>{currentInfo?.title}</h1><p>{section==='music'&&entries('music').length&&today?musicSummary(entries('music'),today):currentInfo?.description}</p></div>{section==='music'&&<AlbumQuickAdd entries={entries('music')} onAdd={quickAdd}/>} {currentInfo?.kind&&!['audio','music','calendar','library'].includes(section)&&<button className="button primary" onClick={()=>setModal({kind:activeKind})}><Plus size={15}/>{kindLabels[activeKind]} 추가</button>}</div>}
           {section==='hobbies'?<HobbyLibrary entries={data.entries} favoriteIds={data.preferences.hobbyFavoriteIds} onFavorite={toggleHobbyFavorite} onOpen={openEntry} match={<HobbyMatch now={now} football={football}/>} setup={selectedSetup}/>:section==='football'?<FootballHub saved={savedFixtureIds} onSave={addFixture}/>:section==='watch'?

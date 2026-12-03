@@ -1,0 +1,400 @@
+/* The home dashboard uses the approved green and ivory palette independently of the shared shell. */
+.journal-home .hub-workspace {
+  background:
+    url('/home/haze-top.svg') calc(50% - 35px) -245px no-repeat,
+    url('/home/haze-right.svg') calc(50% + 680px) 5px no-repeat,
+    url('/home/haze-bottom.svg') calc(50% - 385px) 290px no-repeat,
+    linear-gradient(149deg, #aebdb3, #f3e9d4 72%);
+}
+
+.journal-home .hub-workspace .main-content {
+  width: min(100%, 1322px);
+  padding: 24px max(32px, env(safe-area-inset-right)) 52px max(32px, env(safe-area-inset-left));
+}
+
+.today-dashboard {
+  --today-ink: #243634;
+  --today-muted: #4b6258;
+  --today-action: #275950;
+  --today-line: rgba(115, 143, 130, .36);
+  --today-paper: #f8f8ed;
+  --today-raised: linear-gradient(142deg, rgba(251, 250, 241, .96), rgba(232, 240, 231, .93) 72%);
+  --today-shadow: 0 12px 26px rgba(56, 86, 75, .22);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(276px, 310px);
+  align-items: start;
+  gap: 8px 16px;
+  color: var(--today-ink);
+}
+
+.today-dashboard:not(:has(.today-sidebar > *)) { grid-template-columns: minmax(0, 1fr); }
+.today-sidebar:not(:has(> *)) { display: none; }
+.today-sidebar { display: grid; gap: 16px; min-width: 0; }
+.today-primary, .today-football, .today-news {
+  border: 1px solid #fffdf4;
+  border-radius: 24px;
+  background: var(--today-raised);
+  box-shadow: var(--today-shadow);
+}
+.today-primary { min-width: 0; padding: 24px; }
+.today-dashboard :is(h1, h2, h3, p, ul, ol) { margin: 0; }
+.today-dashboard :is(ul, ol) { padding: 0; list-style: none; }
+.today-dashboard :is(a, button, input):focus-visible { outline: 2px solid var(--today-action); outline-offset: 2px; }
+.today-dashboard .home-empty { color: var(--today-muted); }
+.today-dashboard .dialog { color: var(--text); }
+.today-dashboard .watch-detail-content .watch-cover img { object-fit: contain; }
+.journal-home .main-content > .footer { color: #4b6258; border-color: #8da094; }
+.journal-home .main-content > .footer .footer-wordmark { color: inherit; }
+.today-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0 20px;
+  border-bottom: 1px solid var(--today-line);
+}
+.today-date { min-width: 0; }
+.today-date time { display: flex; align-items: center; gap: 10px; color: var(--today-action); font-size: 13px; font-weight: 700; }
+.today-date time::before { content: ''; width: 7px; height: 7px; background: url('/home/date-dot.svg') center no-repeat; }
+.today-date h1 { margin-top: 3px; color: #253d35; font-size: 61px; line-height: 1.17; letter-spacing: -.05em; }
+.today-dashboard .home-weather { flex: none; width: clamp(124px, 13vw, 148px); }
+.today-dashboard .home-weather > summary {
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: "icon meta" "icon now";
+  gap: 0 8px;
+  padding: 9px 10px;
+  border: 1px solid #fffdf3;
+  border-radius: 15px;
+  background: linear-gradient(153deg, #fcfcf3, #eef0e6);
+  box-shadow: 0 4px 7px #38564b26;
+}
+.today-dashboard .home-weather-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: #f3e7c8;
+  color: #785d21;
+}
+.today-dashboard svg.home-weather-icon { padding: 5px; }
+.today-dashboard .home-weather-meta { color: var(--today-muted); font-size: 11px; }
+.today-dashboard .home-weather-now { color: var(--today-ink); }
+.today-dashboard .home-weather-now strong { font-size: 29px; }
+.today-dashboard .home-weather-now span { font-size: 11px; overflow-wrap: anywhere; }
+.today-dashboard .home-weather > .weather-card { right: 0; left: auto; width: min(640px, calc(100vw - 62px)); color: var(--text); }
+
+.today-heading, .today-heading-actions, .today-agenda-heading, .today-agenda-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.today-heading { justify-content: space-between; min-height: 36px; }
+.today-heading h2 { font-size: 21px; line-height: 1.3; letter-spacing: -.025em; }
+.today-heading > span, .today-agenda-heading { color: var(--today-muted); font-size: 12px; }
+.today-link, .today-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 34px;
+  color: var(--today-action);
+  font-size: 13px;
+  line-height: 1.3;
+  font-weight: 700;
+}
+.today-link:hover, .today-button:hover { text-decoration: underline; }
+.today-button { padding: 0 11px; border: 1px solid #bfcec0; border-radius: 8px; background: var(--today-paper); }
+.today-heading-actions .today-button { border-color: #fffdf3; box-shadow: 0 2px 5px #38564b26; }
+.today-planner { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .97fr); padding: 16px 0 12px; }
+.today-planner > :only-child { grid-column: 1 / -1; }
+.today-schedule { position: relative; }
+.today-schedule:has(+ .today-tasks) { padding-right: 24px; }
+.today-schedule + .today-tasks { padding-left: 20px; border-left: 1px solid var(--today-line); }
+.today-week-toggle { display: none; }
+.today-week { margin-top: 9px; }
+.today-dashboard .today-week-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid #c8d8cd;
+  border-radius: 11px;
+  background: #dbe5dc;
+}
+.today-week-grid button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  width: 100%;
+  min-height: 52px;
+  padding: 4px 0;
+  border-radius: 8px;
+  line-height: 1.12;
+}
+.today-week-grid button:hover, .today-week-grid button[aria-pressed=true] { background: #fffdf5; }
+.today-week-grid button[aria-pressed=true] { color: var(--today-action); box-shadow: 0 2px 5px #38564b35; }
+.today-week-grid button span { font-size: 11px; color: var(--today-muted); }
+.today-week-grid strong { font-size: 17px; }
+.today-event-dot { width: 3px; height: 3px; }
+.today-event-dot[data-event=true] { background: url('/home/event-dot.svg') center no-repeat; }
+.today-week-actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+.today-week-actions button { display: inline-grid; place-items: center; min-width: 27px; min-height: 30px; color: var(--today-action); }
+.today-agenda { margin-top: 8px; }
+.today-agenda-heading { justify-content: space-between; }
+.today-agenda-heading h3 { font-size: inherit; }
+.today-agenda-actions { justify-content: space-between; flex-wrap: wrap; }
+.today-agenda-list li {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  border-bottom: 1px solid var(--today-line);
+}
+.today-event-time { color: var(--today-muted); font-size: 13px; font-weight: 700; }
+.today-event-copy { margin: 5px 0; padding-left: 10px; border-left: 3px solid #4d887a; line-height: 1.35; overflow-wrap: anywhere; }
+.today-agenda-list [data-source=external] .today-event-copy { border-color: #b59862; }
+.today-event-copy :is(a, button, strong) {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 700;
+}
+.today-event-copy :is(a, button):hover { text-decoration: underline; }
+.today-event-copy small, .today-task-list small { color: var(--today-muted); font-size: 11px; }
+
+.today-task-trigger { margin-left: auto; }
+.today-task-form:not([hidden]) { display: flex; gap: 6px; margin: 8px 0; }
+.today-task-form input {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 9px;
+  border: 1px solid #bfcec0;
+  border-radius: 8px;
+  background: var(--today-paper);
+  color: var(--today-ink);
+  font-size: 16px;
+}
+.today-dashboard .today-task-list { margin-top: 8px; border-top: 1px solid var(--today-line); }
+.today-task-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 50px;
+  border-bottom: 1px solid var(--today-line);
+}
+.today-check {
+  flex: none;
+  width: 32px;
+  height: 36px;
+  background: url('/home/checkbox.svg') left center no-repeat;
+  border-radius: 6px;
+}
+.today-check:hover { background-color: #dbe8df; }
+.today-task-title { min-width: 0; padding: 7px 0; text-align: left; font-size: 14px; overflow-wrap: anywhere; }
+.today-task-title:hover { text-decoration: underline; }
+.today-task-list small { flex: none; margin-left: auto; }
+
+.today-works { padding-top: 12px; border-top: 1px solid var(--today-line); }
+.today-work-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  margin-top: 8px;
+  padding: 14px 18px;
+  border: 1px solid #fffdf4;
+  border-radius: 13px;
+  background: linear-gradient(109deg, #f7f5e9, #e7eee4 61%, #c9ded0);
+  box-shadow: 0 4px 12px #38564b28;
+}
+.today-work-feature { display: grid; grid-template-columns: 108px minmax(0, 1fr); align-items: center; gap: 20px; min-width: 0; }
+.today-work-cover {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  border-radius: 9px;
+  overflow: hidden;
+  background: #dbe6db;
+  color: #43635a;
+  box-shadow: 0 5px 12px #243c3438;
+}
+.today-work-cover img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.today-work-cover > span { display: grid; place-items: center; }
+.today-work-copy { min-width: 0; overflow-wrap: anywhere; }
+.today-work-copy p { color: var(--today-muted); font-size: 12px; }
+.today-work-copy h3 { margin: 5px 0 12px; color: #20392f; font-size: clamp(22px, 2.1vw, 32px); line-height: 1.2; }
+.today-work-types {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas: "title title" "reading viewing" "webtoon movie" "book tv" "novel .";
+  align-items: start;
+  gap: 5px 12px;
+  padding: 12px;
+  border: 1px solid #fbfdf4;
+  border-radius: 13px;
+  background: #f8faf0ad;
+}
+.today-work-types h3 { grid-area: title; font-size: 15px; }
+.today-work-types p { color: var(--today-muted); font-size: 12px; font-weight: 700; }
+.today-type-reading { grid-area: reading; }
+.today-type-viewing { grid-area: viewing; }
+.today-type-webtoon { grid-area: webtoon; }
+.today-type-book { grid-area: book; }
+.today-type-movie { grid-area: movie; }
+.today-type-tv { grid-area: tv; }
+.today-type-novel { grid-area: novel; }
+.today-work-types a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  min-width: 0;
+  min-height: 31px;
+  padding: 0 8px;
+  border: 1px solid #fdfdf4;
+  border-radius: 7px;
+  background: #f5f7ef;
+  color: var(--today-action);
+  font-size: 12px;
+  font-weight: 700;
+}
+.today-work-types a:hover { background: #fffdf4; text-decoration: underline; }
+
+.today-football, .today-news { padding: 14px; }
+.today-dashboard .today-football-label { margin: 1px 2px 0; color: var(--today-action); font-size: 10px; font-weight: 700; letter-spacing: .21em; }
+.today-football > .today-heading { padding-inline: 2px; }
+.today-football-panel {
+  min-width: 0;
+  margin-top: 8px;
+  padding: 9px 11px;
+  border: 1px solid #fffdf4;
+  border-radius: 12px;
+  background: var(--today-paper);
+  box-shadow: 0 2px 4px #38564b13;
+}
+.today-football-panel h3 { font-size: 14px; }
+.today-football-panel .today-heading { min-height: 23px; margin-bottom: 5px; }
+.today-standings { width: 100%; margin-top: 3px; border-collapse: collapse; font-size: 12px; }
+.today-standings :is(td, th) { height: 32px; padding: 2px 4px; border-bottom: 1px solid var(--today-line); text-align: center; }
+.today-standings th:nth-child(2) { text-align: left; }
+.today-standings thead th { height: 23px; color: var(--today-muted); font-size: 10px; font-weight: 500; white-space: nowrap; }
+.today-standings tbody th span:not(.football-crest) { display: flex; align-items: center; gap: 5px; overflow-wrap: anywhere; }
+.today-standings tbody th { font-weight: 500; }
+.today-standings [data-city] { background: #dbe9e1; }
+.today-standings .football-crest { --crest-size: 23px; }
+.today-dashboard .football-crest { background: #e1ebe5; color: #275950; box-shadow: none; }
+.today-standings-link { display: flex; justify-content: space-between; min-height: 25px; font-size: 12px; }
+.today-next-match {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 6px;
+  border-radius: 9px;
+  background: linear-gradient(145deg, #d8e8df, #e9eee5);
+  text-align: center;
+}
+.today-next-match > p, .today-match-time { color: var(--today-muted); font-size: 11px; font-weight: 600; }
+.today-match-teams { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 6px; width: 100%; }
+.today-match-teams > span { display: grid; justify-items: center; gap: 3px; min-width: 0; overflow-wrap: anywhere; font-size: 12px; font-weight: 700; }
+.today-match-teams .football-crest { --crest-size: 36px; }
+.today-later-matches li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 2px;
+  border-bottom: 1px solid var(--today-line);
+  text-align: center;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.today-later-matches .football-crest { --crest-size: 21px; }
+.today-football .match-calendar-action { color: var(--today-action); min-height: 30px; font-size: 12px; }
+.today-news .today-heading { gap: 5px; }
+.today-news .today-heading h2 { font-size: 16px; }
+.today-news .today-heading a { flex: none; font-size: 11px; }
+.today-news li { border-top: 1px solid var(--today-line); }
+.today-news li a { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; min-height: 44px; }
+.today-news li a:hover strong { text-decoration: underline; }
+.today-news li span { padding: 3px 6px; border-radius: 6px; background: #dbe9e1; color: var(--today-action); font-size: 11px; }
+.today-news li[data-music] span { background: #e9e6f3; color: #524669; }
+.today-news li strong { font-size: 14px; overflow-wrap: anywhere; }
+.today-settings { grid-column: 1 / -1; justify-self: start; padding-inline: 4px; }
+
+@media (min-width: 901px) {
+  .today-week-range { margin-left: auto; margin-right: 104px; }
+  .today-week-actions { position: absolute; top: 1px; right: 0; }
+  .today-schedule:has(+ .today-tasks) .today-week-actions { right: 24px; }
+}
+
+@media (max-width: 900px) {
+  .journal-home .hub-workspace {
+    background:
+      url('/home/mobile-haze-top.svg') calc(50% - 106px) -245px no-repeat,
+      url('/home/mobile-haze-right.svg') calc(50% + 146px) 13px no-repeat,
+      url('/home/mobile-haze-bottom.svg') calc(50% - 110px) 188px no-repeat,
+      linear-gradient(106deg, #aebdb3, #f3e9d4 72%);
+  }
+  .journal-home .hub-workspace .main-content {
+    padding: 12px max(12px, env(safe-area-inset-right)) var(--hub-bottom-nav-height, 96px) max(12px, env(safe-area-inset-left));
+  }
+  .today-dashboard {
+    display: block;
+    padding: 13px;
+    border: 1px solid #fffdf4;
+    border-radius: 18px;
+    background: var(--today-raised);
+    box-shadow: var(--today-shadow);
+  }
+  .today-primary, .today-football { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  .today-hero { padding: 3px 0 12px; }
+  .today-date h1 { font-size: 43px; }
+  .today-date time { font-size: 11px; }
+  .today-dashboard .home-weather { width: 102px; }
+  .today-dashboard .home-weather > summary { padding: 6px; gap: 0 5px; border-radius: 11px; }
+  .today-dashboard .home-weather-icon { width: 25px; height: 25px; }
+  .today-dashboard .home-weather-now strong { font-size: 24px; }
+  .today-heading h2 { font-size: 18px; }
+  .today-planner { display: block; padding: 5px 0 10px; }
+  .today-schedule:has(+ .today-tasks) { padding-right: 0; }
+  .today-schedule + .today-tasks { padding-left: 0; margin-top: 8px; border-left: 0; }
+  .today-week-range, .today-week[data-expanded=false] { display: none; }
+  .today-week-toggle { display: inline-flex; }
+  .today-week-toggle[aria-expanded=true] svg { transform: rotate(180deg); }
+  .today-agenda-list li { grid-template-columns: 42px minmax(0, 1fr); min-height: 43px; gap: 6px; }
+  .today-task-list li { min-height: 41px; }
+  .today-works { padding-top: 7px; }
+  .today-work-layout { display: block; padding: 0; border: 0; background: none; box-shadow: none; }
+  .today-work-feature {
+    grid-template-columns: 70px minmax(0, 1fr);
+    gap: 13px;
+    min-height: 132px;
+    padding: 11px;
+    border: 1px solid #fffdf4;
+    border-radius: 10px;
+    background: linear-gradient(107deg, #f7f5e9, #e7eee4 61%, #c9ded0);
+    box-shadow: 0 4px 12px #38564b28;
+  }
+  .today-work-copy h3 { font-size: 20px; }
+  .today-work-types { grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-areas: none; gap: 4px; padding: 0; margin-top: 5px; border: 0; background: none; }
+  .today-work-types h3, .today-work-types p, .today-work-types svg { display: none; }
+  .today-work-types a { grid-area: auto; justify-content: center; min-height: 36px; padding: 0 2px; white-space: nowrap; font-size: 11px; }
+  .today-sidebar:has(> *) { display: block; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--today-line); }
+  .today-news { display: none; }
+  .today-settings { margin-top: 5px; }
+}
+
+@media (max-width: 350px) {
+  .today-dashboard { padding: 11px; }
+  .today-work-feature { grid-template-columns: 61px minmax(0, 1fr); gap: 10px; }
+  .today-heading-actions { gap: 5px; }
+}

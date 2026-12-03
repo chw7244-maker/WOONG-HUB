@@ -146,7 +146,7 @@ function ProgressAction({ entry, onProgress }: { entry: WatchEntry; onProgress: 
   return <button type="button" className="button secondary" onClick={() => onProgress(entry)} aria-label={`${entry.title} 다음 회차 기록`}><Plus size={15} aria-hidden="true"/>다음 회차</button>;
 }
 
-function WatchDetails({ entry, onClose, onEdit, onDelete, onSave, onProgress }: {
+export function WatchDetails({ entry, onClose, onEdit, onDelete, onSave, onProgress }: {
   entry: WatchEntry; onClose: () => void; onEdit: (entry: Entry) => void; onDelete: (entry: Entry) => void;
   onSave: (entry: Entry) => boolean; onProgress: RecordProgress;
 }) {

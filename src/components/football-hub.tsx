@@ -53,7 +53,7 @@ function CrestImage({ name }: { name: string }) {
     onLoad={event => setTransform(fitCrest(event.currentTarget))} onError={() => setFailed(true)}/>;
 }
 
-function Crest({ name, featured = false }: { name: string; featured?: boolean }) {
+export function Crest({ name, featured = false }: { name: string; featured?: boolean }) {
   return <span className={featured ? 'football-crest football-crest-featured' : 'football-crest'} aria-hidden="true"><CrestImage key={name} name={name}/></span>;
 }
 
@@ -119,7 +119,7 @@ const kickOffLabel = (match: Fixture) => matchStatusLabel(match.postponed);
 const nextMatch = (fixtures: FixtureSource | null | undefined, now: Date | null) =>
   fixtures?.items.find(item => item.postponed !== 'cancelled' && Date.parse(item.kickOff) >= (now?.getTime() ?? Date.now()));
 
-function FixtureAction({ match, saved, onSave }: FixtureActions & { match: Fixture }) {
+export function FixtureAction({ match, saved, onSave }: FixtureActions & { match: Fixture }) {
   const title = matchup(match);
   if (saved.has(match.id)) return <Link href={fixtureCalendarHref(match.kickOff)} className="text-button match-calendar-action" aria-label={`${title} 캘린더에서 보기`}>
     <CalendarCheck size={16} aria-hidden="true"/>캘린더에서 보기

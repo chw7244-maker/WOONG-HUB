@@ -45,10 +45,10 @@ export function HomeUpcoming({ today, events, loading }: { today: string; events
 type WeekProps = {
   today: string; events: CalendarEvent[]; entries: Entry[]; hidden: string[];
   calendar: ReturnType<typeof useCalendarSnapshot>; userId: string | null;
-  onEdit: (entry: Entry) => void; onAdd: (day: string) => void;
+  onEdit: (entry: Entry) => void; onAdd: (day: string) => void; onSelectionChange: (day: string) => void;
 };
 
-export default function WeekBoard({ today, events, entries, hidden, calendar, userId, onEdit, onAdd }: WeekProps) {
+export default function WeekBoard({ today, events, entries, hidden, calendar, userId, onEdit, onAdd, onSelectionChange }: WeekProps) {
   const cacheKey = userId ? 'woong-hub:home-day:v1:' + userId : '';
   const [chosen, setChosen] = useState('');
   const [expanded, setExpanded] = useState(false);
@@ -71,8 +71,9 @@ export default function WeekBoard({ today, events, entries, hidden, calendar, us
     } catch { /* the current selection remains usable */ }
   }
 
-  if (!today) return <p className="home-empty" role="status">일정 날짜를 확인하고 있어요.</p>;
   const selected = ((desktop || expanded) && chosen) || today;
+  useEffect(() => { onSelectionChange(selected); }, [selected, onSelectionChange]);
+  if (!today) return <p className="home-empty" role="status">일정 날짜를 확인하고 있어요.</p>;
   const first = dashboardWeekStart(selected);
   const days = Array.from({ length: 7 }, (_, index) => addCalendarDays(first, index));
   const agenda = dashboardDay(events, selected);
@@ -132,7 +133,7 @@ export default function WeekBoard({ today, events, entries, hidden, calendar, us
       {calendar.error && <p className="form-error" role="alert">{calendar.error}</p>}
       <div className="today-agenda-actions">
         <Link className="today-link" href={'/calendar/?date=' + selected}>캘린더 열기</Link>
-        <button type="button" className="today-link" onClick={() => onAdd(selected)}><Plus size={14} aria-hidden="true"/>일정 추가</button>
+        <button type="button" className="today-link" onClick={event => { event.currentTarget.focus({preventScroll:true}); onAdd(selected); }}><Plus size={14} aria-hidden="true"/>일정 추가</button>
       </div>
     </div>
   </section>;

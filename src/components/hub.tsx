@@ -21,6 +21,7 @@ import HubNavigation from './hub-navigation';
 import WeekBoard, { HomeHero, HomeTasks, HomeUpcoming } from './home-dashboard';
 import NoteEditor from './note-editor';
 import WorkEditor from './work-editor';
+import HomeEventDialog from './home-event-dialog';
 import WorkHub from './work-hub';
 import { dashboardEvents, pinnedSetup } from '@/lib/home-dashboard';
 import ConnectionSettings from './connection-settings';
@@ -71,10 +72,11 @@ export default function Hub({section}:{section:string}) {
   const [now,setNow]=useState<Date|null>(null);
   const [quickAddOpen,setQuickAddOpen]=useState(false);
   const [toast,setToast]=useState<HubToast|null>(null);
-  const [modal,setModal]=useState<{kind:Kind;entry?:Entry;watchType?:WatchType;workType?:WorkType;workCategory?:string}|null>(null),[searchOpen,setSearchOpen]=useState(false),[query,setQuery]=useState(''),[pendingImport,setPendingImport]=useState<HubData|null>(null),[deleteEntry,setDeleteEntry]=useState<Entry|null>(null),[notificationOpen,setNotificationOpen]=useState(false),[editWidgets,setEditWidgets]=useState(false);
+  const [modal,setModal]=useState<{kind:Kind;entry?:Entry;watchType?:WatchType;workType?:WorkType;workCategory?:string;homeEventDate?:string}|null>(null),[searchOpen,setSearchOpen]=useState(false),[query,setQuery]=useState(''),[pendingImport,setPendingImport]=useState<HubData|null>(null),[deleteEntry,setDeleteEntry]=useState<Entry|null>(null),[notificationOpen,setNotificationOpen]=useState(false),[editWidgets,setEditWidgets]=useState(false);
   const [workView,setWorkView]=useState(initialWorkView);
   const [watchTab,setWatchTab]=useState<WatchType|'all'>('all');
   const fileRef=useRef<HTMLInputElement>(null);
+  const homeChosenDay=useRef('');
   useEffect(()=>{
     const refresh=()=>setNow(new Date());
     refresh();
@@ -94,6 +96,7 @@ export default function Hub({section}:{section:string}) {
   useEffect(()=>{const handle=(event:KeyboardEvent)=>{if(document.querySelector('[role="dialog"]'))return;if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='k'){event.preventDefault();setSearchOpen(true);}if(event.key==='Escape')setNotificationOpen(false);};document.addEventListener('keydown',handle);return()=>document.removeEventListener('keydown',handle);},[]);
   function persist(next:HubData) {return sync.client.change(next);}
   function notify(message:string){setToast({message});}
+  function addHomeEvent(date:string){setModal({kind:'event',homeEventDate:date});}
   function addCalendarEvent(date:string){setModal({kind:'event',entry:{id:crypto.randomUUID(),kind:'event',title:'',detail:'',category:'',status:'',url:'',date:date+'T09:00',done:false,createdAt:new Date().toISOString()}});}
   function save(entry:Entry, feedback?:HubToast){
     const current=data.entries.find(e=>e.id===entry.id);
@@ -236,7 +239,7 @@ export default function Hub({section}:{section:string}) {
             </header>
             {(visible('calendar')||visible('todos'))&&<div className="today-planner">
               {visible('calendar')&&<WeekBoard userId={sync.userId} today={today} events={homeEvents} entries={calendarEntries}
-                hidden={hiddenCalendars} calendar={calendar} onEdit={editEvent} onAdd={addCalendarEvent}/>}
+                hidden={hiddenCalendars} calendar={calendar} onEdit={editEvent} onAdd={addHomeEvent} onSelectionChange={day=>{homeChosenDay.current=day;}}/>}
               {visible('todos')&&<HomeTasks today={today} entries={data.entries} onEdit={openEntry} onToggle={toggle} onAdd={addTodo}/>}
             </div>}
             {visible('watch')&&<HomeWorks entries={entries('watch')} onAdd={()=>setModal({kind:'watch'})}
@@ -287,7 +290,7 @@ export default function Hub({section}:{section:string}) {
     </div>}
     {quickAddOpen&&<Dialog title="빠른 추가" onClose={()=>setQuickAddOpen(false)} className="home-add-dialog" focusField={false}>
       <div className="home-add-options">
-        <button type="button" disabled={!today} onClick={()=>{setQuickAddOpen(false);addCalendarEvent(today);}}><CalendarDays size={19} aria-hidden="true"/>일정 추가</button>
+        <button type="button" disabled={!today} onClick={()=>{setQuickAddOpen(false);addHomeEvent((visible('calendar')&&homeChosenDay.current)||today);}}><CalendarDays size={19} aria-hidden="true"/>일정 추가</button>
         <button type="button" onClick={()=>{setQuickAddOpen(false);setModal({kind:'todo'});}}><ListTodo size={19} aria-hidden="true"/>할 일 추가</button>
         <button type="button" onClick={()=>{setQuickAddOpen(false);setModal({kind:'note'});}}><SquarePen size={19} aria-hidden="true"/>메모 쓰기</button>
       </div>
@@ -295,7 +298,7 @@ export default function Hub({section}:{section:string}) {
     {modal?.kind==='work'&&<WorkEditor key={JSON.stringify([sync.userId,modal.entry?.id,modal.workType,modal.workCategory])}
       userId={sync.userId} entry={modal.entry} entries={workEntries} initialType={modal.workType} initialCategory={modal.workCategory}
       today={today} onClose={()=>setModal(null)} onOpen={openEntry} onSave={saveWork} onDelete={setDeleteEntry}/>}
-    {modal&&modal.kind!=='work'&&(modal.kind==='watch'?<WatchEntryModal entries={entries('watch')} entry={modal.entry} defaultType={modal.watchType} onClose={()=>setModal(null)} onSave={save}/>:modal.kind==='audio'?<AudioEntryModal entry={modal.entry} entries={entries('audio')} onClose={()=>setModal(null)} onSave={save}/>:modal.kind==='games'?<GameEntryModal entry={modal.entry} isNew={!data.entries.some(e=>e.id===modal.entry?.id)} onClose={()=>setModal(null)} onSave={save}/>:modal.kind==='music'?<MusicEntryModal entry={modal.entry} onClose={()=>setModal(null)} onSave={save}/>:modal.kind==='note'?<NoteEditor key={JSON.stringify([sync.userId,modal.entry?.id])} userId={sync.userId} entry={modal.entry} latest={data.entries.find(e=>e.id===modal.entry?.id)} onClose={()=>setModal(null)} onSave={save}/>:<EntryModal kind={modal.kind} entry={modal.entry} onClose={()=>setModal(null)} onSave={save}/>)}
+    {modal&&modal.kind!=='work'&&(modal.homeEventDate?<HomeEventDialog date={modal.homeEventDate} events={visible('calendar')?homeEvents:dashboardEvents(calendarEntries,calendar.data?.snapshot,hiddenCalendars,matchEvents)} onClose={()=>setModal(null)} onSave={save}/>:modal.kind==='watch'?<WatchEntryModal homeAdd={section==='home'&&!modal.entry} entries={entries('watch')} entry={modal.entry} defaultType={modal.watchType} onClose={()=>setModal(null)} onSave={save}/>:modal.kind==='audio'?<AudioEntryModal entry={modal.entry} entries={entries('audio')} onClose={()=>setModal(null)} onSave={save}/>:modal.kind==='games'?<GameEntryModal entry={modal.entry} isNew={!data.entries.some(e=>e.id===modal.entry?.id)} onClose={()=>setModal(null)} onSave={save}/>:modal.kind==='music'?<MusicEntryModal entry={modal.entry} onClose={()=>setModal(null)} onSave={save}/>:modal.kind==='note'?<NoteEditor key={JSON.stringify([sync.userId,modal.entry?.id])} userId={sync.userId} entry={modal.entry} latest={data.entries.find(e=>e.id===modal.entry?.id)} onClose={()=>setModal(null)} onSave={save}/>:<EntryModal kind={modal.kind} entry={modal.entry} onClose={()=>setModal(null)} onSave={save}/>)}
     {editWidgets&&<Dialog title="홈 위젯 설정" onClose={()=>setEditWidgets(false)} className="home-widget-dialog" focusField={false}>{widgetsEditor}<div className="dialog-footer"><button className="button primary" type="button" onClick={()=>setEditWidgets(false)}>닫기</button></div></Dialog>}
     {searchOpen&&ready&&<UnifiedSearch key={sync.userId} entries={data.entries} query={query} onQuery={setQuery} onClose={()=>setSearchOpen(false)} onEdit={entry=>{setSearchOpen(false);setModal({kind:entry.kind,entry});}}/>}
     {pendingImport&&<Dialog title="백업을 가져올까요?" onClose={()=>setPendingImport(null)}><p className="dialog-description">현재 {data.entries.length}개의 기록을 백업 파일의 {pendingImport.entries.length}개 기록과 설정으로 교체합니다. 현재 데이터를 먼저 내보내두는 것을 권장합니다.</p><div className="button-row dialog-actions"><button className="button secondary" onClick={exportData}>현재 데이터 내보내기</button><button className="button primary" onClick={()=>{if(persist(pendingImport)){setPendingImport(null);notify('백업을 가져왔어요.');}}}>교체하여 가져오기</button></div></Dialog>}

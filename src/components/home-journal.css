@@ -177,7 +177,7 @@
 .home-hero-summary strong { color: var(--text); font-weight: 650; }
 
 .home-weather { position: relative; min-width: 0; }
-.home-weather > summary {
+.home-weather > :is(summary, .home-weather-trigger) {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   grid-template-areas: "icon now alert" "icon meta meta" "spark spark spark";
@@ -457,7 +457,7 @@
   .home-hero-day { font-size: 96px; }
   .home-hero-weekday { margin: 0; font-size: 24px; }
   .home-hero-summary { margin-top: 14px; font-size: 15px; }
-  .home-weather > summary { padding: 12px 16px; border-radius: 20px; }
+  .home-weather > :is(summary, .home-weather-trigger) { padding: 12px 16px; border-radius: 20px; }
   .home-weather-now strong { font-size: 28px; }
   .home-weather-spark { display: none; }
   .home-weather > .weather-card { left: 0; right: auto; width: 100%; }

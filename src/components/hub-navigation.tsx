@@ -54,7 +54,7 @@ export default function HubNavigation({
         <div className="hub-header-actions">
           <button type="button" className="hub-search-trigger" aria-label="내 공간 검색" onClick={onSearch}><span className="journal-icon journal-search-icon" aria-hidden="true"/><span className="hub-search-label">검색</span><kbd>Ctrl K</kbd></button>
           <button type="button" className="hub-round-button notification-button" aria-label="알림 보기" aria-expanded={notificationOpen} onClick={onNotifications}><Bell size={18}/>{hasNotifications && <i/>}</button>
-          {onQuickAdd && <button type="button" className="button primary journal-quick-add" aria-haspopup="dialog" aria-label="추가" onClick={onQuickAdd}><span className="journal-icon journal-plus-icon" aria-hidden="true"/><span className="journal-quick-add-label">추가</span></button>}
+          {onQuickAdd && <button type="button" className="button primary journal-quick-add" aria-haspopup="dialog" aria-label="추가" onClick={event=>{event.currentTarget.focus({preventScroll:true});onQuickAdd();}}><span className="journal-icon journal-plus-icon" aria-hidden="true"/><span className="journal-quick-add-label">추가</span></button>}
         </div>
       </div>
     </header>

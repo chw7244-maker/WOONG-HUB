@@ -6,11 +6,27 @@ import {X} from 'lucide-react';
 const dialogStack:symbol[]=[];
 let previousOverflow='';
 
-export default function Dialog({title,onClose,children,className='',backdropClassName='',backdropStyle,header,focusField=true}: {
+export default function Dialog({title,onClose,children,className='',backdropClassName='',backdropStyle,header,focusField=true,viewportAware=false}: {
   title:string; onClose:()=>void; children:ReactNode; className?:string;
-  backdropClassName?:string; backdropStyle?:CSSProperties; header?:ReactNode; focusField?:boolean;
+  backdropClassName?:string; backdropStyle?:CSSProperties; header?:ReactNode; focusField?:boolean; viewportAware?:boolean;
 }){
   const ref=useRef<HTMLDivElement>(null);
+  const backdropRef=useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    const viewport=window.visualViewport, backdrop=backdropRef.current;
+    if(!viewportAware||!viewport||!backdrop)return;
+    const update=()=>{
+      backdrop.style.setProperty('--visible-height',viewport.height+'px');
+      backdrop.style.setProperty('--visible-top',viewport.offsetTop+'px');
+    };
+    update();
+    viewport.addEventListener('resize',update);
+    viewport.addEventListener('scroll',update);
+    return()=>{
+      viewport.removeEventListener('resize',update);
+      viewport.removeEventListener('scroll',update);
+    };
+  },[viewportAware]);
   const closeRef=useRef(onClose);
   closeRef.current=onClose;
 
@@ -54,7 +70,7 @@ export default function Dialog({title,onClose,children,className='',backdropClas
     };
   },[focusField]);
 
-  return <div className={`modal-backdrop ${backdropClassName}`} style={backdropStyle} onMouseDown={event=>{if(event.target===event.currentTarget)onClose();}}>
+  return <div ref={backdropRef} className={`modal-backdrop ${backdropClassName}`} style={backdropStyle} onMouseDown={event=>{if(event.target===event.currentTarget)onClose();}}>
     <div className={`dialog ${className}`} ref={ref} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}>
       {header===undefined?<div className="dialog-heading"><h2>{title}</h2><button type="button" className="icon-button" aria-label="창 닫기" onClick={onClose}><X size={19}/></button></div>:header}
       {children}

@@ -1,8 +1,7 @@
 /*
  * Journal surfaces for every page except home: the page title, floating cards, pill tabs and buttons,
  * pressed inputs and empty states, matching the home cards in home-journal.css.
- * Colors, surfaces (--raise / --press) and fonts are tokens in globals.css. Imported last, so it wins over
- * the older thin-border rules in the per-page stylesheets; the home (.journal-home) is left untouched.
+ * The card surfaces, text colors, and interaction states share the home palette in globals.css.
  */
 
 /* ---------- Page title ---------- */
@@ -21,7 +20,7 @@
 ) {
   border: 0;
   border-radius: 28px;
-  background: var(--panel);
+  background: var(--card-surface);
   box-shadow: var(--raise);
 }
 
@@ -29,7 +28,7 @@
 .app-shell:not(.journal-home) .main-content :is(.album-card, .news-reading-row) {
   border: 0;
   border-radius: 22px;
-  background: var(--panel);
+  background: var(--card-surface);
   box-shadow: var(--raise);
 }
 .app-shell:not(.journal-home) .main-content .album-card-footer { border-top-color: var(--hair); }

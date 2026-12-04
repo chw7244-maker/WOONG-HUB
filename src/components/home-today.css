@@ -1,10 +1,10 @@
-/* The home dashboard uses the approved green and ivory palette independently of the shared shell. */
-.journal-home .hub-workspace {
+/* The home dashboard shares the interface palette and adds its own decorative layers. */
+:root[data-theme=light] .journal-home .hub-workspace {
   background:
     url('/home/haze-top.svg') calc(50% - 35px) -245px no-repeat,
     url('/home/haze-right.svg') calc(50% + 680px) 5px no-repeat,
     url('/home/haze-bottom.svg') calc(50% - 385px) 290px no-repeat,
-    linear-gradient(149deg, #aebdb3, #f3e9d4 72%);
+    var(--workspace-background);
 }
 
 .journal-home .hub-workspace .main-content {
@@ -13,14 +13,14 @@
 }
 
 .today-dashboard {
-  --today-ink: #243634;
-  --today-muted: #4b6258;
-  --today-action: #275950;
-  --today-line: rgba(115, 143, 130, .36);
-  --today-paper: #f8f8ed;
+  --today-ink: var(--text);
+  --today-muted: var(--muted);
+  --today-action: var(--accent);
+  --today-line: var(--hair);
+  --today-paper: var(--panel);
   --today-cover: #dbe6db;
   --today-cover-edge: #8da094;
-  --today-raised: linear-gradient(142deg, rgba(251, 250, 241, .96), rgba(232, 240, 231, .93) 72%);
+  --today-raised: var(--card-surface);
   --today-shadow: 0 12px 26px rgba(56, 86, 75, .22);
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(276px, 310px);
@@ -366,12 +366,12 @@
 }
 
 @media (max-width: 900px) {
-  .journal-home .hub-workspace {
+  :root[data-theme=light] .journal-home .hub-workspace {
     background:
       url('/home/mobile-haze-top.svg') calc(50% - 106px) -245px no-repeat,
       url('/home/mobile-haze-right.svg') calc(50% + 146px) 13px no-repeat,
       url('/home/mobile-haze-bottom.svg') calc(50% - 110px) 188px no-repeat,
-      linear-gradient(106deg, #aebdb3, #f3e9d4 72%);
+      var(--workspace-background);
   }
   .journal-home .hub-workspace .main-content {
     padding: 12px max(12px, env(safe-area-inset-right)) var(--hub-bottom-nav-height, 96px) max(12px, env(safe-area-inset-left));
@@ -433,4 +433,47 @@
   --today-cover: #484642;
   --today-cover-edge: #858179;
 }
-:root:not([data-theme=light]) .today-work-cover { box-shadow: none; }
+:root:not([data-theme=light]) .today-work-cover { color: var(--muted); box-shadow: none; }
+
+:root:not([data-theme=light]) .today-dashboard {
+  --today-shadow: var(--raise);
+}
+:root:not([data-theme=light]) .journal-home .main-content > .footer {
+  color: var(--muted);
+  border-color: var(--border);
+}
+:root:not([data-theme=light]) .today-dashboard :is(.today-date h1, .today-work-copy h3) {
+  color: var(--today-ink);
+}
+:root:not([data-theme=light]) :is(.today-dashboard, .today-dashboard :is(
+  .today-primary, .today-football, .today-football-panel, .today-news, .today-button, .today-task-form input,
+  .home-weather-trigger, .today-week-grid, .today-work-layout, .today-work-types, .today-work-types a
+)) { border-color: var(--border); }
+:root:not([data-theme=light]) .today-dashboard :is(
+  .home-weather-trigger, .today-week-grid, .today-work-layout, .today-work-types, .today-work-types a,
+  .today-football-panel
+) {
+  background: var(--panel-soft);
+  box-shadow: none;
+}
+:root:not([data-theme=light]) .today-dashboard :is(.today-work-types a:hover, .today-week-grid button:hover, .today-check:hover) {
+  background-color: var(--hover);
+}
+:root:not([data-theme=light]) .today-dashboard :is(
+  .today-week-grid button[aria-pressed=true], .today-standings [data-city], .today-next-match,
+  .today-news li span, .home-weather-icon
+) {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+:root:not([data-theme=light]) .today-dashboard .today-check {
+  background-image: radial-gradient(circle at 9.5px 50%, var(--panel-soft) 8px, var(--faint) 8.5px, var(--faint) 9px, transparent 9.5px);
+}
+@media (max-width: 900px) {
+  :root:not([data-theme=light]) .today-dashboard :is(.today-work-layout, .today-work-types) { background: none; }
+  :root:not([data-theme=light]) .today-dashboard .today-work-feature {
+    border-color: var(--border);
+    background: var(--panel-soft);
+    box-shadow: none;
+  }
+}

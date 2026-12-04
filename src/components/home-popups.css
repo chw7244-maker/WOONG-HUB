@@ -1,28 +1,28 @@
-/* The home dialogs own their surfaces; shared editors keep the journal theme. */
+/* Home dialog layouts use the shared interface palette. */
 .modal-backdrop.home-popup-backdrop {
   --sheet-gutter: 24px;
   top: var(--visible-top, 0px);
   bottom: auto;
   height: var(--visible-height, 100dvh);
   padding: var(--sheet-gutter);
-  background: #263a354d;
+  background: color-mix(in srgb, var(--scrim) 55%, transparent);
   backdrop-filter: none;
   z-index: 160;
   overscroll-behavior: contain;
 }
 .dialog.home-popup {
-  --popup-bg: #f5f8f3;
-  --popup-ink: #20392e;
-  --popup-muted: #48665c;
-  --popup-line: #c8dcd1;
-  --popup-soft: #e6f1ea;
-  --popup-input: #e5f0e8;
-  --popup-selected: #cce2d7;
-  --popup-accent: #285c4b;
-  --popup-on-accent: #fff;
-  --popup-date: linear-gradient(119deg, #e8f2eb, #cde1d7);
-  --popup-poster: radial-gradient(at 35% 35%, #edf7f1, #accfc0);
-  --popup-chart: #326d80;
+  --popup-bg: var(--panel);
+  --popup-ink: var(--text);
+  --popup-muted: var(--muted);
+  --popup-line: var(--border);
+  --popup-soft: var(--panel-soft);
+  --popup-input: var(--input);
+  --popup-selected: var(--accent-soft);
+  --popup-accent: var(--accent);
+  --popup-on-accent: var(--on-accent);
+  --popup-date: linear-gradient(119deg, var(--panel-soft), var(--accent-soft));
+  --popup-poster: radial-gradient(at 35% 35%, var(--panel-soft), var(--accent-soft));
+  --popup-chart: var(--teal);
   display: flex;
   flex-direction: column;
   position: relative;
@@ -32,21 +32,7 @@
   border: 1px solid var(--popup-line);
   border-radius: 22px;
   color: var(--popup-ink);
-  box-shadow: 0 14px 32px #12292042;
-}
-:root:not([data-theme=light]) .dialog.home-popup {
-  --popup-bg: #24312c;
-  --popup-ink: #eef6ef;
-  --popup-muted: #bdcfc3;
-  --popup-line: #476356;
-  --popup-soft: #2d4139;
-  --popup-input: #1f2d27;
-  --popup-selected: #3d5a4c;
-  --popup-accent: #b1d9c3;
-  --popup-on-accent: #183126;
-  --popup-date: linear-gradient(120deg, #2a3c35, #34534a);
-  --popup-poster: radial-gradient(at 35% 35%, #30463b, #527060);
-  --popup-chart: #a9d6e6;
+  box-shadow: var(--shadow);
 }
 .home-popup :is(h2,h3,legend,strong) { color: var(--popup-ink); }
 .home-popup :is(button,input,select,textarea,summary,a):focus-visible { outline: 2px solid var(--popup-accent); outline-offset: 2px; }
@@ -81,8 +67,7 @@
 .home-popup-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .home-weather-trigger { width: 100%; text-align: start; }
-.dialog.home-weather-popup { width: 518px; --popup-bg: #f8faf7; --popup-line: #cddad3; }
-:root:not([data-theme=light]) .dialog.home-weather-popup { --popup-bg: #242e2b; --popup-line: #445851; }
+.dialog.home-weather-popup { width: 518px; }
 .home-weather-popup::before {
   content: ''; position: absolute; inset: 0 0 auto; height: 230px; pointer-events: none;
   background: linear-gradient(180deg, var(--popup-bg), color-mix(in srgb, var(--popup-chart) 13%, var(--popup-bg)) 42%, transparent);
@@ -137,12 +122,9 @@
 
 .dialog.home-event-popup {
   --event-side: 35%;
-  --popup-bg: #f9fbf7;
-  --popup-line: #c7dad0;
   width: 648px;
   background: var(--popup-date) left top / var(--event-side) 100% no-repeat, var(--popup-bg);
 }
-:root:not([data-theme=light]) .dialog.home-event-popup { --popup-bg: #26312c; --popup-line: #4a6659; }
 .home-event-popup > .home-popup-close { position: absolute; right: 9px; top: 7px; z-index: 2; }
 .home-event-form {
   display: grid; grid-template-columns: var(--event-side) minmax(0, 1fr);
@@ -200,16 +182,8 @@
 
 .dialog.home-work-popup {
   width: 718px;
-  --popup-bg: #f8fbf6;
-  --popup-ink: #21362c;
-  --popup-muted: #526b60;
-  --popup-line: #c9dcd0;
-  --popup-soft: #e7f3ec;
-  --popup-selected: #d1e4d9;
-  --popup-accent: #295b48;
   background: linear-gradient(167deg,var(--popup-soft),transparent 160px), var(--popup-bg);
 }
-:root:not([data-theme=light]) .dialog.home-work-popup { --popup-bg: #27342e; --popup-line: #4b6658; }
 .home-work-popup .dialog-heading { flex: none; padding: 9px 18px 4px; border: 0; }
 .home-work-popup .dialog-heading h2 { font-size: 24px; font-weight: 780; }
 .home-work-form { display: grid; gap: 8px; padding: 0 20px 12px; overflow: auto; min-height: 0; scroll-padding-block: 8px; }
@@ -369,13 +343,9 @@
 
 /* These styles apply to the two work editors, never the library grid or its filters. */
 .dialog.work-popup-fixed {
-  --work-ring: #527b66;
-  --work-hover: #dcebe2;
+  --work-ring: var(--focus);
+  --work-hover: var(--hover);
   height: min(660px, calc(var(--visible-height, 100dvh) - 2 * var(--sheet-gutter)));
-}
-:root:not([data-theme=light]) .dialog.work-popup-fixed {
-  --work-ring: #a8cdb6;
-  --work-hover: #354c41;
 }
 .work-popup-fixed :is(.watch-segments,.watch-state-options) {
   display: flex; gap: 3px; padding: 3px; border: 1px solid var(--popup-line);

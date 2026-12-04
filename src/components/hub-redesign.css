@@ -60,8 +60,6 @@
 .hub-game-highlights .hub-highlight { margin-bottom: 0; }
 
 .dialog.hub-note-dialog {
-  --note-paper: color-mix(in srgb,var(--panel) 86%,var(--bg));
-  background: var(--note-paper);
   width: min(100%, 690px);
   height: min(720px, 86dvh);
   max-height: none;

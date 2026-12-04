@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { addCalendarDays, dashboardDay, dashboardEvents, dashboardTasks, dashboardWeekStart, nextDashboardEvent, pinnedSetup, recentListening, recentListeningGear } from '../src/lib/home-dashboard.ts';
+import { addCalendarDays, dashboardDay, dashboardEvents, dashboardTasks, dashboardWeekStart, nextDashboardEvent, pinnedSetup, recentListening, recentListeningGear, upcomingDashboardEvents } from '../src/lib/home-dashboard.ts';
 import { noteDraftKey, noteFields, noteNeedsCopy, parseNoteDraft } from '../src/lib/note-draft.ts';
 import { initial, validateData } from '../src/lib/store.ts';
 import { mergeData } from '../src/lib/merge.ts';
@@ -40,6 +40,26 @@ test('The home task card groups outstanding items by their KST due date', () => 
   assert.deepEqual(overdue.map(task => task.id), ['yesterday']);
   assert.deepEqual(undated.map(task => task.id), ['undated']);
   assert.deepEqual(dashboardTasks(tasks, '').dueToday, []);
+});
+
+test('Desktop upcoming events include the next seven KST days and the first three starts', () => {
+  const event = (id, start, allDay = false, extra = {}) => ({
+    id, title:id, sourceId:'notion', start, end:start, allDay, url:'', ...extra,
+  });
+  const firstDay = event('종일', '2027-01-01', true);
+  const firstTime = event('아침', '2027-01-01T00:00:00Z');
+  const daySeven = event('7일째', '2027-01-07T14:59:59Z');
+  const events = dashboardEvents([], {events:[
+    event('8일째', '2027-01-07T15:00:00Z'),
+    daySeven, firstTime, firstDay,
+    event('당일', '2026-12-31T14:59:59Z'),
+    event('취소', '2026-12-31T15:00:00Z', false, {cancelled:true}),
+    event('숨김', '2026-12-31T15:00:00Z', false, {sourceId:'hidden'}),
+  ]}, ['hidden']);
+  assert.deepEqual(upcomingDashboardEvents(events, '2026-12-31'), [firstDay, firstTime, daySeven]);
+  assert.deepEqual(upcomingDashboardEvents([...events,event('사이 일정','2027-01-02',true)], '2026-12-31').map(e=>e.id),
+    [firstDay.id, firstTime.id, '사이 일정']);
+  assert.deepEqual(upcomingDashboardEvents(events, ''), []);
 });
 
 test('Next schedule prioritizes active and remaining timed events and respects hidden sources and KST midnight', () => {

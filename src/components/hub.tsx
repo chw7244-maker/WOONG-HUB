@@ -18,7 +18,7 @@ import {musicSummary,spotifyMusicDraft} from '@/lib/music';
 import {rememberTheme} from '@/lib/theme-boot';
 import CalendarHub, { useCalendarSnapshot } from './calendar-hub';
 import HubNavigation from './hub-navigation';
-import WeekBoard, { HomeHero, HomeTasks } from './home-dashboard';
+import WeekBoard, { HomeHero, HomeTasks, HomeUpcoming } from './home-dashboard';
 import NoteEditor from './note-editor';
 import WorkEditor from './work-editor';
 import WorkHub from './work-hub';
@@ -241,6 +241,7 @@ export default function Hub({section}:{section:string}) {
             </div>}
             {visible('watch')&&<HomeWorks entries={entries('watch')} onAdd={()=>setModal({kind:'watch'})}
               onEdit={openEntry} onDelete={setDeleteEntry} onSave={save} onProgress={recordWatchProgress}/>}
+            {visible('calendar')&&<HomeUpcoming today={today} events={homeEvents} loading={calendar.loading}/>}
           </div>
           <aside className="today-sidebar" aria-label="축구와 뉴스">
             {visible('football')&&<HomeFootball now={now} football={homeFootball} saved={savedFixtureIds} onSave={addFixture}/>}

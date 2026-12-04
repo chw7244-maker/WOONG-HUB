@@ -45,8 +45,7 @@
 .today-dashboard .home-empty { color: var(--today-muted); }
 .today-dashboard .dialog { color: var(--text); }
 .today-dashboard .watch-detail-content .watch-cover { position: relative; overflow: visible; background: var(--today-cover); }
-.today-dashboard .watch-detail-content .watch-cover img,
-.today-work-cover img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; }
+.today-dashboard .watch-detail-content .watch-cover img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; }
 .journal-home .main-content > .footer { color: #4b6258; border-color: #8da094; }
 .journal-home .main-content > .footer .footer-wordmark { color: inherit; }
 .today-hero {
@@ -235,12 +234,13 @@
   block-size: auto;
   aspect-ratio: 2 / 3;
   align-self: center;
-  border: 1px solid var(--today-cover-edge);
-  border-radius: 9px;
+  overflow: hidden;
+  border-radius: 8px;
   background: var(--today-cover);
   color: #43635a;
   box-shadow: 0 5px 12px #243c3438;
 }
+.today-work-cover img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
 .today-work-cover > span { display: grid; place-items: center; }
 .today-work-copy { min-width: 0; overflow-wrap: anywhere; }
 .today-work-copy p { color: var(--today-muted); font-size: 12px; }
@@ -281,6 +281,21 @@
   font-weight: 700;
 }
 .today-work-types a:hover { background: #fffdf4; text-decoration: underline; }
+
+.today-upcoming { margin-top: 16px; padding-top: 9px; border-top: 1px solid var(--today-line); }
+.today-upcoming li + li { border-top: 1px solid var(--today-line); }
+.today-upcoming a {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 5px 2px;
+}
+.today-upcoming a:hover strong { text-decoration: underline; }
+.today-upcoming time { color: var(--today-muted); }
+.today-upcoming strong { font-size: 14px; overflow-wrap: anywhere; }
+.today-upcoming svg { color: var(--today-action); }
 
 .today-football, .today-news { padding: 14px; }
 .today-dashboard .today-football-label { margin: 1px 2px 0; color: var(--today-action); font-size: 10px; font-weight: 700; letter-spacing: .21em; }
@@ -404,6 +419,7 @@
   .today-work-types a { grid-area: auto; justify-content: center; min-height: 36px; padding: 0 2px; white-space: nowrap; font-size: 11px; }
   .today-sidebar:has(> *) { display: block; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--today-line); }
   .today-news { display: none; }
+  .today-upcoming { display: none; }
   .today-settings { margin-top: 5px; }
 }
 

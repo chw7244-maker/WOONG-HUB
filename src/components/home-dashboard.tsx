@@ -3,8 +3,8 @@
 import Link from 'next/link';
 import { ChevronDown, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
-import { calendarPeriod, isCalendarDay, type CalendarEvent } from '@/lib/calendar';
-import { addCalendarDays, dashboardDay, dashboardTasks, dashboardWeekStart } from '@/lib/home-dashboard';
+import { calendarPeriod, eventStartDay, isCalendarDay, type CalendarEvent } from '@/lib/calendar';
+import { addCalendarDays, dashboardDay, dashboardTasks, dashboardWeekStart, upcomingDashboardEvents } from '@/lib/home-dashboard';
 import { footballSourceId, footballSourceName } from '@/lib/football';
 import type { Entry } from '@/lib/store';
 import type { useCalendarSnapshot } from './calendar-hub';
@@ -12,6 +12,7 @@ import { useHomeDesktop } from './home-stories';
 
 const weekday = new Intl.DateTimeFormat('ko-KR', { timeZone: 'UTC', weekday: 'short' });
 const dayLabel = new Intl.DateTimeFormat('ko-KR', { timeZone: 'UTC', month: 'long', day: 'numeric', weekday: 'long' });
+const shortDay = new Intl.DateTimeFormat('ko-KR', { timeZone: 'UTC', month: 'numeric', day: 'numeric', weekday: 'short' });
 const clock = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 const utcDay = (day: string) => new Date(day + 'T00:00:00Z');
 const label = (day: string) => dayLabel.format(utcDay(day));
@@ -21,6 +22,24 @@ export function HomeHero({ today }: { today: string }) {
     {today && <time dateTime={today}>{label(today)}</time>}
     <h1>오늘</h1>
   </div>;
+}
+
+export function HomeUpcoming({ today, events, loading }: { today: string; events: CalendarEvent[]; loading: boolean }) {
+  const desktop = useHomeDesktop();
+  if (!desktop || !today) return null;
+  const upcoming = upcomingDashboardEvents(events, today);
+  return <section className="today-upcoming" aria-labelledby="today-upcoming-title">
+    <div className="today-heading"><h2 id="today-upcoming-title">다가오는 일정</h2></div>
+    {upcoming.length ? <ul>{upcoming.map(event => {
+      const day = eventStartDay(event);
+      return <li key={event.sourceId + ':' + event.id}>
+        <Link href={'/calendar/?date=' + day}>
+          <time dateTime={event.start}>{shortDay.format(utcDay(day))} · {event.allDay ? '종일' : clock.format(new Date(event.start))}</time>
+          <strong>{event.title}</strong><ChevronRight size={14} aria-hidden="true"/>
+        </Link>
+      </li>;
+    })}</ul> : <p className="home-empty" role="status">{loading ? '일정을 불러오는 중이에요.' : '앞으로 7일 동안 예정된 일정이 없어요.'}</p>}
+  </section>;
 }
 
 type WeekProps = {

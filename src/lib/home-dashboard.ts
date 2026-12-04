@@ -1,4 +1,4 @@
-import { addCalendarDays, eventOnDay, localCalendarEvent, type CalendarEvent, type CalendarSnapshot } from './calendar.ts';
+import { addCalendarDays, eventOnDay, isCalendarDay, localCalendarEvent, type CalendarEvent, type CalendarSnapshot } from './calendar.ts';
 import { isSetup } from './audio.ts';
 import { lastListenedAt } from './music.ts';
 import type { Entry } from './store.ts';
@@ -19,6 +19,17 @@ export function dashboardDay(events: CalendarEvent[], day: string) {
 export function dashboardWeekStart(day: string) {
   const weekday = new Date(day+'T00:00:00Z').getUTCDay();
   return addCalendarDays(day, -((weekday + 6) % 7));
+}
+
+export function upcomingDashboardEvents(events: CalendarEvent[], today: string) {
+  if (!isCalendarDay(today)) return [];
+  const first = Date.parse(addCalendarDays(today, 1) + 'T00:00:00+09:00');
+  const end = Date.parse(addCalendarDays(today, 8) + 'T00:00:00+09:00');
+  return events.flatMap(event => {
+    const start = Date.parse(event.allDay ? event.start + 'T00:00:00+09:00' : event.start);
+    return !event.cancelled && start >= first && start < end ? [{ event, start }] : [];
+  }).sort((a, b) => a.start - b.start || Number(b.event.allDay) - Number(a.event.allDay) ||
+    a.event.title.localeCompare(b.event.title, 'ko')).slice(0, 3).map(({ event }) => event);
 }
 
 export function nextDashboardEvent(events: CalendarEvent[], now: number, today: string) {

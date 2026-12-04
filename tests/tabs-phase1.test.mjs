@@ -54,6 +54,26 @@ test('the crest endpoint serves a sandboxed image, uses overrides for broken ico
   assert.equal(busy.headers.get('Cache-Control'), 'no-store');
 });
 
+test('a home crest retry uses the known official SVG and ignores raster cache entries', async () => {
+  const calls = [];
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg"><circle r="1"/></svg>';
+  const bucket = {get: async key => {
+    calls.push(key);
+    assert.match(key, /^football-crests\/football-logos\/v1\//);
+    return null;
+  }};
+  const fetcher = async url => {
+    calls.push(String(url));
+    return new Response(svg, {headers:{'Content-Type':'image/svg+xml'}});
+  };
+  const city = await handleCrest(request('/api/football/crest?name=Manchester%20City&official=1'), null, {bucket, fetcher, cache:null});
+  assert.equal(await city.text(), svg);
+  assert.match(calls[1], /Manchester_City_FC_badge\.svg$/);
+  const missing = await handleCrest(request('/api/football/crest?name=Missing%20Club&official=1'), null, {bucket, fetcher, cache:null});
+  assert.equal(missing.status,404);
+  assert.equal(calls.length,3);
+});
+
 test('a saved club crest is returned when the original host and edge cache are unavailable', async () => {
   const stored = new Map();
   const bucket = { get: async key => stored.get(key), put: async (key, body, { httpMetadata }) => stored.set(key, { body, httpMetadata }) };

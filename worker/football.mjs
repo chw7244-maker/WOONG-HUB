@@ -132,7 +132,8 @@ export async function handleCrest(request, ctx, { fetcher = fetch, cache = globa
   const user = request.headers.get('oai-authenticated-user-id');
   if (!user || user.length > 200) return json({ error: 'authentication_required' }, 401);
   if (request.method !== 'GET') return json({ error: 'method_not_allowed' }, 405);
-  const name = new URL(request.url).searchParams.get('name') ?? '';
+  const params = new URL(request.url).searchParams;
+  const name = params.get('name') ?? '';
   const key = crestKey(name);
   if (!key || name.length > 80) return json({ error: 'invalid_team' }, 400);
   const team = crestAliases.get(key) ?? key;
@@ -147,6 +148,16 @@ export async function handleCrest(request, ctx, { fetcher = fetch, cache = globa
       if (!ctx?.waitUntil) await write;
     }
     return new Response(bytes, { headers: crestHeaders(svgType) });
+  }
+  if (params.get('official') === '1') {
+    const source = crestSource(crestOverrides[team]);
+    if (source) {
+      try {
+        const { bytes, type } = await crestBytes(source, fetcher);
+        if (type === svgType) return new Response(bytes, { headers: crestHeaders(type) });
+      } catch { /* No verified official crest is available for this request. */ }
+    }
+    return new Response(null, { status: 404, headers: { 'Cache-Control': 'private, max-age=300' } });
   }
   const cacheKey = new Request(new URL(`/__metadata/football-crest-v1/${key}`, request.url));
   const imageKey = `football-crests/v1/${key}`;

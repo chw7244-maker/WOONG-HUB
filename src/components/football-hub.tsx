@@ -23,12 +23,12 @@ function crest(name: string) {
   return (words.length > 1 ? words.map(word => word[0]).join('') : words[0].slice(0, 3)).slice(0, 3).toUpperCase();
 }
 
-const crestFits = new Map<string, string | undefined>();
+const crestFits = new Map<string, { transform?: string; opaqueCorners?: boolean }>();
 
 function fitCrest(image: HTMLImageElement) {
   if (crestFits.has(image.src)) return crestFits.get(image.src);
   const side = 64;
-  let transform;
+  let transform, opaqueCorners;
   try {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = side;
@@ -36,25 +36,46 @@ function fitCrest(image: HTMLImageElement) {
     if (context && image.naturalWidth && image.naturalHeight) {
       const ratio = side / Math.max(image.naturalWidth, image.naturalHeight);
       const width = image.naturalWidth * ratio, height = image.naturalHeight * ratio;
-      context.drawImage(image, (side - width) / 2, (side - height) / 2, width, height);
-      transform = crestTransform(context.getImageData(0, 0, side, side).data, side);
+      const left = (side - width) / 2, top = (side - height) / 2;
+      context.drawImage(image, left, top, width, height);
+      const pixels = context.getImageData(0, 0, side, side).data;
+      transform = crestTransform(pixels, side);
+      if (width >= 4 && height >= 4) {
+        const x = [Math.ceil(left) + 1, Math.floor(left + width) - 2];
+        const y = [Math.ceil(top) + 1, Math.floor(top + height) - 2];
+        const corners = x.flatMap(a => y.map(b => (b * side + a) * 4));
+        opaqueCorners = corners.every(index => pixels[index + 3] >= 250 &&
+          [0, 1, 2].every(channel => Math.abs(pixels[index + channel] - pixels[corners[0] + channel]) <= 8));
+      }
     }
   } catch { /* A logo whose pixels cannot be read still fits inside the shared badge. */ }
-  crestFits.set(image.src, transform);
-  return transform;
+  const fit = { transform, opaqueCorners };
+  crestFits.set(image.src, fit);
+  return fit;
 }
 
-function CrestImage({ name }: { name: string }) {
+function CrestImage({ name, unframed }: { name: string; unframed: boolean }) {
   const [failed, setFailed] = useState(false);
   const [transform, setTransform] = useState<string>();
+  const [official, setOfficial] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   if (failed) return <>{crest(name)}</>;
-  return <img className="football-crest-image" src={`/api/football/crest?name=${encodeURIComponent(name)}&v=2`} alt=""
-    loading="lazy" decoding="async" style={transform ? { transform } : undefined}
-    onLoad={event => setTransform(fitCrest(event.currentTarget))} onError={() => setFailed(true)}/>;
+  return <img className="football-crest-image" src={`/api/football/crest?name=${encodeURIComponent(name)}&v=2${official ? '&official=1' : ''}`} alt=""
+    loading="lazy" decoding="async" style={{ transform, visibility: unframed && !loaded ? 'hidden' : undefined }}
+    onLoad={event => {
+      const fit = fitCrest(event.currentTarget);
+      if (unframed && fit?.opaqueCorners) {
+        if (official) setFailed(true);
+        else setOfficial(true);
+        return;
+      }
+      setTransform(fit?.transform);
+      setLoaded(true);
+    }} onError={() => setFailed(true)}/>;
 }
 
-export function Crest({ name, featured = false }: { name: string; featured?: boolean }) {
-  return <span className={featured ? 'football-crest football-crest-featured' : 'football-crest'} aria-hidden="true"><CrestImage key={name} name={name}/></span>;
+export function Crest({ name, featured = false, unframed = false }: { name: string; featured?: boolean; unframed?: boolean }) {
+  return <span className={featured ? 'football-crest football-crest-featured' : 'football-crest'} aria-hidden="true"><CrestImage key={name} name={name} unframed={unframed}/></span>;
 }
 
 function Teams({ home, away }: { home: string; away: string }) {

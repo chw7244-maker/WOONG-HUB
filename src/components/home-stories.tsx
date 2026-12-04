@@ -113,7 +113,7 @@ export function HomeFootball({ football, now, saved, onSave }: {
         <thead><tr><th scope="col">순위</th><th scope="col">팀</th><th scope="col">경기</th><th scope="col">승점</th></tr></thead>
         <tbody>{standings.map(team => <tr key={team.teamId} data-city={team.city || clubName(team.name) === '맨시티' || undefined}>
           <td>{team.rank}</td>
-          <th scope="row"><span><Crest name={team.name}/>{team.city ? '맨시티' : clubName(team.name)}</span></th>
+          <th scope="row"><span><Crest name={team.name} unframed/>{team.city ? '맨시티' : clubName(team.name)}</span></th>
           <td>{team.matches}</td><td><strong>{team.points}</strong></td>
         </tr>)}</tbody>
       </table> : <p className="home-empty" role="status">{busy ? '순위를 불러오는 중이에요.'
@@ -126,16 +126,16 @@ export function HomeFootball({ football, now, saved, onSave }: {
         <Link href="/football/#fixtures" className="today-next-match">
           <p>다음 경기 · {clubName(next.home) === '맨시티' ? '홈' : '원정'}</p>
           <div className="today-match-teams">
-            <span><Crest name={next.home} featured/>{clubName(next.home)}</span>
+            <span><Crest name={next.home} featured unframed/>{clubName(next.home)}</span>
             <span>vs</span>
-            <span><Crest name={next.away} featured/>{clubName(next.away)}</span>
+            <span><Crest name={next.away} featured unframed/>{clubName(next.away)}</span>
           </div>
           <MatchTime match={next}/>
         </Link>
         {later.length > 0 && <ul className="today-later-matches">{later.map(match => <li key={match.id}>
-          <Crest name={match.home}/>
+          <Crest name={match.home} unframed/>
           <div><strong>{clubName(match.home)} vs {clubName(match.away)}</strong><MatchTime match={match}/></div>
-          <Crest name={match.away}/>
+          <Crest name={match.away} unframed/>
         </li>)}</ul>}
         <FixtureAction match={next} saved={saved} onSave={onSave}/>
       </> : <p className="home-empty" role="status">{busy ? '경기 일정을 불러오는 중이에요.'

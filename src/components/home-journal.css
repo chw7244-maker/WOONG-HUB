@@ -68,7 +68,7 @@
 
 /* Navigation colors are inherited only inside the shared menus. */
 :is(.hub-header, .hub-bottom-nav) {
-  --menu-bar: #242b2a;
+  --menu-bar: var(--theme-color);
   --menu-surface: #2d3634;
   --menu-border: #475550;
   --menu-brand: #333e3a;
@@ -79,7 +79,6 @@
   --menu-focus: #c2e2ce;
 }
 :root[data-theme=light] :is(.hub-header, .hub-bottom-nav) {
-  --menu-bar: #f4f6f1;
   --menu-surface: #e8ede7;
   --menu-border: #d5ded6;
   --menu-brand: #e1eae0;
@@ -92,37 +91,35 @@
 
 .hub-bottom-nav > :is(a, button):focus-visible { outline-color: var(--menu-focus); }
 
-@media (min-width: 761px) {
-  .hub-header {
-    background: var(--menu-bar);
-    color: var(--menu-ink);
-    box-shadow: inset 0 -1px var(--menu-border);
-  }
-  .hub-header .hub-brand-mark {
-    background: var(--menu-brand);
-    box-shadow: none;
-    color: var(--menu-ink);
-  }
-  .hub-header :is(.hub-desktop-nav, .hub-search-trigger, .hub-round-button) {
-    background: var(--menu-surface);
-    box-shadow: inset 0 0 0 1px var(--menu-border);
-  }
-  .hub-header :is(.hub-desktop-nav > :is(a, button), .hub-search-trigger, .hub-round-button) { color: var(--menu-muted); }
-  .hub-header :is(.hub-desktop-nav > :is(a, button), .hub-search-trigger, .hub-round-button):hover {
-    background: var(--menu-brand);
-    color: var(--menu-ink);
-  }
-  .hub-header .hub-search-trigger kbd { background: var(--menu-bar); border-color: var(--menu-border); color: inherit; }
-  .hub-header :is(.hub-desktop-nav > :is([aria-current], [data-active=true], [aria-expanded=true]), .button.primary.journal-quick-add) {
-    background: var(--menu-selected);
-    color: var(--menu-selected-ink);
-  }
-  .hub-header .button.primary.journal-quick-add:hover {
-    background: color-mix(in srgb, var(--menu-selected), var(--menu-selected-ink) 8%);
-  }
-  .hub-header .notification-button i { background: var(--menu-focus); }
-  .hub-header :is(a, button):focus-visible { outline-color: var(--menu-focus); }
+.hub-header {
+  background: var(--menu-bar);
+  color: var(--menu-ink);
+  box-shadow: inset 0 -1px var(--menu-border);
 }
+.hub-header .hub-brand-mark {
+  background: var(--menu-brand);
+  box-shadow: none;
+  color: var(--menu-ink);
+}
+.hub-header :is(.hub-desktop-nav, .hub-search-trigger, .hub-round-button) {
+  background: var(--menu-surface);
+  box-shadow: inset 0 0 0 1px var(--menu-border);
+}
+.hub-header :is(.hub-desktop-nav > :is(a, button), .hub-search-trigger, .hub-round-button) { color: var(--menu-muted); }
+.hub-header :is(.hub-desktop-nav > :is(a, button), .hub-search-trigger, .hub-round-button):hover {
+  background: var(--menu-brand);
+  color: var(--menu-ink);
+}
+.hub-header .hub-search-trigger kbd { background: var(--menu-bar); border-color: var(--menu-border); color: inherit; }
+.hub-header :is(.hub-desktop-nav > :is([aria-current], [data-active=true], [aria-expanded=true]), .button.primary.journal-quick-add) {
+  background: var(--menu-selected);
+  color: var(--menu-selected-ink);
+}
+.hub-header .button.primary.journal-quick-add:hover {
+  background: color-mix(in srgb, var(--menu-selected), var(--menu-selected-ink) 8%);
+}
+.hub-header .notification-button i { background: var(--menu-focus); }
+.hub-header :is(a, button):focus-visible { outline-color: var(--menu-focus); }
 
 .sync-status-row:has(> .phase-synced) { display: none; }
 
@@ -416,7 +413,7 @@
 @media (min-width: 3200px) { .app-shell { zoom: 1.6; } }
 
 @media (max-width: 1180px) {
-  .hub-search-trigger { justify-content: center; width: 44px; padding: 0; box-shadow: var(--raise); color: var(--muted); }
+  .hub-search-trigger { justify-content: center; width: 44px; padding: 0; }
   .hub-search-label, .hub-search-trigger kbd { display: none; }
 }
 
@@ -434,7 +431,7 @@
 
 @media (max-width: 760px) {
   .hub-header-inner { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; min-height: calc(64px + env(safe-area-inset-top)); }
-  .hub-search-trigger { justify-content: center; width: 44px; padding: 0; box-shadow: var(--raise); color: var(--muted); }
+  .hub-search-trigger { justify-content: center; width: 44px; padding: 0; }
   .hub-search-label, .hub-search-trigger kbd, .journal-quick-add-label { display: none; }
   .hub-header-actions .notification-button { display: none; }
   .journal-quick-add { width: 44px; padding: 0; }

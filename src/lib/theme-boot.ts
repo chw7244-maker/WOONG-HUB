@@ -5,7 +5,7 @@
  */
 export const themeStorageKey = 'woong-hub:theme';
 
-const themeColors = { dark: '#1b1512', light: '#eee6da' } as const;
+export const themeColors = { dark: '#242b2a', light: '#f4f6f1' } as const;
 
 export function rememberTheme(theme: string) {
   try { localStorage.setItem(themeStorageKey, theme); } catch { /* storage unavailable: the next load waits for sync as before */ }

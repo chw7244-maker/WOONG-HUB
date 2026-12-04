@@ -1,11 +1,12 @@
 'use client';
 
 import { ChevronDown, Plus, X } from 'lucide-react';
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { eventStartDay, isCalendarDay, type CalendarEvent } from '@/lib/calendar';
 import { addCalendarDays, dashboardDay, dashboardWeekStart } from '@/lib/home-dashboard';
 import type { Entry } from '@/lib/store';
 import Dialog from './dialog';
+import { HomeMonthPicker, HomeTimePicker } from './home-event-picker';
 
 const weekday = new Intl.DateTimeFormat('ko-KR', { timeZone: 'UTC', weekday: 'long' });
 const dateTime = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -21,6 +22,13 @@ export default function HomeEventDialog({ date, events, onClose, onSave }: {
   const [title, setTitle] = useState('');
   const [memo, setMemo] = useState('');
   const [error, setError] = useState('');
+  const [picker, setPicker] = useState<'day' | 'time'>();
+  const dayTrigger = useRef<HTMLButtonElement>(null);
+  const timeTrigger = useRef<HTMLButtonElement>(null);
+  function closePicker() {
+    setPicker(undefined);
+    (picker === 'day' ? dayTrigger : timeTrigger).current?.focus({preventScroll:true});
+  }
   const start = dashboardWeekStart(day);
   const week = Array.from({ length: 7 }, (_, index) => addCalendarDays(start, index));
   const agenda = dashboardDay(events, day);
@@ -46,7 +54,7 @@ export default function HomeEventDialog({ date, events, onClose, onSave }: {
     <span>{event.allDay ? '종일' : dateTime.format(new Date(event.start))}</span><span>{event.title}</span>
   </li>;
 
-  return <Dialog title="일정 추가" onClose={onClose} focusField={false} viewportAware
+  return <Dialog title="일정 추가" onClose={picker ? closePicker : onClose} focusField={false} viewportAware
     backdropClassName="home-popup-backdrop" className="home-popup home-event-popup" header={null}>
     <button type="button" className="home-popup-close" onClick={onClose} aria-label="창 닫기"><X size={22}/></button>
     <form id={formId} className="home-event-form" onSubmit={submit}>
@@ -56,10 +64,8 @@ export default function HomeEventDialog({ date, events, onClose, onSave }: {
           <span>{monthOf(day)}</span><strong>{day.slice(-2)}</strong><span>{dayOfWeek(day)}</span>
         </time>
         {day === date && <p>홈에서 선택한 날짜</p>}
-        <details><summary>다른 날짜 <ChevronDown size={13}/></summary>
-          <label>날짜 <input type="date" value={day} min="0001-01-01" max="9999-12-31"
-            onChange={event => { if (isCalendarDay(event.target.value)) setDay(event.target.value); }}/></label>
-        </details>
+        <button type="button" className="home-popup-text" ref={dayTrigger} aria-expanded={picker === 'day'}
+          onClick={() => picker === 'day' ? closePicker() : setPicker('day')}>다른 날짜 <ChevronDown size={13}/></button>
       </div>
       <ol className="home-event-week" aria-label="주간 날짜">
         {week.map(item => <li key={item}><button type="button" aria-pressed={day === item}
@@ -67,6 +73,7 @@ export default function HomeEventDialog({ date, events, onClose, onSave }: {
           <small>{dayOfWeek(item).slice(0, 1)}</small><strong>{Number(item.slice(-2))}</strong>
         </button></li>)}
       </ol>
+      {picker === 'day' && <HomeMonthPicker value={day} onCancel={closePicker} onApply={value => { setDay(value); closePicker(); }}/>}
       <div className="home-event-agenda">
         <div className="home-event-agenda-heading"><h3>하루 일정</h3><small>KST</small></div>
         <ol aria-label="시간순 일정">
@@ -76,12 +83,16 @@ export default function HomeEventDialog({ date, events, onClose, onSave }: {
             <div>
               <div className="home-event-input-head">
                 <label htmlFor={formId + '-title'}>일정 이름</label>
-                <details><summary>시간 변경 <ChevronDown size={12}/></summary>
-                  <label>시간 <input type="time" value={time} required onChange={event => { if (event.target.value) setTime(event.target.value); }}/></label>
-                </details>
+                <button type="button" className="home-popup-text" ref={timeTrigger} aria-expanded={picker === 'time'}
+                  onClick={() => picker === 'time' ? closePicker() : setPicker('time')}>시간 변경 <ChevronDown size={12}/></button>
               </div>
               <input id={formId + '-title'} value={title} required maxLength={200} placeholder="일정 이름"
                 onChange={event => { setTitle(event.target.value); setError(''); }}/>
+              {picker === 'time' && <HomeTimePicker value={time} onCancel={closePicker} onApply={value => {
+                setTime(value);
+                closePicker();
+                requestAnimationFrame(() => timeTrigger.current?.focus({preventScroll:true}));
+              }}/>}
               <details className="home-event-memo"><summary><Plus size={13}/>메모 추가</summary>
                 <label className="home-popup-visually-hidden" htmlFor={formId + '-memo'}>메모</label>
                 <textarea id={formId + '-memo'} rows={2} maxLength={10000} value={memo} onChange={event => setMemo(event.target.value)}/>

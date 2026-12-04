@@ -280,8 +280,8 @@ export default function WatchHub({ entries, type, onTypeChange, onAdd, onEdit, o
   </div>;
 }
 
-export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose, onSave, homeAdd = false }: {
-  entry?: Entry; entries: Entry[]; defaultType?: WatchType; homeAdd?: boolean; onClose: () => void; onSave: (entry: Entry) => boolean;
+export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose, onSave, homeAdd = false, popupStyle = false }: {
+  entry?: Entry; entries: Entry[]; defaultType?: WatchType; homeAdd?: boolean; popupStyle?: boolean; onClose: () => void; onSave: (entry: Entry) => boolean;
 }) {
   const old = entry?.watch;
   const formId = useId();
@@ -603,9 +603,14 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
       {type === 'webtoon' && webtoonCover?.source === 'naver' && <NaverCoverCredit/>}
 </>;
 
+  const count = items.length + webtoonItems.length + readingItems.length;
+  const coverImage = reading ? readingCoverHidden ? '' : readingCoverPreview : watchPosterUrl(catalog?.posterPath);
+  const selectedCover = type === 'webtoon'
+    ? <WebtoonCandidateImage key={webtoonCover?.imageUrl} cover={webtoonCover} saved={Boolean(webtoonCover && old?.webtoonCover?.imageUrl === webtoonCover.imageUrl)}/>
+    : <Cover key={coverImage} type={type} title="" image={coverImage}/>;
+  const resultState = !count && <p className="watch-feedback" role="status">{busy ? '검색 중…' : message || '검색하면 여기에 표지가 표시돼요.'}</p>;
+
   if (homeAdd) {
-    const count = items.length + webtoonItems.length + readingItems.length;
-    const coverImage = reading ? readingCoverPreview : watchPosterUrl(catalog?.posterPath);
     const year = edition || catalog?.year;
     const metadata = [author || webtoonCatalog?.creator, publisher || readingPlatform || webtoonCatalog?.platform].filter(Boolean).join(' · ');
     const searchValue = book ? bookQuery : workQuery;
@@ -621,7 +626,7 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
       setDirect(value => !value);
       setError('');
     };
-    return <Dialog title="작품 추가" onClose={onClose} className="home-popup home-work-popup" backdropClassName="home-popup-backdrop" viewportAware focusField={false}>
+    return <Dialog title="작품 추가" onClose={onClose} className="home-popup home-work-popup work-popup-fixed" backdropClassName="home-popup-backdrop" viewportAware focusField={false}>
       <form id={formId} className="home-work-form" onSubmit={submit}>
         {typePicker}
         <div className="home-work-search">
@@ -638,14 +643,12 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
             }}/>
           <button type="button" className="button primary" disabled={busy || !searchValue.trim() || searchDisabled} onClick={() => void search()}>{busy ? '검색 중' : '검색'}</button>
         </div>
-        {message && <p className="watch-feedback" role="status">{message}</p>}
         {manual && isScreenType(type) && <a className="home-popup-text" target="_blank" rel="noreferrer"
           href={`https://www.themoviedb.org/search?${new URLSearchParams({query:searchValue.trim(),language:'ko-KR'})}`}>TMDB에서 검색 <ArrowUpRight size={13}/></a>}
         <div className="home-work-layout" data-selected={Boolean(title.trim())}>
           <aside className="home-work-poster" aria-label="선택한 표지">
             <strong>선택한 표지</strong>
-            {type === 'webtoon' ? <WebtoonCandidateImage key={webtoonCover?.imageUrl} cover={webtoonCover}/>
-              : <Cover key={coverImage} type={type} title="" image={coverImage}/>}
+            {selectedCover}
             {count > 0 && <button type="button" className="home-popup-text" onClick={showResults}>다른 표지 선택 <ChevronRight size={13}/></button>}
           </aside>
           <section className="home-work-results" ref={resultsRef} aria-label="표지 검색 결과" data-alternatives={count > 1 && Boolean(selectedResult)}>
@@ -656,7 +659,7 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
               </strong>}
               <button type="button" className="home-popup-text" aria-expanded={direct} onClick={openDirect}>직접 입력 <ChevronRight size={13}/></button>
             </div>
-            {readingResults}{mediaResults}
+            <div className="work-popup-result-space">{resultState}{readingResults}{mediaResults}</div>
           </section>
           <div className="home-work-selection">
             {(title.trim() || direct) && <div className="home-work-selection-heading">
@@ -672,7 +675,7 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
                 setReadingCover(undefined); setBookCoverSource(undefined); setReadingCoverHidden(true);
               }}>표지 제거</button>}
             </div>}
-            <HomeWorkRating rating={rating} onChange={setRating}/>
+            <PopupStarRating rating={rating} onChange={setRating}/>
             {statusPicker}
           </div>
         </div>
@@ -687,8 +690,9 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
     </Dialog>;
   }
 
-  return <Dialog title={entry ? '작품 수정' : book ? '도서 찾기' : reading ? `${watchTypes[type]} 추가` : '작품 추가'} onClose={onClose} className="watch-editor-dialog" focusField={false}>
-    <form onSubmit={submit}><div className="entry-form">
+  return <Dialog title={entry ? '작품 수정' : book ? '도서 찾기' : reading ? `${watchTypes[type]} 추가` : '작품 추가'} onClose={onClose} className={'watch-editor-dialog' + (popupStyle ? ' home-popup work-popup-fixed watch-popup-local' : '')}
+    backdropClassName={popupStyle ? 'home-popup-backdrop' : undefined} viewportAware={popupStyle} focusField={false}>
+    <form className={popupStyle ? 'watch-popup-form' : undefined} onSubmit={submit}><div className="entry-form">
       {typePicker}
       {book && <div className="watch-book-lookup">
         <label>검색 기준<select value={bookField} onChange={event => { clearSearch(); setBookField(event.target.value); }}>
@@ -710,11 +714,16 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
         <button type="button" className="button secondary" aria-label={busy ? '검색 중' : searchLabel}
           disabled={busy || !title.trim() || searchDisabled} onClick={() => void search()}><Search size={16} aria-hidden="true"/>{busy ? '검색 중' : '검색'}</button>
       </div>}
-      {book && message && <p className="watch-feedback" role="status">{message}</p>}
-      {readingResults}
+      {popupStyle ? <section className="watch-popup-search-space" aria-label="검색과 표지">
+        <aside className="watch-popup-preview" aria-label="선택한 표지"><strong>선택한 표지</strong>{selectedCover}</aside>
+        <div className="work-popup-result-space">{resultState}{readingResults}{mediaResults}</div>
+      </section> : <>
+        {book && message && <p className="watch-feedback" role="status">{message}</p>}
+        {readingResults}
+      </>}
       {book && <label>도서 제목<input required maxLength={200} value={title} onChange={event => setTitle(event.target.value)}/></label>}
       {((reading && !readingCoverHidden && readingCoverPreview) || (book && selectedResult && readingCoverHidden)) && <div className="watch-reading-cover">
-        <Cover key={readingCoverPreview} type={type} title="" image={readingCoverPreview}/>
+        {!popupStyle && <Cover key={readingCoverPreview} type={type} title="" image={readingCoverPreview}/>}
         <div><span>{readingCoverHidden ? '표지 없음' : '표지 미리보기'}</span>{bookCoverSource && <BookCoverCredit source={bookCoverSource}/>}</div>
         {!readingCoverHidden && <button type="button" className="text-button muted" onClick={() => {
           setReadingCover(undefined); setBookCoverSource(undefined); setReadingCoverHidden(true);
@@ -728,17 +737,17 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
         setReadingCoverHidden(false);
       }}>표지 다시 표시</button>}
       {readingFields}
-      {!book && message && <p className="watch-feedback" role="status">{message}</p>}
+      {!popupStyle && !book && message && <p className="watch-feedback" role="status">{message}</p>}
       {manual && isScreenType(type) && <a className="text-button blue" target="_blank" rel="noreferrer" href={`https://www.themoviedb.org/search?${new URLSearchParams({ query: title.trim(), language: 'ko-KR' })}`}>TMDB에서 검색<ArrowUpRight size={13}/></a>}
-      {mediaResults}
-      {type === 'webtoon' && !webtoonItems.length && (webtoonCatalog || webtoonCover) && <div className="webtoon-selected">
-        <WebtoonCandidateImage key={webtoonCover?.imageUrl} cover={webtoonCover} saved={old?.webtoonCover?.imageUrl === webtoonCover?.imageUrl}/>
+      {!popupStyle && mediaResults}
+      {type === 'webtoon' && (popupStyle || !webtoonItems.length) && (webtoonCatalog || webtoonCover) && <div className="webtoon-selected">
+        {!popupStyle && <WebtoonCandidateImage key={webtoonCover?.imageUrl} cover={webtoonCover} saved={old?.webtoonCover?.imageUrl === webtoonCover?.imageUrl}/>}
         <span className="webtoon-option-title"><strong>{webtoonCover?.source === 'naver' ? '네이버웹툰 공식 표지' : webtoonCatalog ? '만화규장각 연결됨' : '만화규장각 표지'}</strong>
           <small>{[webtoonCatalog?.platform, webtoonCatalog?.creator].filter(Boolean).join(' · ')}</small></span>
         <button type="button" className="text-button muted" onClick={unlinkWebtoon}>{webtoonCatalog ? '연결 해제' : '표지 제거'}</button>
       </div>}
       {statusPicker}
-      <WatchRating rating={rating} onChange={setRating}/>
+      {popupStyle ? <PopupStarRating rating={rating} onChange={setRating}/> : <WatchRating rating={rating} onChange={setRating}/>}
       {editorDetails}
       {error && <p role="alert" className="form-error">{error}</p>}
       {credits}
@@ -841,20 +850,38 @@ function WatchRating({ rating, onChange }: { rating?: number; onChange: (value: 
   </fieldset>;
 }
 
-function HomeWorkRating({ rating, onChange }: { rating?: number; onChange: (value?: number) => void }) {
-  return <fieldset className="home-work-rating">
+function PopupStarRating({ rating, onChange }: { rating?: number; onChange: (value?: number) => void }) {
+  const value = rating ?? 0;
+  const text = rating === undefined ? '미평가' : rating + '/5';
+  return <fieldset className="popup-star-rating">
     <legend>내 별점 <small>선택</small></legend>
-    <div>
-      {[1,2,3,4,5].map(value => <button type="button" key={value} aria-label={value + '점'} aria-pressed={value === rating}
-        onClick={() => onChange(rating === value ? undefined : value)}>
-        <Star size={21} fill={(rating ?? 0) >= value ? 'currentColor' : 'none'}/>
-        {rating === value - .5 && <StarHalf size={21} fill="currentColor" className="home-work-half-star"/>}
-      </button>)}
+    <div role="slider" tabIndex={0} aria-label="내 별점" aria-valuemin={0} aria-valuemax={5}
+      aria-valuenow={value} aria-valuetext={text} className="popup-star-slider"
+      onClick={event => {
+        const target = event.currentTarget;
+        const rect = target.getBoundingClientRect();
+        if (!rect.width) return;
+        const half = Math.floor((event.clientX - rect.left) * 10 / rect.width) + 1;
+        onChange(Math.min(10, Math.max(1, half)) / 2);
+        target.focus({preventScroll:true});
+      }}
+      onKeyDown={event => {
+        const key = event.key;
+        if (['Delete', 'Backspace'].includes(key)) onChange(undefined);
+        else if (key === 'Home') onChange(0);
+        else if (key === 'End') onChange(5);
+        else if (['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'].includes(key)) {
+          const step = ['ArrowUp', 'ArrowRight'].includes(key) ? .5 : -.5;
+          onChange(Math.max(0, Math.min(5, value + step)));
+        } else return;
+        event.preventDefault();
+      }}>
+      {[1,2,3,4,5].map(star => <span key={star} aria-hidden="true">
+        <Star size={22} fill={value >= star ? 'currentColor' : 'none'}/>
+        {value === star - .5 && <StarHalf size={22} fill="currentColor" className="popup-star-half"/>}
+      </span>)}
     </div>
-    <details><summary>세부 별점</summary>
-      <label>별점 <select value={rating ?? ''} onChange={event => onChange(event.target.value === '' ? undefined : Number(event.target.value))}>
-        <option value="">미평가</option>{ratingSteps.map(value => <option key={value} value={value}>{value.toFixed(1)}점</option>)}
-      </select></label>
-    </details>
+    <output aria-live="polite">{text}</output>
+    <button type="button" className="popup-rating-clear" disabled={rating === undefined} onClick={() => onChange(undefined)}>지우기</button>
   </fieldset>;
 }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { initial, validateData } from '../src/lib/store.ts';
 import { weatherCities } from '../src/lib/weather-cities.ts';
-import { forecastUrl, parseForecast } from '../src/lib/weather.ts';
+import { forecastPrecipitation, forecastUrl, parseForecast, sumHourlyRainForDay } from '../src/lib/weather.ts';
 
 test('Suwon is the default and new and previously saved cities are valid', () => {
   assert.equal(initial.preferences.city, 'suwon');
@@ -44,4 +44,22 @@ test('A partial response can show current weather and missing current weather is
   assert.deepEqual(forecast.hours, []);
   assert.deepEqual(forecast.days, []);
   assert.throws(() => parseForecast({ current: { time: '2026-11-17T23:45', temperature_2m: null } }));
+});
+
+test('Rain distinguishes probability, observed forecast amounts, zero, and missing values', () => {
+  assert.deepEqual(forecastPrecipitation({rain:0,rainAmount:4}), {unit:'%',value:0});
+  assert.deepEqual(forecastPrecipitation({rain:null,rainAmount:0}), {unit:'mm',value:0});
+  assert.deepEqual(forecastPrecipitation({rain:null,rainAmount:.4}), {unit:'mm',value:.4});
+  assert.equal(forecastPrecipitation({rain:null}), undefined);
+});
+
+test('A KST precipitation total needs all 24 unique, one-hour amounts for that day', () => {
+  const day='2026-12-04';
+  const complete=Array.from({length:24},(_,index)=>({time:day+'T'+String(index).padStart(2,'0')+':00',rainAmount:0}));
+  assert.equal(sumHourlyRainForDay(day,complete),0);
+  assert.equal(sumHourlyRainForDay(day,complete.map(point=>({...point,rainAmount:.2}))),4.8);
+  assert.equal(sumHourlyRainForDay(day,[...complete.slice(1),complete[1]]),null);
+  assert.equal(sumHourlyRainForDay(day,complete.slice(1)),null);
+  assert.equal(sumHourlyRainForDay(day,[{...complete[0],rainAmount:null},...complete.slice(1)]),null);
+  assert.equal(sumHourlyRainForDay(day,[{...complete[0],time:day+'T00:30'},...complete.slice(1)]),null);
 });

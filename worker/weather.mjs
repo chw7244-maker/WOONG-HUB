@@ -1,4 +1,4 @@
-import { forecastUrl, parseForecast } from '../src/lib/weather.ts';
+import { forecastUrl, parseForecast, sumHourlyRainForDay } from '../src/lib/weather.ts';
 import { weatherCities } from '../src/lib/weather-cities.ts';
 
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie' } });
@@ -24,7 +24,7 @@ function parseMetForecast(value) {
     return [{ time: new Date(date + 9 * 3600000).toISOString().slice(0, 16), temperature: fields.air_temperature,
       wind: Number.isFinite(fields.wind_speed) ? Math.round(fields.wind_speed * 3.6) : null,
       feelsLike: finite(fields.apparent_air_temperature), code: weatherCode(symbol), night: !!symbol?.endsWith('_night'),
-      rain: finite(next?.details?.probability_of_precipitation), rainAmount: finite(row.data.next_1_hours?.details?.precipitation_amount) }];
+      rain: finite(row.data.next_1_hours?.details?.probability_of_precipitation), rainAmount: finite(row.data.next_1_hours?.details?.precipitation_amount) }];
   });
   const first = samples[0];
   if (!first) throw new Error('empty_forecast');
@@ -38,7 +38,8 @@ function parseMetForecast(value) {
     const readings = points.map(point => point.temperature);
     const rain = points.flatMap(point => point.rain === null ? [] : [point.rain]);
     const noon = points.find(point => point.time.slice(11) >= '12:00') ?? points.at(-1);
-    return { time, low: Math.min(...readings), high: Math.max(...readings), code: noon?.code ?? null, rain: rain.length ? Math.max(...rain) : null };
+    return { time, low: Math.min(...readings), high: Math.max(...readings), code: noon?.code ?? null,
+      rain: rain.length ? Math.max(...rain) : null, rainAmount: sumHourlyRainForDay(time, points) };
   });
   const { rain, rainAmount, ...current } = first;
   const hours = samples.slice(0, 24).map(({ time, temperature, code, night, rain, rainAmount }) => ({ time, temperature, code, night, rain, rainAmount }));

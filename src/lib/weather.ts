@@ -80,3 +80,22 @@ export function parseForecast(value: unknown) {
 }
 
 export type Forecast = ReturnType<typeof parseForecast>;
+
+export type Precipitation = { unit: '%' | 'mm'; value: number };
+
+export function forecastPrecipitation(sample: { rain?: number | null; rainAmount?: number | null } | null | undefined): Precipitation | undefined {
+  if (typeof sample?.rain === 'number' && Number.isFinite(sample.rain)) return { unit: '%', value: sample.rain };
+  if (typeof sample?.rainAmount === 'number' && Number.isFinite(sample.rainAmount)) return { unit: 'mm', value: sample.rainAmount };
+}
+
+export function sumHourlyRainForDay(day: string, hours: { time: string; rainAmount?: number | null }[]) {
+  const local = hours.filter(point => point.time.slice(0, 10) === day && /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):00$/.test(point.time));
+  if (local.length !== 24 || new Set(local.map(point => point.time)).size !== 24) return null;
+  let total = 0;
+  for (const point of local) {
+    const amount = finite(point.rainAmount);
+    if (amount === null || amount < 0) return null;
+    total += amount;
+  }
+  return Math.round(total * 1000) / 1000;
+}

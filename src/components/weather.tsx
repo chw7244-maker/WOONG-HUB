@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useId, useState } from 'react';
-import { Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudMoon, CloudRain, CloudSun, Droplets, MapPin, Moon, RefreshCw, Snowflake, Sun, Wind, X } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudMoon, CloudRain, CloudSun, ChevronDown, Droplets, MapPin, Moon, RefreshCw, Snowflake, Sun, Wind, X } from 'lucide-react';
 import Dialog from './dialog';
 import { weatherRegions } from '@/lib/weather-cities';
-import { forecastUrl, parseForecast, type Forecast } from '@/lib/weather';
+import { forecastPrecipitation, forecastUrl, parseForecast, type Forecast, type Precipitation } from '@/lib/weather';
 
 export function WeatherCitySelect({ id, city, onChange }: {
   id: string; city: string; onChange: (city: string) => void;
@@ -101,7 +101,11 @@ function DailyForecast({ forecast }: { forecast: Forecast }) {
   </ol>;
 }
 
-export type WeatherForecast = Omit<Forecast,'hours'> & { hours: (Forecast['hours'][number] & { rainAmount?: number | null; wind?: number | null })[]; source?: 'met-norway' };
+export type WeatherForecast = Omit<Forecast,'hours' | 'days'> & {
+  hours: (Forecast['hours'][number] & { rainAmount?: number | null; wind?: number | null })[];
+  days: (Forecast['days'][number] & { rainAmount?: number | null })[];
+  source?: 'met-norway';
+};
 type RequestResult = { city: string; retry: number; forecast: WeatherForecast | null };
 export type ForecastState = { settled: boolean; weather: WeatherForecast | null; retry: () => void };
 
@@ -234,7 +238,13 @@ const hourText = (time: string) => Number(time.slice(11, 13)) + '시';
 function HomeWeatherDialog({ city, onCityChange, state, onClose }: {
   city: string; onCityChange: (city: string) => void; state: ForecastState; onClose: () => void;
 }) {
-  const cityId = useId();
+  const [choosingCity, setChoosingCity] = useState(false);
+  const cityTrigger = useRef<HTMLButtonElement>(null);
+  const cityLabel = weatherCitiesForPicker.find(item => item.id === city)?.label ?? city;
+  function closeCities() {
+    setChoosingCity(false);
+    cityTrigger.current?.focus({preventScroll:true});
+  }
   const [period, setPeriod] = useState<'hourly' | 'daily'>('hourly');
   const [metric, setMetric] = useState<Metric>('temperature');
   const { settled, weather, retry } = state;
@@ -272,23 +282,30 @@ function HomeWeatherDialog({ city, onCityChange, state, onClose }: {
   const remaining = weather?.hours.filter(hour => hour.time > weather.current.time && hour.time.slice(0, 10) === issued?.slice(0, 10)) ?? [];
   const last = remaining.slice(0, 8).map(hour => ({ time: hour.time, value: hour.temperature }))
     .filter((hour): hour is { time: string; value: number } => finite(hour.value)).at(-1);
-  const nextRain = remaining.find(hour => (finite(hour.rain) && hour.rain >= 40) ||
-    (finite(hour.rainAmount) && hour.rainAmount >= .1));
+  const nextRain = remaining.find(hour => {
+    const rain = forecastPrecipitation(hour);
+    return rain && rain.value >= (rain.unit === '%' ? 40 : .1);
+  });
   const difference = last && current ? Math.round(last.value) - Math.round(current.temperature) : 0;
   const headline = nextRain ? hourText(nextRain.time) + '에 강수 가능성이 있어요'
     : last && difference ? hourText(last.time) + '에 ' + degrees(last.value) + '까지 ' + (difference < 0 ? '내려가요' : '올라가요')
     : label;
 
   return <Dialog title="날씨 예보" backdropClassName="home-popup-backdrop" className="home-popup home-weather-popup"
-    onClose={onClose} viewportAware focusField={false} header={
+    onClose={choosingCity ? closeCities : onClose} viewportAware focusField={false} header={
       <div className="dialog-heading home-popup-heading">
-        <label className="home-popup-visually-hidden" htmlFor={cityId}>날씨 지역</label>
-        <WeatherCitySelect id={cityId} city={city} onChange={value => { setWindResult(undefined); onCityChange(value); }}/>
+        <button type="button" className="home-weather-city-trigger" ref={cityTrigger} aria-expanded={choosingCity}
+          aria-label={cityLabel + ', 날씨 지역 선택'} onClick={() => choosingCity ? closeCities() : setChoosingCity(true)}>
+          {cityLabel} <ChevronDown size={16}/>
+        </button>
         <button className="home-popup-close" type="button" onClick={onClose} aria-label="창 닫기"><X size={22}/></button>
       </div>
     }>
     <div className="home-weather-content">
-      {!settled ? <p className="home-popup-message" role="status">날씨를 불러오는 중</p>
+      {choosingCity ? <HomeWeatherCityPicker city={city} onCancel={closeCities} onApply={value => {
+        if (value !== city) { setWindResult(undefined); onCityChange(value); }
+        closeCities();
+      }}/> : !settled ? <p className="home-popup-message" role="status">날씨를 불러오는 중</p>
         : !current || !weather ? <div className="home-popup-message" role="status">
           <p>날씨를 불러오지 못했어요</p>
           <button type="button" className="button secondary" onClick={() => { setWindResult(undefined); retry(); }}><RefreshCw size={15}/>다시 시도</button>
@@ -308,11 +325,11 @@ function HomeWeatherDialog({ city, onCityChange, state, onClose }: {
           </div>
           {period === 'hourly' ? <>
             <div className="home-weather-metrics" role="group" aria-label="시간별 지표">
-              {(Object.keys(metrics) as Metric[]).map(key => <button type="button" key={key} aria-label={key === 'rain' ? '강수 확률' : metrics[key]}
+              {(Object.keys(metrics) as Metric[]).map(key => <button type="button" key={key} aria-label={metrics[key]}
                 aria-pressed={metric === key} onClick={() => setMetric(key)}>{metrics[key]}</button>)}
             </div>
             <HomeHourlyGraph weather={weather} metric={metric} windValues={windValues} loading={needWind && !windValues}/>
-          </> : weather.days.length ? <DailyForecast forecast={weather}/> : <p className="home-popup-message">일별 예보를 받지 못했어요.</p>}
+          </> : weather.days.length ? <HomeWeatherDays forecast={weather}/> : <p className="home-popup-message">일별 예보를 받지 못했어요.</p>}
           <a className="home-weather-source" href={weather.source === 'met-norway' ? 'https://www.met.no/en' : 'https://open-meteo.com/'} target="_blank" rel="noreferrer">
             {weather.source === 'met-norway' ? 'MET Norway' : 'Open-Meteo'} · {current.time.slice(11, 16)} KST 기준
           </a>
@@ -324,7 +341,6 @@ function HomeWeatherDialog({ city, onCityChange, state, onClose }: {
 function HomeHourlyGraph({ weather, metric, windValues, loading }: {
   weather: WeatherForecast; metric: Metric; windValues?: Map<string, number>; loading: boolean;
 }) {
-  const area = useId();
   const { current } = weather;
   const future = weather.hours.filter(hour => hour.time > current.time);
   const sameDay = future.filter(hour => hour.time.slice(0, 10) === current.time.slice(0, 10));
@@ -332,14 +348,40 @@ function HomeHourlyGraph({ weather, metric, windValues, loading }: {
   const count = Math.min(4, window.length);
   const indices = Array.from({ length: count }, (_, index) => count === 1 ? 0 : Math.round(index * (window.length - 1) / (count - 1)));
   const currentHour = weather.hours.find(hour => hour.time.slice(0, 13) === current.time.slice(0, 13));
-  const now = metric === 'temperature' ? current.temperature : metric === 'wind' ? current.wind : currentHour?.rain;
-  const points = [{ time: '지금', value: now }, ...indices.map(index => {
-    const hour = window[index];
-    return { time: (hour.time.slice(0, 10) === current.time.slice(0, 10) ? '' : '내일 ') + hourText(hour.time),
-      value: metric === 'wind' ? hour.wind ?? windValues?.get(hour.time) : hour[metric] };
+  const now = metric === 'temperature' ? current.temperature : current.wind;
+  const timePoints = [{ time: '지금', sample: currentHour }, ...indices.map(index => {
+    const sample = window[index];
+    return { time: (sample.time.slice(0, 10) === current.time.slice(0, 10) ? '' : '내일 ') + hourText(sample.time), sample };
   })];
-  const available = points.flatMap(({ value }) => finite(value) ? [value] : []);
-  if (!available.length) return <p className="home-popup-message" role="status">{loading ? '시간별 바람을 불러오는 중' : '이 지표를 받은 시간이 없어요.'}</p>;
+  if (metric === 'rain') {
+    const precipitation = timePoints.map(point => ({ time: point.time, rain: forecastPrecipitation(point.sample) }));
+    const units = (['%', 'mm'] as const).filter(unit => precipitation.some(point => point.rain?.unit === unit));
+    if (!units.length) return <p className="home-popup-message" role="status">강수 정보 없음</p>;
+    return <>{units.map(unit => <HomeForecastPlot key={unit}
+      label={unit === '%' ? '강수 확률' : '예상 강수량'} unit={unit} showHeading
+      points={precipitation.map(point => ({ time: point.time, value: point.rain?.unit === unit ? point.rain.value : undefined,
+        missing: point.rain ? (point.rain.unit === '%' ? '강수 확률로 표시' : '예상 강수량으로 표시') : '강수 정보 없음' }))}/>)}</>;
+  }
+  const points = timePoints.map(({time,sample},index) => ({time, value: index === 0 ? now
+    : metric === 'wind' ? sample?.wind ?? (sample && windValues?.get(sample.time)) : sample?.temperature}));
+  if (!points.some(point => finite(point.value))) return <p className="home-popup-message" role="status">
+    {loading ? '시간별 바람을 불러오는 중' : '이 지표를 받은 시간이 없어요.'}</p>;
+  return <><HomeForecastPlot points={points} label={metrics[metric]} unit={metric === 'temperature' ? '°' : 'km/h'}/>
+    {metric === 'wind' && points.slice(1).every(point => !finite(point.value)) && <p className="home-weather-graph-note" role="status">
+      {loading ? '시간별 바람을 불러오는 중' : '시간별 바람을 받지 못해 현재 값만 표시해요.'}</p>}
+  </>;
+}
+
+const rainNumber = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 });
+const rainText = (rain: Precipitation | undefined) => rain
+  ? rainNumber.format(rain.value) + (rain.unit === '%' ? '%' : ' mm') : '강수 정보 없음';
+
+function HomeForecastPlot({ points, label, unit, showHeading }: {
+  points: { time: string; value?: number | null; missing?: string }[];
+  label: string; unit: string; showHeading?: boolean;
+}) {
+  const area = useId();
+  const available = points.flatMap(point => finite(point.value) ? [point.value] : []);
   const low = Math.min(...available), high = Math.max(...available);
   const step = (index: number) => points.length === 1 ? 50 : 4 + index * 92 / (points.length - 1);
   const plotted = points.map(({ value }, index) => finite(value) ? {
@@ -352,8 +394,9 @@ function HomeHourlyGraph({ weather, metric, windValues, loading }: {
     else if (run.length) { runs.push(run); run = []; }
   }
   const text = (value: number | null | undefined) => !finite(value) ? '–' :
-    Math.round(value) + (metric === 'temperature' ? '°' : metric === 'rain' ? '%' : ' km/h');
-  return <div className="home-weather-graph" role="figure" aria-label={'시간별 ' + (metric === 'rain' ? '강수 확률' : metrics[metric])}>
+    (unit === 'mm' ? rainNumber.format(value) : Math.round(value)) + (unit === '°' || unit === '%' ? unit : ' ' + unit);
+  return <div className="home-weather-graph" role="figure" aria-label={'시간별 ' + label}>
+    {showHeading && <h4>{label} ({unit})</h4>}
     <div className="home-weather-graph-plot">
       <svg viewBox="0 0 400 112" preserveAspectRatio="none" aria-hidden="true">
         <defs><linearGradient id={area} x2="0" y2="1"><stop stopColor="currentColor" stopOpacity=".24"/><stop offset="1" stopColor="currentColor" stopOpacity="0"/></linearGradient></defs>
@@ -365,13 +408,76 @@ function HomeHourlyGraph({ weather, metric, windValues, loading }: {
       </svg>
       {points.map((point, index) => <div key={index} className="home-weather-graph-point"
         style={{ left: step(index) + '%', top: (plotted[index]?.y ?? 100) / 112 * 100 + '%' }}>
-        <span className="home-popup-visually-hidden">{point.time} </span><strong>{text(point.value)}</strong>
+        <span className="home-popup-visually-hidden">{point.time} {!finite(point.value) && point.missing}</span>
+        {(finite(point.value) || !point.missing || point.missing === '강수 정보 없음') &&
+          <strong aria-hidden={!finite(point.value) && Boolean(point.missing)}>{text(point.value)}</strong>}
         {plotted[index] && <i aria-hidden="true"/>}
       </div>)}
     </div>
     <div className="home-weather-graph-times" aria-hidden="true">{points.map((point, index) =>
       <span key={index} style={{ left: step(index) + '%' }}>{point.time}</span>)}</div>
-    {metric === 'wind' && points.slice(1).every(point => !finite(point.value)) && <p className="home-weather-graph-note" role="status">
-      {loading ? '시간별 바람을 불러오는 중' : '시간별 바람을 받지 못해 현재 값만 표시해요.'}</p>}
+    {showHeading && points.some(point => point.missing === '강수 정보 없음') && <p className="home-weather-graph-note">– 강수 정보 없음</p>}
   </div>;
+}
+
+function HomeWeatherDays({ forecast }: { forecast: WeatherForecast }) {
+  const today = forecast.current.time.slice(0, 10);
+  return <table className="home-weather-days">
+    <caption className="home-popup-visually-hidden">일별 예보</caption>
+    <thead><tr><th scope="col">날짜</th><th scope="col">날씨</th><th scope="col">최고 / 최저</th><th scope="col">강수</th></tr></thead>
+    <tbody>{forecast.days.map(day => {
+      const rain = forecastPrecipitation(day);
+      return <tr key={day.time} data-today={day.time === today}>
+        <th scope="row"><time dateTime={day.time}>{day.time === today ? '오늘' : dateLabel(day.time)}</time></th>
+        <td><WeatherCondition code={day.code}/></td>
+        <td><strong>{degrees(day.high)}</strong><span> / {degrees(day.low)}</span></td>
+        <td>{rainText(rain)}<span className="home-popup-visually-hidden">{rain?.unit === '%' ? ' 강수 확률' : rain ? ' 예상 강수량' : ''}</span></td>
+      </tr>;
+    })}</tbody>
+  </table>;
+}
+
+const weatherCitiesForPicker = weatherRegions.flatMap(region => Object.entries(region.cities)
+  .map(([id, {label}]) => ({ id, label, region: region.label })));
+
+function HomeWeatherCityPicker({ city, onApply, onCancel }: {
+  city: string; onApply: (city: string) => void; onCancel: () => void;
+}) {
+  const queryId = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const [query, setQuery] = useState('');
+  const [selected, setSelected] = useState(city);
+  const matches = weatherCitiesForPicker.filter(item => (item.label + ' ' + item.region).includes(query.trim()));
+  useEffect(() => { input.current?.focus({preventScroll:true}); }, []);
+
+  function focusCity(index: number) {
+    const choices = list.current?.querySelectorAll<HTMLButtonElement>('button');
+    if (!choices?.length) return;
+    choices[Math.min(choices.length - 1, Math.max(0, index))]?.focus();
+  }
+
+  return <section className="home-weather-city-picker" aria-label="날씨 지역 목록">
+    <label htmlFor={queryId}>지역 검색</label>
+    <input id={queryId} type="search" ref={input} value={query} onChange={event => setQuery(event.target.value)}
+      placeholder="도시 또는 지역 이름" onKeyDown={event => {
+        if ((event.key === 'ArrowDown' || event.key === 'Enter') && !event.nativeEvent.isComposing) {
+          event.preventDefault(); focusCity(0);
+        }
+      }}/>
+    <div className="home-weather-city-list" ref={list} role="group" aria-label="지역 검색 결과">
+      {matches.length ? matches.map((item,index) => <button key={item.id} type="button" aria-pressed={selected === item.id}
+        data-current={item.id === city} onClick={() => setSelected(item.id)} onKeyDown={event => {
+          if (!['ArrowDown','ArrowUp','Home','End'].includes(event.key)) return;
+          event.preventDefault();
+          focusCity(event.key === 'Home' ? 0 : event.key === 'End' ? matches.length - 1 : index + (event.key === 'ArrowDown' ? 1 : -1));
+        }}>
+          <strong>{item.label}</strong><small>{item.region}</small>{item.id === city && <span>현재 지역</span>}
+        </button>) : <p role="status">검색한 지역이 없어요.</p>}
+    </div>
+    <div className="home-event-picker-actions">
+      <button type="button" className="button secondary" onClick={onCancel}>취소</button>
+      <button type="button" className="button primary" onClick={() => onApply(selected)}>지역 적용</button>
+    </div>
+  </section>;
 }

@@ -350,4 +350,23 @@ test('weather fallback labels MET Norway data and keeps KST and rainfall units d
   assert.equal(forecast.current.wind, 18);
   assert.equal(forecast.hours[0].rainAmount, 0.4);
   assert.equal(forecast.hours[0].rain, null);
+  assert.equal(forecast.days[0].rainAmount, null);
+});
+
+test('MET daily amounts aggregate only complete KST days without borrowing six-hour amounts', async () => {
+  const day=Date.parse('2026-12-04T00:00:00+09:00');
+  const rows=Array.from({length:48},(_,index)=>({
+    time:new Date(day+index*3600000).toISOString(),
+    data:{instant:{details:{air_temperature:2}},
+      next_6_hours:{details:{precipitation_amount:12,probability_of_precipitation:50}},
+      ...(index!==24 && {next_1_hours:{details:{precipitation_amount:0}}}),
+    },
+  }));
+  const fetcher=async url=>new URL(url).hostname==='api.open-meteo.com'
+    ? new Response('',{status:429}) : Response.json({properties:{timeseries:rows}});
+  const response=await handleWeather(request('/api/weather?city=suwon'),null,{fetcher});
+  const forecast=await response.json();
+  assert.deepEqual(forecast.days.map(date=>[date.time,date.rain,date.rainAmount]),[
+    ['2026-12-04',null,0],['2026-12-05',null,null],
+  ]);
 });

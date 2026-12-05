@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, Ellipsis, Plus, Search } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Image, Plus, Search, Star, X } from 'lucide-react';
 import { matchesSearch, searchTerms } from '@/lib/search';
 import { watchRatingSteps, watchStatuses, type WatchEntry, type WatchStatus } from '@/lib/watch';
 import { webtoonEntryPlatform } from '@/lib/webtoon';
@@ -27,7 +27,6 @@ export default function WebtoonLibrary({ entries, cover, onBack, onAdd, onEdit, 
   const [status, setStatus] = useState<WatchStatus | 'all'>('all');
   const [rating, setRating] = useState('all');
   const [coversOpen, setCoversOpen] = useState(false);
-  const moreButton = useRef<HTMLElement>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -50,45 +49,24 @@ export default function WebtoonLibrary({ entries, cover, onBack, onAdd, onEdit, 
 
   return <section className="webtoon-library" aria-labelledby="webtoon-library-title">
     <header className="webtoon-library-heading">
-      <div>
-        <button type="button" className="webtoon-library-back" onClick={onBack}>
-          <ChevronLeft size={15} aria-hidden="true"/>작품 보관함
-        </button>
-        <div className="webtoon-library-title-row">
-          <h1 id="webtoon-library-title">웹툰</h1>
-          <button type="button" className="button primary webtoon-library-add" aria-haspopup="dialog"
-            onClick={event => {
-              event.currentTarget.focus({ preventScroll: true });
-              onAdd();
-            }}><Plus size={16} aria-hidden="true"/>작품 추가</button>
-        </div>
-      </div>
-      <div className="webtoon-library-tools">
-        <label className="watch-library-search">
-          <Search size={17} aria-hidden="true"/>
-          <input ref={search} type="search" aria-label="내 웹툰 제목 검색" placeholder="내 웹툰 제목 검색"
-            value={query} onChange={event => setQuery(event.target.value)}/>
-        </label>
-        <details className="webtoon-library-more"
-          onBlur={event => {
-            if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
-          }}
-          onKeyDown={event => {
-            if (event.key !== 'Escape' || !event.currentTarget.open) return;
-            event.preventDefault();
-            event.currentTarget.open = false;
-            moreButton.current?.focus({ preventScroll: true });
-          }}>
-          <summary ref={moreButton} aria-label="웹툰 더보기"><Ellipsis size={19} aria-hidden="true"/></summary>
-          <div>
-            <button type="button" aria-haspopup="dialog" onClick={event => {
-              const menu = event.currentTarget.closest('details');
-              moreButton.current?.focus({ preventScroll: true });
-              if (menu) menu.open = false;
-              setCoversOpen(true);
-            }}>표지 찾기</button>
-          </div>
-        </details>
+      <button type="button" className="webtoon-library-back" onClick={onBack}>
+        <ChevronLeft size={15} aria-hidden="true"/>작품 보관함
+      </button>
+      <h1 id="webtoon-library-title">웹툰</h1>
+      <label className="watch-library-search">
+        <Search size={17} aria-hidden="true"/>
+        <input ref={search} type="search" aria-label="내 웹툰 제목 검색" placeholder="내 웹툰 제목 검색"
+          value={query} onChange={event => setQuery(event.target.value)}/>
+      </label>
+      <div className="webtoon-library-actions">
+        <button type="button" className="webtoon-library-find-cover" aria-haspopup="dialog" onClick={event => {
+          event.currentTarget.focus({ preventScroll: true });
+          setCoversOpen(true);
+        }}><Image size={16} aria-hidden="true"/>표지 찾기</button>
+        <button type="button" className="webtoon-library-add" aria-haspopup="dialog" onClick={event => {
+          event.currentTarget.focus({ preventScroll: true });
+          onAdd();
+        }}><Plus size={16} aria-hidden="true"/>작품 추가</button>
       </div>
     </header>
 
@@ -98,11 +76,7 @@ export default function WebtoonLibrary({ entries, cover, onBack, onAdd, onEdit, 
           onClick={() => setStatus(value)}>{statusLabels[value]}</button>)}
       </div>
       <p className="webtoon-library-count">{orderLabel}<span role="status">{visible.length}편</span></p>
-      <select className="webtoon-rating-filter" aria-label="별점" value={rating} onChange={event => setRating(event.target.value)}>
-        <option value="all">별점 전체</option>
-        {watchRatingSteps.slice().reverse().map(value => <option key={value} value={value}>{value.toFixed(1)}점</option>)}
-        <option value="unrated">미평가</option>
-      </select>
+      <WebtoonRatingFilter value={rating} onChange={setRating}/>
     </div>
 
     {visible.length ? <ul className="webtoon-library-grid">
@@ -124,6 +98,86 @@ export default function WebtoonLibrary({ entries, cover, onBack, onAdd, onEdit, 
     {selectedIndex >= 0 && <WebtoonSlide items={visible} index={selectedIndex} cover={cover}
       onSelect={index => setSelectedId(visible[index].id)} onClose={() => setSelectedId(null)} onEdit={onEdit}/>}
   </section>;
+}
+
+const filterRatingLabel = (value: string) => value === 'all' ? '별점 전체' : value === 'unrated' ? '미평가' : `${Number(value).toFixed(1)}점`;
+const filterRatings = [...watchRatingSteps.map(String).reverse(), 'unrated'];
+
+function WebtoonRatingFilter({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const id = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const selected = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+
+  function placePanel() {
+    const button = trigger.current?.getBoundingClientRect();
+    const element = dialog.current;
+    if (!button || !element) return;
+    element.style.setProperty('--rating-anchor-top', `${button.bottom + 8}px`);
+    element.style.setProperty('--rating-anchor-right', `${document.documentElement.clientWidth - button.right}px`);
+  }
+
+  useEffect(() => {
+    if (!open) return;
+    window.addEventListener('resize', placePanel);
+    window.addEventListener('scroll', placePanel, { passive: true });
+    return () => {
+      window.removeEventListener('resize', placePanel);
+      window.removeEventListener('scroll', placePanel);
+    };
+  }, [open]);
+
+  function show() {
+    const element = dialog.current;
+    if (!element || element.open) return;
+    trigger.current?.focus({ preventScroll: true });
+    placePanel();
+    element.showModal();
+    setOpen(true);
+    selected.current?.focus({ preventScroll: true });
+  }
+
+  function close() {
+    dialog.current?.close();
+    setOpen(false);
+    trigger.current?.focus({ preventScroll: true });
+  }
+
+  function option(optionValue: string) {
+    const active = value === optionValue;
+    return <button key={optionValue} ref={active ? selected : undefined} type="button" aria-pressed={active}
+      onClick={() => {
+        onChange(optionValue);
+        close();
+      }}>
+      {filterRatingLabel(optionValue)}{active && <Check size={15} aria-hidden="true"/>}
+    </button>;
+  }
+
+  return <>
+    <button ref={trigger} className="webtoon-rating-filter" type="button" aria-haspopup="dialog" aria-expanded={open}
+      aria-controls={id} onClick={show}>
+      <Star size={16} aria-hidden="true"/>{filterRatingLabel(value)}<ChevronDown size={14} aria-hidden="true"/>
+    </button>
+    <dialog ref={dialog} id={id} className="webtoon-rating-dialog" aria-labelledby={`${id}-title`}
+      onClick={event => { if (event.target === event.currentTarget) close(); }}
+      onCancel={event => { event.preventDefault(); close(); }}>
+      <div className="webtoon-rating-panel">
+        <header>
+          <h2 id={`${id}-title`}>별점 필터</h2>
+          <p>원하는 점수의 작품만 모아봐</p>
+          <button type="button" className="webtoon-rating-close-icon" aria-label="닫기" onClick={close}><X size={16} aria-hidden="true"/></button>
+        </header>
+        <div className="webtoon-rating-all">{option('all')}</div>
+        <div className="webtoon-rating-options">{filterRatings.map(option)}</div>
+        <footer className="webtoon-rating-footer">
+          <span>선택하면 바로 필터링</span>
+          <button type="button" onClick={close}>닫기</button>
+        </footer>
+      </div>
+    </dialog>
+  </>;
 }
 
 function WebtoonSlide({ items, index, cover, onSelect, onClose, onEdit }: {

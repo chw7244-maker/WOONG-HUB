@@ -251,6 +251,9 @@
   margin: 8px 0 0;
   list-style: none;
 }
+.watch-editor-results > ul[data-mouse-scroll] { user-select: none; }
+.watch-editor-results > ul[data-mouse-scroll], .watch-editor-results > ul[data-mouse-scroll] .watch-candidate { cursor: grab; }
+.watch-editor-results > ul[data-mouse-dragging], .watch-editor-results > ul[data-mouse-dragging] .watch-candidate { cursor: grabbing; }
 .watch-editor-results li { flex: 0 0 min(196px, calc((100% - 12px) / 2)); min-width: 0; }
 .watch-candidate {
   position: relative;

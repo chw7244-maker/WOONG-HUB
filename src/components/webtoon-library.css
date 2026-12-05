@@ -160,7 +160,11 @@
   background: transparent;
   box-shadow: none;
 }
-.webtoon-library .watch-cover { aspect-ratio: 10 / 13; }
+.webtoon-library-tile > .watch-cover {
+  aspect-ratio: 10 / 13;
+  overflow: hidden;
+  border-radius: 8px;
+}
 .webtoon-slideshow .watch-cover { aspect-ratio: 2 / 3; overflow: visible; }
 .webtoon-library .watch-cover img, .webtoon-slideshow .watch-cover img {
   position: absolute;
@@ -169,6 +173,7 @@
   height: 100%;
   object-fit: contain;
 }
+.webtoon-library-tile > .watch-cover img { object-fit: cover; }
 .webtoon-cover-empty {
   display: grid;
   justify-items: center;
@@ -376,25 +381,43 @@
   .webtoon-slide-cover[data-offset="-1"] { --shift: -56%; --scale: .65; }
   .webtoon-slide-cover[data-offset="1"] { --shift: 56%; --scale: .65; }
   .webtoon-slide-info {
+    grid-template-columns: minmax(0, 1fr);
     min-height: 0;
     margin: 18px 20px 0;
     padding: 20px 0 0;
     border-inline-start: 0;
     border-top: 1px solid #39564b;
   }
-  .webtoon-slide-title-row h2 { font-size: 24px; }
+  .webtoon-slide-title-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .webtoon-slide-title-row h2 {
+    display: -webkit-box;
+    min-width: 0;
+    height: 2.4em;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: 24px;
+  }
+  .webtoon-slide-rating, .webtoon-slide-metadata dd {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .webtoon-slide-rating { margin-top: 3px; font-size: 14px; }
   .webtoon-slide-metadata {
     display: flex;
-    flex-wrap: wrap;
-    gap: 3px 6px;
+    gap: 6px;
     margin-top: 6px;
     padding-top: 0;
     border: 0;
     color: var(--slide-muted);
     font-size: 13px;
   }
-  .webtoon-slide-metadata div { display: flex; gap: 6px; }
+  .webtoon-slide-metadata div { display: flex; min-width: 0; gap: 6px; }
   .webtoon-slide-metadata div + div::before { content: '·'; }
   .webtoon-slide-metadata dt { position: absolute; clip-path: inset(50%); }
   .webtoon-slide-kind, .webtoon-slide-note, .webtoon-slide-key-hint { display: none; }

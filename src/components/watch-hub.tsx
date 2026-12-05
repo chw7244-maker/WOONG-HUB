@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useId, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type DragEvent, type FormEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { ArrowUpRight, BookMarked, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, Clapperboard, Feather, Pencil, Plus, Search, Star, StarHalf, Trash2, Tv } from 'lucide-react';
 import { isCalendarDay } from '@/lib/calendar';
 import { koreanDate, safeUrl, type Entry } from '@/lib/store';
@@ -626,7 +626,7 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
           }}>{watchTypes[value]}</button>)}
         </div>
       </fieldset>);
-  const readingResults = <>      {readingItems.length > 0 && <WatchSearchResults source={novel ? '웹소설' : '국립중앙도서관'} count={readingItems.length}>
+  const readingResults = <>      {readingItems.length > 0 && <WatchSearchResults source={novel ? '웹소설' : '국립중앙도서관'} count={readingItems.length} mouseScroll={book && popupStyle && !homeAdd}>
         {readingItems.map((item, index) => <li key={JSON.stringify([index, item.isbn, item.title, item.thumbnail])}>
           {book ? <BookCandidate item={item} compact={homeAdd} selected={item === selectedResult} onSelect={cover => selectReading(item, cover)}/>
             : <WatchCandidate title={item.title} info={[item.author, item.platform].filter(Boolean).join(' · ')}
@@ -923,10 +923,72 @@ function BookCandidate({ item, selected, onSelect, compact = false }: {
   </div>;
 }
 
-function WatchSearchResults({ source, count, children }: { source: string; count: number; children: ReactNode }) {
+function WatchSearchResults({ source, count, children, mouseScroll = false }: {
+  source: string; count: number; children: ReactNode; mouseScroll?: boolean;
+}) {
+  const rail = useRef<HTMLUListElement>(null);
+  const drag = useRef<{ id: number; x: number; y: number; left: number; active: boolean } | null>(null);
+  const suppressClick = useRef(false);
+  const [canDrag, setCanDrag] = useState(false);
+
+  useEffect(() => {
+    const list = rail.current;
+    if (!mouseScroll || !list) return;
+    const desktop = window.matchMedia('(min-width: 761px) and (any-pointer: fine)');
+    const update = () => setCanDrag(desktop.matches && list.scrollWidth > list.clientWidth + 1);
+    const resize = new ResizeObserver(update);
+    resize.observe(list);
+    desktop.addEventListener('change', update);
+    update();
+    return () => { resize.disconnect(); desktop.removeEventListener('change', update); };
+  }, [mouseScroll, count]);
+
+  function startDrag(event: PointerEvent<HTMLUListElement>) {
+    if (!event.isPrimary || event.button !== 0) return;
+    suppressClick.current = false;
+    if (!canDrag || event.pointerType !== 'mouse') return;
+    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, left: event.currentTarget.scrollLeft, active: false };
+  }
+
+  function moveDrag(event: PointerEvent<HTMLUListElement>) {
+    const start = drag.current;
+    if (!start || event.pointerId !== start.id) return;
+    if (!(event.buttons & 1)) { stopDrag(event); return; }
+    const dx = event.clientX - start.x;
+    if (!start.active) {
+      if (Math.abs(dx) < 6 || Math.abs(dx) <= Math.abs(event.clientY - start.y)) return;
+      start.active = true;
+      suppressClick.current = true;
+      event.currentTarget.setPointerCapture(event.pointerId);
+      event.currentTarget.dataset.mouseDragging = '';
+    }
+    event.currentTarget.scrollLeft = start.left - dx;
+  }
+
+  function stopDrag(event: PointerEvent<HTMLUListElement>) {
+    if (drag.current?.id !== event.pointerId) return;
+    drag.current = null;
+    delete event.currentTarget.dataset.mouseDragging;
+  }
+
   return <section className="watch-editor-results" aria-label={`${source} 검색 결과`}>
     <header><h3>{source} 검색 결과</h3><span role="status">{count}개</span></header>
-    <ul>{children}</ul>
+    <ul ref={rail} {...(mouseScroll && {
+      'data-mouse-scroll': canDrag || undefined,
+      onPointerDown: startDrag,
+      onPointerMove: moveDrag,
+      onPointerUp: stopDrag,
+      onPointerCancel: stopDrag,
+      onLostPointerCapture: stopDrag,
+      onPointerLeave: (event: PointerEvent<HTMLUListElement>) => { if (!drag.current?.active) stopDrag(event); },
+      onDragStart: (event: DragEvent) => { if (canDrag) event.preventDefault(); },
+      onClickCapture: (event: MouseEvent) => {
+        if (event.detail === 0 || !suppressClick.current) return;
+        suppressClick.current = false;
+        event.preventDefault();
+        event.stopPropagation();
+      },
+    })}>{children}</ul>
   </section>;
 }
 

@@ -1,0 +1,224 @@
+.hub-desktop-rail-anchor { display: none; }
+.home-weather-reading { display: contents; }
+
+@media (min-width: 761px) {
+  .app-shell {
+    --desktop-shell-width: min(calc(100% - 32px), 1267px);
+    --desktop-rail-width: 72px;
+    --desktop-rail-gap: 24px;
+    --desktop-frame-edge: var(--border);
+    --desktop-bar-surface: var(--panel);
+    --desktop-rail-surface: var(--panel);
+    --desktop-shell-shadow: 0 7px 14px #10181444;
+    --desktop-controls: var(--panel-soft);
+    --desktop-controls-edge: var(--border);
+    padding-top: 14px;
+  }
+  :root[data-theme=light] .app-shell {
+    --desktop-frame-edge: #fffdf4;
+    --desktop-bar-surface: linear-gradient(178deg, #fbfaf1f2, #edf3ebeb 72%);
+    --desktop-rail-surface: linear-gradient(106deg, #fbfaf1, #edf3eb 72%);
+    --desktop-shell-shadow: 0 7px 14px #2642361f;
+    --desktop-controls: #eaf0e7;
+    --desktop-controls-edge: #dbe3d8;
+  }
+  :root[data-theme=light] .journal-home {
+    background:
+      url('/home/haze-top.svg') calc(50% - 35px) -245px no-repeat,
+      url('/home/haze-right.svg') calc(50% + 680px) 5px no-repeat,
+      url('/home/haze-bottom.svg') calc(50% - 385px) 290px no-repeat,
+      var(--workspace-background);
+  }
+  :root[data-theme=light] .journal-home .hub-workspace { background: none; }
+
+  .hub-header {
+    width: var(--desktop-shell-width);
+    margin: 0 auto 17px;
+    border: 1px solid var(--desktop-frame-edge);
+    border-radius: 16px;
+    background: var(--desktop-bar-surface);
+    box-shadow: var(--desktop-shell-shadow);
+  }
+  .hub-header-inner {
+    grid-template-columns: minmax(0, 1fr) auto;
+    min-height: 50px;
+    max-width: none;
+    padding: 0 23px 0 14px;
+  }
+  .hub-wordmark { gap: 10px; }
+  .hub-header .hub-brand-mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  .hub-header-actions { gap: 9px; }
+  .hub-header :is(.hub-search-trigger, .hub-round-button) {
+    height: 35px;
+    border: 1px solid var(--desktop-controls-edge);
+    border-radius: 9px;
+    background: var(--desktop-controls);
+    box-shadow: none;
+  }
+  .hub-header .hub-search-trigger { width: 166px; padding: 0 9px; justify-content: start; }
+  .hub-header .hub-search-label, .hub-header .hub-search-trigger kbd { display: inline; }
+  .hub-header .hub-search-trigger kbd { border: 0; padding: 0 6px; background: transparent; font-size: 11px; }
+  .hub-header .hub-round-button { width: 36px; }
+  .hub-header .button.primary.journal-quick-add { min-height: 35px; width: 78px; padding: 0 8px; border-radius: 10px; }
+  .hub-header .journal-quick-add-label { display: inline; }
+  .hub-header .notification-button i { top: 6px; right: 6px; }
+  .app-shell .notification-popover {
+    top: 64px;
+    right: calc((100% - var(--desktop-shell-width)) / 2 + 23px);
+  }
+
+  .app-shell .hub-workspace { min-height: 675px; }
+  .app-shell .hub-workspace .main-content {
+    width: var(--desktop-shell-width);
+    max-width: none;
+    min-width: 0;
+    padding-inline: calc(var(--desktop-rail-width) + var(--desktop-rail-gap)) 0;
+  }
+  .app-shell.journal-home .hub-workspace .main-content { padding-block-start: 0; }
+
+  .hub-desktop-rail-anchor {
+    display: block;
+    position: relative;
+    z-index: 30;
+    width: var(--desktop-shell-width);
+    margin-inline: auto;
+  }
+  .hub-desktop-rail {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: var(--desktop-rail-width);
+    height: 675px;
+    display: flex;
+    flex-direction: column;
+    padding: 11px 11px 22px;
+    border: 1px solid var(--desktop-frame-edge);
+    border-radius: 22px;
+    background: var(--desktop-rail-surface);
+    color: var(--text);
+    box-shadow: var(--desktop-shell-shadow);
+  }
+  .hub-desktop-rail[data-expanded=true] {
+    width: 197px;
+    box-shadow: 5px 8px 20px #10181442;
+  }
+  .hub-rail-heading { display: flex; align-items: center; gap: 15px; padding-left: 5px; color: var(--muted); font-size: 11px; font-weight: 700; }
+  .hub-rail-toggle {
+    position: relative;
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 38px;
+    height: 34px;
+    background: var(--desktop-controls);
+    border: 1px solid var(--desktop-controls-edge);
+    border-radius: 9px;
+  }
+  .hub-desktop-rail nav { display: flex; flex: 1; flex-direction: column; margin-top: 8px; }
+  .hub-rail-primary, .hub-rail-hobby-links, .hub-rail-utility { display: grid; gap: 4px; }
+  .hub-rail-hobbies { position: relative; margin-top: 10px; padding-top: 13px; }
+  .hub-rail-utility { position: relative; margin-top: auto; padding-top: 14px; }
+  :is(.hub-rail-hobbies, .hub-rail-utility)::before {
+    content: '';
+    position: absolute;
+    inset: 0 6px auto;
+    border-top: 1px solid var(--desktop-controls-edge);
+  }
+  .hub-rail-link, .hub-rail-hobby-root {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 39px;
+    padding-inline: 11px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .hub-rail-hobby-root { min-height: 32px; color: var(--muted); font-size: 13px; font-weight: 700; }
+  .hub-rail-hobby-root > span + svg { margin-inline-start: auto; }
+  .hub-rail-hobby-links .hub-rail-link { padding-inline-start: 19px; }
+  .hub-desktop-rail[data-expanded=true] .hub-rail-hobby-links::before {
+    content: '';
+    position: absolute;
+    inset: 58px auto 16px 9px;
+    border-inline-start: 1px solid var(--desktop-controls-edge);
+  }
+  .hub-desktop-rail :is(a, button):hover { background: var(--hover); }
+  .hub-desktop-rail :is(a, button):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .hub-desktop-rail a[aria-current] {
+    background: var(--accent-soft);
+    border-color: var(--desktop-controls-edge);
+    color: var(--accent);
+    font-weight: 700;
+  }
+  :root[data-theme=light] .hub-desktop-rail a[aria-current] { background: #d7e8d9; border-color: #c4d9c8; }
+  .hub-desktop-rail[data-expanded=true] a[aria-current]::after {
+    content: '';
+    width: 6px;
+    height: 6px;
+    margin-inline-start: auto;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .hub-desktop-rail[data-expanded=false] :is(.hub-rail-link, .hub-rail-hobby-root) {
+    justify-content: center;
+    width: 44px;
+    margin-inline: auto;
+    padding-inline: 0;
+  }
+  .hub-desktop-rail[data-expanded=true] .hub-rail-toggle .hub-rail-label { display: none; }
+  .hub-desktop-rail[data-expanded=false] .hub-rail-label {
+    position: absolute;
+    inset-inline-start: calc(100% + 10px);
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 1;
+    padding: 3px 8px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: var(--panel);
+    box-shadow: var(--desktop-shell-shadow);
+    color: var(--text);
+    font-size: 12px;
+    white-space: nowrap;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .hub-desktop-rail[data-expanded=false] :is(a, button):is(:hover, :focus-visible) .hub-rail-label { visibility: visible; }
+
+  .today-dashboard .home-weather > .home-weather-trigger { grid-template-areas: "icon reading"; }
+  .today-dashboard .home-weather-reading {
+    grid-area: reading;
+    display: grid;
+    grid-template-areas: "meta" "now";
+    justify-self: start;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .today-dashboard .home-weather-now:has(> strong) { justify-content: center; width: 0; min-width: 100%; }
+  .today-dashboard .home-weather-trigger .home-weather-icon {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  :root[data-theme=light] .today-dashboard .home-weather-trigger .home-weather-icon { background: #dfe9df; }
+  .today-dashboard .home-weather-icon:has(> img)::after {
+    content: '';
+    grid-area: 1 / 1;
+    width: 20px;
+    height: 20px;
+    background: currentColor;
+    mask: url('/home/sun.svg') center no-repeat;
+  }
+  .today-dashboard .home-weather-icon > img { grid-area: 1 / 1; opacity: 0; }
+}
+
+@media (min-width: 1680px) {
+  .app-shell { --desktop-shell-width: min(calc(100% - 32px), 1480px); }
+}

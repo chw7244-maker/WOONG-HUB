@@ -8,26 +8,26 @@ import type { Entry } from '@/lib/store';
 import { isReadingType, isScreenType } from '@/lib/watch';
 import { KmasCredit, NaverCoverCredit, TmdbCredit } from './watch-hub';
 
-const hobbyPages = [
-  { id: 'hobbies', label: '전체', icon: LayoutGrid },
-  { id: 'watch', label: '작품', icon: Clapperboard },
-  { id: 'football', label: '축구', icon: Goal },
-  { id: 'music', label: '음악', icon: Music2 },
-  { id: 'games', label: '게임', icon: Gamepad2 },
-  { id: 'audio', label: '오디오', icon: Headphones },
-];
+export const hobbyPages = {
+  hobbies: { id: 'hobbies', label: '전체', icon: LayoutGrid },
+  watch: { id: 'watch', label: '작품', icon: Clapperboard },
+  football: { id: 'football', label: '축구', icon: Goal },
+  music: { id: 'music', label: '음악', icon: Music2 },
+  games: { id: 'games', label: '게임', icon: Gamepad2 },
+  audio: { id: 'audio', label: '오디오', icon: Headphones },
+};
 
 /* Service pages keep the corresponding hobby selected. */
 export function hobbyOf(section: string) {
   if (section === 'spotify' || section === 'local') return 'music';
   if (section === 'steam' || section === 'xbox') return 'games';
-  return hobbyPages.some(page => page.id === section) ? section : null;
+  return Object.hasOwn(hobbyPages, section) ? section : null;
 }
 
 export function HobbyTabs({ section }: { section: string }) {
   const active = hobbyOf(section);
   return <nav className="hobby-tabs" aria-label="취미">
-    {hobbyPages.map(({ id, label, icon: Icon }) => <Link key={id} href={`/${id}/`} aria-current={active === id ? section === id ? 'page' : 'location' : undefined}>
+    {Object.values(hobbyPages).map(({ id, label, icon: Icon }) => <Link key={id} href={`/${id}/`} aria-current={active === id ? section === id ? 'page' : 'location' : undefined}>
       <Icon size={16} aria-hidden="true"/>{label}
     </Link>)}
   </nav>;

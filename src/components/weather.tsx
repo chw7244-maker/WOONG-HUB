@@ -219,11 +219,13 @@ export default function WeatherCard({ city, onCityChange, compact = false, state
       {weather?.current.code === 0 && !weather.current.night
         ? <span className="home-weather-icon"><img src="/home/sun.svg" alt="" width={20} height={20}/></span>
         : <Icon className="home-weather-icon" size={30} strokeWidth={1.7} aria-hidden="true"/>}
-      <span className="home-weather-meta" title={weather ? [cityLabel, label].filter(Boolean).join(' · ') : cityLabel}>
-        {weather ? [cityLabel, label].filter(Boolean).join(' · ') : cityLabel ?? '날씨'}
-      </span>
-      <span className="home-weather-now">
-        {weather ? <strong>{degrees(weather.current.temperature)}</strong> : <span>{weatherSummary}</span>}
+      <span className="home-weather-reading">
+        <span className="home-weather-meta" title={weather ? [cityLabel, label].filter(Boolean).join(' · ') : cityLabel}>
+          {weather ? [cityLabel, label].filter(Boolean).join(' · ') : cityLabel ?? '날씨'}
+        </span>
+        <span className="home-weather-now">
+          {weather ? <strong>{degrees(weather.current.temperature)}</strong> : <span>{weatherSummary}</span>}
+        </span>
       </span>
     </button>
     {open && <HomeWeatherDialog city={city} onCityChange={onCityChange} state={{ settled, weather, retry }} onClose={() => setOpen(false)}/>}

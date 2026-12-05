@@ -1,10 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
-import { ArrowUpRight, Bell, BriefcaseBusiness, CalendarDays, Ellipsis, House, Layers3, Newspaper, Settings2, StickyNote, type LucideIcon } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowUpRight, Bell, BriefcaseBusiness, CalendarDays, ChevronDown, Ellipsis, House, Layers3, Newspaper, PanelLeft, Settings2, StickyNote, type LucideIcon } from 'lucide-react';
 import Dialog from './dialog';
-import { hobbyOf } from './hobby-library';
+import { hobbyOf, hobbyPages } from './hobby-library';
 
 const sharedPages = [
   { id: 'home', label: '홈', icon: House },
@@ -13,17 +13,84 @@ const sharedPages = [
 ];
 const libraryPage = { id: 'library', label: '기록', icon: StickyNote };
 const newsPage = { id: 'news', label: '뉴스', icon: Newspaper };
-const desktopPages = [...sharedPages, newsPage, libraryPage];
+const desktopPages = [sharedPages[0], sharedPages[1], newsPage, libraryPage];
+const desktopHobbies = (['watch', 'games', 'music', 'audio', 'football'] as const).map(id => hobbyPages[id]);
 const mobilePages = [...sharedPages, newsPage];
 const utilityPages = [
   { id: 'work', label: '업무', icon: BriefcaseBusiness },
   { id: 'settings', label: '설정', icon: Settings2 },
 ];
-const morePages: { id: string; label: string; icon: LucideIcon; layout?: 'desktop' | 'mobile' }[] = [
-  { ...libraryPage, layout: 'mobile' },
-  ...utilityPages,
-];
+const morePages = [libraryPage, ...utilityPages];
 const pageHref = (id: string) => id === 'home' ? '/' : `/${id}/`;
+
+function DesktopRail({ section }: { section: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const rail = useRef<HTMLDivElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const activeHobby = hobbyOf(section);
+
+  useEffect(() => {
+    if (!expanded) return;
+    const desktop = window.matchMedia('(min-width: 761px)');
+    function closeOutside(event: PointerEvent) {
+      if (event.target instanceof Node && !rail.current?.contains(event.target)) setExpanded(false);
+    }
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('[aria-modal="true"]')) return;
+      event.preventDefault();
+      setExpanded(false);
+      toggle.current?.focus({ preventScroll: true });
+    }
+    function closeOnMobile() {
+      if (!desktop.matches) setExpanded(false);
+    }
+    document.addEventListener('pointerdown', closeOutside);
+    document.addEventListener('keydown', closeOnEscape);
+    desktop.addEventListener('change', closeOnMobile);
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside);
+      document.removeEventListener('keydown', closeOnEscape);
+      desktop.removeEventListener('change', closeOnMobile);
+    };
+  }, [expanded]);
+
+  function pageLink({ id, label, icon: Icon }: { id: string; label: string; icon: LucideIcon }) {
+    return <Link key={id} className="hub-rail-link" href={pageHref(id)} aria-label={label}
+      aria-current={id === section ? 'page' : id === activeHobby ? 'location' : undefined}
+      onClick={() => setExpanded(false)}>
+      <Icon size={18} aria-hidden="true"/>
+      <span className="hub-rail-label" aria-hidden="true">{label}</span>
+    </Link>;
+  }
+
+  return <div className="hub-desktop-rail-anchor">
+    <div ref={rail} className="hub-desktop-rail" data-expanded={expanded}
+      onBlur={event => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setExpanded(false);
+      }}>
+      <div className="hub-rail-heading">
+        <button type="button" className="hub-rail-toggle" ref={toggle} aria-controls="hub-desktop-pages"
+          aria-expanded={expanded} aria-label={expanded ? '메뉴 접기' : '메뉴 펼치기'} onClick={() => setExpanded(value => !value)}>
+          <PanelLeft size={16} aria-hidden="true"/>
+          <span className="hub-rail-label" aria-hidden="true">메뉴 펼치기</span>
+        </button>
+        {expanded && <span aria-hidden="true">둘러보기</span>}
+      </div>
+      <nav id="hub-desktop-pages" aria-label="PC 주 메뉴">
+        <div className="hub-rail-primary">{desktopPages.map(pageLink)}</div>
+        <div className="hub-rail-hobbies">
+          {(expanded || section === 'hobbies') && <Link className="hub-rail-hobby-root" href="/hobbies/" aria-label="취미"
+            aria-current={section === 'hobbies' ? 'page' : undefined} onClick={() => setExpanded(false)}>
+            <Layers3 size={16} aria-hidden="true"/><span className="hub-rail-label" aria-hidden="true">취미</span>
+            {expanded && <ChevronDown size={15} aria-hidden="true"/>}
+          </Link>}
+          <div className="hub-rail-hobby-links" role="group" aria-label="취미">{desktopHobbies.map(pageLink)}</div>
+        </div>
+        <div className="hub-rail-utility">{utilityPages.map(pageLink)}</div>
+      </nav>
+    </div>
+  </div>;
+}
 
 export default function HubNavigation({
   section, hasNotifications, notificationOpen, onSearch, onNotifications, onQuickAdd,
@@ -35,22 +102,17 @@ export default function HubNavigation({
   const [more, setMore] = useState(false);
   const active = hobbyOf(section) ? 'hobbies' : section;
   const utilityActive = utilityPages.some(page => page.id === section);
-  const moreButton = (mobile: boolean) => {
-    const secondaryActive = mobile && section === libraryPage.id;
-    return <button type="button" className="hub-more-trigger" aria-haspopup="dialog" aria-expanded={more} data-active={utilityActive || secondaryActive || undefined} onClick={() => setMore(true)}>
-      {mobile && <Ellipsis size={20} aria-hidden="true"/>}<span>더보기</span>
-    </button>;
-  };
+  useEffect(() => {
+    if (!more) return;
+    const desktop = window.matchMedia('(min-width: 761px)');
+    const closeOnDesktop = () => { if (desktop.matches) setMore(false); };
+    desktop.addEventListener('change', closeOnDesktop);
+    return () => desktop.removeEventListener('change', closeOnDesktop);
+  }, [more]);
   return <>
     <header className="hub-header">
       <div className="hub-header-inner">
         <Link href="/" className="hub-wordmark" aria-label="WOONG HUB"><span className="hub-brand-mark"><span className="journal-icon journal-brand-icon" aria-hidden="true"/></span><span className="hub-brand-name">WOONG HUB</span></Link>
-        <nav className="hub-desktop-nav" aria-label="주 메뉴">
-          {desktopPages.map(({ id, label }) => (
-            <Link key={id} href={pageHref(id)} aria-current={active === id ? section === id ? 'page' : 'location' : undefined}>{label}</Link>
-          ))}
-          {moreButton(false)}
-        </nav>
         <div className="hub-header-actions">
           <button type="button" className="hub-search-trigger" aria-label="내 공간 검색" onClick={onSearch}><span className="journal-icon journal-search-icon" aria-hidden="true"/><span className="hub-search-label">검색</span><kbd>Ctrl K</kbd></button>
           <button type="button" className="hub-round-button notification-button" aria-label="알림 보기" aria-expanded={notificationOpen} onClick={onNotifications}><Bell size={18}/>{hasNotifications && <i/>}</button>
@@ -58,14 +120,18 @@ export default function HubNavigation({
         </div>
       </div>
     </header>
+    <DesktopRail section={section}/>
     <nav className="hub-bottom-nav" aria-label="모바일 주 메뉴">
       {mobilePages.map(({ id, label, icon: Icon }) => (
         <Link key={id} href={pageHref(id)} aria-current={active === id ? section === id ? 'page' : 'location' : undefined}><Icon size={20} aria-hidden="true"/><span>{label}</span></Link>
       ))}
-      {moreButton(true)}
+      <button type="button" className="hub-more-trigger" aria-haspopup="dialog" aria-expanded={more}
+        data-active={utilityActive || section === libraryPage.id || undefined} onClick={() => setMore(true)}>
+        <Ellipsis size={20} aria-hidden="true"/><span>더보기</span>
+      </button>
     </nav>
     {more && <Dialog title="더보기" onClose={() => setMore(false)} className="hub-more-dialog" focusField={false}>
-      <nav aria-label="더보기 메뉴">{morePages.map(({ id, label, icon: Icon, layout }) => <Link key={id} href={pageHref(id)} data-layout={layout} aria-current={section === id ? 'page' : undefined} onClick={() => setMore(false)}>
+      <nav aria-label="더보기 메뉴">{morePages.map(({ id, label, icon: Icon }) => <Link key={id} href={pageHref(id)} aria-current={section === id ? 'page' : undefined} onClick={() => setMore(false)}>
         <Icon size={19} aria-hidden="true"/><span>{label}</span><ArrowUpRight size={15} aria-hidden="true"/>
       </Link>)}</nav>
     </Dialog>}

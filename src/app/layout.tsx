@@ -26,6 +26,7 @@ import '../components/news-briefing.css';
 import '../components/work.css';
 import '../components/watch.css';
 import '../components/home-popups.css';
+import '../components/hub-desktop.css';
 import { SyncProvider } from '@/components/sync-provider';
 import { SpotifyProvider } from '@/components/spotify-provider';
 import { SpotifyPlaybackProvider } from '@/components/spotify-playback';

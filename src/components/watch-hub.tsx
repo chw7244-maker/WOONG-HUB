@@ -8,7 +8,7 @@ import { koreanDate, safeUrl, type Entry } from '@/lib/store';
 import { matchesSearch, searchTerms } from '@/lib/search';
 import { bookCoverUrl, bookIsbnKey, daumBookCoverGuide, daumBookCoverSource, nationalLibraryCoverSource, nationalLibraryIsbnGuide, normalizeIsbn, readingCoverIdentity, savedReadingCoverUrl, type BookCoverSource, type ReadingCandidate } from '@/lib/reading';
 import { hasNewDuplicateBook, isReadingType, isScreenType, isWatchEntry, maxWatchProgress, progressLabel, watchCoverUrl, watchDays, watchPosterUrl, watchRatingSteps, watchingNow, watchStatusLabels, watchStatuses, watchTypes, webtoonNewsEventKeys, webtoonNewsEvents, type WatchCatalogItem, type WatchEntry, type WatchStatus, type WatchType } from '@/lib/watch';
-import { existingWebtoon, webtoonMatchKey, type WebtoonCandidate } from '@/lib/webtoon';
+import { existingWebtoon, naverWebtoonTitleId, webtoonMatchKey, type WebtoonCandidate, type WebtoonCoverCandidate } from '@/lib/webtoon';
 import Dialog from './dialog';
 import { WebtoonCandidateImage } from './webtoon-covers';
 import WebtoonLibrary from './webtoon-library';
@@ -216,7 +216,7 @@ export default function WatchHub({ entries, type, onTypeChange, onAdd, onEdit, o
   const collection = entries.filter(isWatchEntry).sort((a, b) => Date.parse(b.watch.updatedAt) - Date.parse(a.watch.updatedAt));
   if (type === 'webtoon') {
     const webtoons = collection.filter(item => item.watch.type === 'webtoon');
-    return <WebtoonLibrary entries={webtoons} onBack={() => onTypeChange('all')} onEdit={onEdit} onSaveCovers={onSaveCovers}
+    return <WebtoonLibrary entries={webtoons} onBack={() => onTypeChange('all')} onAdd={() => onAdd('webtoon')} onEdit={onEdit} onSaveCovers={onSaveCovers}
       cover={entry => <WatchCover entry={entry}
         placeholder={<span className="webtoon-cover-empty"><strong>웹툰</strong>표지 없음</span>}/>}>
       {webtoons.some(item => item.watch.webtoonCover?.source === 'kmas' || item.watch.webtoonCatalog) && <KmasCredit/>}
@@ -318,8 +318,9 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
   const [webtoonCover, setWebtoonCover] = useState(old?.webtoonCover);
   const [items, setItems] = useState<WatchCatalogItem[]>([]);
   const [webtoonItems, setWebtoonItems] = useState<WebtoonCandidate[]>([]);
+  const [naverItems, setNaverItems] = useState<WebtoonCoverCandidate[]>([]);
   const [readingItems, setReadingItems] = useState<ReadingCandidate[]>([]);
-  const [selectedResult, setSelectedResult] = useState<WatchCatalogItem | WebtoonCandidate | ReadingCandidate>();
+  const [selectedResult, setSelectedResult] = useState<WatchCatalogItem | WebtoonCandidate | WebtoonCoverCandidate | ReadingCandidate>();
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -347,6 +348,7 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
     request.current?.abort();
     setItems([]);
     setWebtoonItems([]);
+    setNaverItems([]);
     setReadingItems([]);
     setSelectedResult(undefined);
     setBusy(false);
@@ -396,6 +398,36 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
       }
     } catch { if (!controller.signal.aborted) setMessage('검색 중 연결이 끊어졌어요.'); }
     finally { if (!controller.signal.aborted) setBusy(false); }
+  }
+
+  const naverQuery = (title.trim() || (homeAdd ? workQuery.trim() : ''));
+  async function searchNaverCover() {
+    if (type !== 'webtoon' || busy || !naverQuery) return;
+    clearSearch();
+    const controller = new AbortController();
+    request.current = controller;
+    setBusy(true);
+    const useLink = Boolean(naverWebtoonTitleId(url));
+    const params = new URLSearchParams({ q: naverQuery, mode: useLink ? 'official' : 'naver' });
+    if (useLink) params.set('url', url.trim());
+    else if (webtoonCatalog?.creator) params.set('creator', webtoonCatalog.creator);
+    try {
+      const response = await fetch(`/api/watch/webtoons?${params}`, { signal: controller.signal });
+      const result = await response.json();
+      if (controller.signal.aborted) return;
+      const matches: WebtoonCoverCandidate[] = response.ok && Array.isArray(result.items)
+        ? result.items.filter((item: WebtoonCoverCandidate) => item.cover?.source === 'naver' &&
+          webtoonMatchKey(item.title) === webtoonMatchKey(naverQuery)) : [];
+      setNaverItems(matches);
+      if (!matches.length) setMessage(result.error === 'official_title_mismatch'
+        ? '공식 작품 링크와 제목이 달라요. 제목이나 링크를 확인해주세요.'
+        : response.ok ? '일치하는 네이버웹툰 공식 표지가 없어요. 기존 표지는 유지돼요.'
+          : '네이버웹툰 표지를 불러오지 못했어요. 기존 표지는 유지돼요.');
+    } catch {
+      if (!controller.signal.aborted) setMessage('네이버웹툰 표지 조회가 끊어졌어요. 기존 표지는 유지돼요.');
+    } finally {
+      if (!controller.signal.aborted) setBusy(false);
+    }
   }
 
   function select(item: WatchCatalogItem) {
@@ -560,6 +592,24 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
           <Cover type={type} title="" image={watchPosterUrl(item.posterPath)}/>
         </WatchCandidate></li>)}
       </WatchSearchResults>}
+      {naverItems.length > 0 && <WatchSearchResults source="네이버웹툰 공식 표지" count={naverItems.length}>
+        {naverItems.map(item => {
+          const duplicate = !entry && entries.some(existing => isWatchEntry(existing) && existing.watch.type === 'webtoon'
+            && webtoonMatchKey(existing.title) === webtoonMatchKey(item.title));
+          return <li key={item.cover.imageUrl}><WatchCandidate title={item.title}
+            info={[item.platform, item.creator, duplicate ? '이미 등록됨' : '공식 썸네일'].filter(Boolean).join(' · ')}
+            selected={item === selectedResult} disabled={duplicate}
+            onSelect={() => {
+              if (type !== 'webtoon' || webtoonMatchKey(naverQuery) !== webtoonMatchKey(item.title)) return;
+              if (!title.trim()) setTitle(item.title);
+              setWebtoonCover(item.cover);
+              setSelectedResult(item);
+              setError('');
+            }}>
+            <WebtoonCandidateImage cover={item.cover}/>
+          </WatchCandidate></li>;
+        })}
+      </WatchSearchResults>}
       {webtoonItems.length > 0 && <WatchSearchResults source="만화규장각" count={webtoonItems.length}>
         {webtoonItems.map((item, index) => {
           const duplicate = Boolean(existingWebtoon(entries, item, entry?.id));
@@ -603,7 +653,7 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
               <input type="checkbox" name="newsEvents" value={event} defaultChecked={old?.newsEvents?.includes(event)}/>{webtoonNewsEvents[event]}
             </label>)}</div>
           </fieldset>}
-          <label>{type === 'webtoon' ? '공식 작품 링크' : '작품 링크'} <input type="url" maxLength={2000} placeholder="https://" value={url} onChange={event => setUrl(event.target.value)}/></label>
+          <label>{type === 'webtoon' ? '공식 작품 링크' : '작품 링크'} <input type="url" maxLength={2000} placeholder="https://" value={url} onChange={event => { if (type === 'webtoon') clearSearch(); setUrl(event.target.value); }}/></label>
           <label>{reading ? '독서 메모' : '감상 메모'}<textarea name="detail" maxLength={10000} rows={3} defaultValue={entry?.detail}/></label>
         </div>
       </details>);
@@ -612,7 +662,9 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
       {type === 'webtoon' && webtoonCover?.source === 'naver' && <NaverCoverCredit/>}
 </>;
 
-  const count = items.length + webtoonItems.length + readingItems.length;
+  const count = items.length + webtoonItems.length + readingItems.length + naverItems.length;
+  const naverCoverAction = type === 'webtoon' && <button type="button" className="button secondary"
+    disabled={busy || !naverQuery} onClick={() => void searchNaverCover()}>네이버웹툰 공식 표지 찾기</button>;
   const coverImage = reading ? readingCoverHidden ? '' : readingCoverPreview : watchPosterUrl(catalog?.posterPath);
   const selectedCover = type === 'webtoon'
     ? <WebtoonCandidateImage key={webtoonCover?.imageUrl} cover={webtoonCover} saved={Boolean(webtoonCover && old?.webtoonCover?.imageUrl === webtoonCover.imageUrl)}/>
@@ -652,6 +704,7 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
             }}/>
           <button type="button" className="button primary" disabled={busy || !searchValue.trim() || searchDisabled} onClick={() => void search()}>{busy ? '검색 중' : '검색'}</button>
         </div>
+        {naverCoverAction}
         {manual && isScreenType(type) && <a className="home-popup-text" target="_blank" rel="noreferrer"
           href={`https://www.themoviedb.org/search?${new URLSearchParams({query:searchValue.trim(),language:'ko-KR'})}`}>TMDB에서 검색 <ArrowUpRight size={13}/></a>}
         <div className="home-work-layout" data-selected={Boolean(title.trim())}>
@@ -676,7 +729,7 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
               {count > 0 && <button type="button" className="home-popup-text home-work-mobile-cover" onClick={showResults}>표지 변경 <ChevronRight size={13}/></button>}
             </div>}
             {direct && <label className="home-work-manual-title">작품 제목
-              <input required maxLength={200} value={title} onChange={event => { setTitle(event.target.value); setError(''); }}/>
+              <input required maxLength={200} value={title} onChange={event => { clearSearch(); setTitle(event.target.value); setError(''); }}/>
             </label>}
             {reading && (readingCover || readingCoverHidden) && <div className="home-work-cover-controls">
               {bookCoverSource && <BookCoverCredit source={bookCoverSource}/>}
@@ -723,6 +776,7 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
         <button type="button" className="button secondary" aria-label={busy ? '검색 중' : searchLabel}
           disabled={busy || !title.trim() || searchDisabled} onClick={() => void search()}><Search size={16} aria-hidden="true"/>{busy ? '검색 중' : '검색'}</button>
       </div>}
+      {naverCoverAction}
       {popupStyle ? <section className="watch-popup-search-space" aria-label="검색과 표지">
         <aside className="watch-popup-preview" aria-label="선택한 표지"><strong>선택한 표지</strong>{selectedCover}</aside>
         <div className="work-popup-result-space">{resultState}{readingResults}{mediaResults}</div>

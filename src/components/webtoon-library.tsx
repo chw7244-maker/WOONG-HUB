@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, Ellipsis, Search } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Ellipsis, Plus, Search } from 'lucide-react';
 import { matchesSearch, searchTerms } from '@/lib/search';
 import { watchRatingSteps, watchStatuses, type WatchEntry, type WatchStatus } from '@/lib/watch';
 import { webtoonEntryPlatform } from '@/lib/webtoon';
@@ -14,10 +14,11 @@ const orderLabel = '별점 높은 순';
 const ratingLabel = (rating: number | undefined) => rating === undefined ? '미평가' : `★ ${rating.toFixed(1)}`;
 type CoverRenderer = (entry: WatchEntry) => ReactNode;
 
-export default function WebtoonLibrary({ entries, cover, onBack, onEdit, onSaveCovers, children }: {
+export default function WebtoonLibrary({ entries, cover, onBack, onAdd, onEdit, onSaveCovers, children }: {
   entries: WatchEntry[];
   cover: CoverRenderer;
   onBack: () => void;
+  onAdd: () => void;
   onEdit: (entry: WatchEntry) => void;
   onSaveCovers: (entries: WatchEntry[], message: string) => boolean;
   children: ReactNode;
@@ -53,7 +54,14 @@ export default function WebtoonLibrary({ entries, cover, onBack, onEdit, onSaveC
         <button type="button" className="webtoon-library-back" onClick={onBack}>
           <ChevronLeft size={15} aria-hidden="true"/>작품 보관함
         </button>
-        <h1 id="webtoon-library-title">웹툰</h1>
+        <div className="webtoon-library-title-row">
+          <h1 id="webtoon-library-title">웹툰</h1>
+          <button type="button" className="button primary webtoon-library-add" aria-haspopup="dialog"
+            onClick={event => {
+              event.currentTarget.focus({ preventScroll: true });
+              onAdd();
+            }}><Plus size={16} aria-hidden="true"/>작품 추가</button>
+        </div>
       </div>
       <div className="webtoon-library-tools">
         <label className="watch-library-search">

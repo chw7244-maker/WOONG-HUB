@@ -11,6 +11,8 @@
   margin-bottom: 14px;
 }
 .webtoon-library-heading h1 { font-family: var(--display); font-size: clamp(2.25rem, 4vw, 3.35rem); line-height: 1.15; }
+.webtoon-library-title-row { display: flex; align-items: center; gap: 16px; }
+.webtoon-library-title-row .webtoon-library-add { flex: none; min-height: 44px; white-space: nowrap; }
 .webtoon-library-back, .webtoon-slide-heading button {
   display: inline-flex;
   align-items: center;
@@ -345,6 +347,7 @@
 @media (max-width: 760px) {
   .webtoon-library-heading { grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 5px; }
   .webtoon-library-heading h1 { font-size: 2.25rem; }
+  .webtoon-library-title-row { justify-content: space-between; }
   .webtoon-library-heading .watch-library-search { min-height: 43px; }
   .webtoon-library-controls { grid-template-areas: 'status status' 'count rating'; margin-bottom: 14px; }
   .webtoon-status-filter { width: 100%; justify-content: space-between; }

@@ -463,6 +463,8 @@
 .watch-overview-grid .watch-tile { grid-template-columns: minmax(0, 1fr); }
 .watch-overview-grid .watch-cover { background: var(--panel-soft); }
 .watch-overview-grid .watch-cover img { object-fit: contain; }
+.watch-overview-grid .watch-cover-webtoon { aspect-ratio: 10 / 13; }
+.watch-overview-grid .watch-cover-webtoon img { object-fit: cover; }
 .watch-overview-placeholder { display: grid; justify-items: center; gap: 7px; color: var(--muted); font-size: 11px; }
 .watch-overview-placeholder strong { padding: 5px 8px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); }
 .watch-overview-empty { padding: 4px 0 8px; color: var(--muted); }

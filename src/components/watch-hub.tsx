@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowUpRight, BookMarked, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, Clapperboard, Feather, Pencil, Plus, Search, Star, StarHalf, Trash2, Tv } from 'lucide-react';
 import { isCalendarDay } from '@/lib/calendar';
 import { koreanDate, safeUrl, type Entry } from '@/lib/store';
@@ -40,28 +40,25 @@ const watchGroups = ['watching', 'planned', 'completed'] as const;
 const shelfLimit = 20;
 const phoneShelfLimit = 10;
 
-function Cover({ type, title, image, onError, placeholder, fillBackdrop }: { type: WatchType; title: string; image: string; onError?: () => void; placeholder?: ReactNode; fillBackdrop?: boolean }) {
+function Cover({ type, title, image, onError, placeholder }: { type: WatchType; title: string; image: string; onError?: () => void; placeholder?: ReactNode }) {
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(false);
-  const [imageReady, setImageReady] = useState(false);
   const Icon = icons[type];
   useEffect(() => {
     if (!failed || retry || !image.startsWith('/api/watch/reading-cover?')) return;
     const timer = window.setTimeout(() => { setRetry(true); setFailed(false); }, 1800);
     return () => window.clearTimeout(timer);
   }, [failed, image, retry]);
-  const showBackdrop = fillBackdrop && imageReady && !failed && image;
-  const style = showBackdrop ? { '--watch-cover-backdrop': `url(${JSON.stringify(image)})` } as CSSProperties : undefined;
-  return <span className={`watch-cover watch-cover-${type}${showBackdrop ? ' watch-cover--filled' : ''}`} style={style} aria-hidden="true">
+  return <span className={`watch-cover watch-cover-${type}`} aria-hidden="true">
     {image && !failed
-      ? <img src={retry ? `${image}&retry=1` : image} alt="" loading="lazy" referrerPolicy="no-referrer" onLoad={fillBackdrop ? () => setImageReady(true) : undefined} onError={() => { setFailed(true); onError?.(); }}/>
+      ? <img src={retry ? `${image}&retry=1` : image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => { setFailed(true); onError?.(); }}/>
       : placeholder ?? <span className="watch-cover-placeholder"><Icon strokeWidth={1.25}/>{title && <strong>{title}</strong>}</span>}
   </span>;
 }
 
-function WatchCover({ entry, placeholder, fillBackdrop }: { entry: WatchEntry; placeholder?: ReactNode; fillBackdrop?: boolean }) {
+function WatchCover({ entry, placeholder }: { entry: WatchEntry; placeholder?: ReactNode }) {
   const image = watchCoverUrl(entry.watch, entry);
-  return <Cover key={image || entry.watch.type} type={entry.watch.type} title={entry.title} image={image} placeholder={placeholder} fillBackdrop={fillBackdrop}/>;
+  return <Cover key={image || entry.watch.type} type={entry.watch.type} title={entry.title} image={image} placeholder={placeholder}/>;
 }
 
 function watchMeta(watch: WatchEntry['watch']) {
@@ -220,7 +217,7 @@ export default function WatchHub({ entries, type, onTypeChange, onAdd, onEdit, o
   if (type === 'webtoon') {
     const webtoons = collection.filter(item => item.watch.type === 'webtoon');
     return <WebtoonLibrary entries={webtoons} onBack={() => onTypeChange('all')} onAdd={() => onAdd('webtoon')} onEdit={onEdit} onSaveCovers={onSaveCovers}
-      cover={(entry, fillBackdrop) => <WatchCover entry={entry} fillBackdrop={fillBackdrop}
+      cover={entry => <WatchCover entry={entry}
         placeholder={<span className="webtoon-cover-empty"><strong>웹툰</strong>표지 없음</span>}/>}>
       {webtoons.some(item => item.watch.webtoonCover?.source === 'kmas' || item.watch.webtoonCatalog) && <KmasCredit/>}
       {webtoons.some(item => item.watch.webtoonCover?.source === 'naver') && <NaverCoverCredit/>}

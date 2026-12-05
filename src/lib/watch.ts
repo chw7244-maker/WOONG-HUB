@@ -4,6 +4,7 @@ import { bookCoverUrl, bookIsbnKey, normalizeIsbn, normalizeReadingCoverUrl, rea
 import { savedWebtoonCoverUrl, validateWebtoonCatalog, validateWebtoonCover, type WebtoonCatalog, type WebtoonCover } from './webtoon.ts';
 
 export const watchTypes = { movie: '영화', tv: '드라마', webtoon: '웹툰', novel: '웹소설', book: '도서' } as const;
+export const watchRatingSteps = Array.from({ length: 11 }, (_, index) => index / 2);
 export const watchStatuses = { planned: '볼 예정', watching: '보는 중', completed: '완료' } as const;
 export const readingStatuses = { planned: '읽을 예정', watching: '읽는 중', completed: '읽기 완료' } as const;
 const workStatuses = { planned: '예정', watching: '진행 중', completed: '완료' } as const;

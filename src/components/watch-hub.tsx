@@ -7,10 +7,11 @@ import { isCalendarDay } from '@/lib/calendar';
 import { koreanDate, safeUrl, type Entry } from '@/lib/store';
 import { matchesSearch, searchTerms } from '@/lib/search';
 import { bookCoverUrl, bookIsbnKey, daumBookCoverGuide, daumBookCoverSource, nationalLibraryCoverSource, nationalLibraryIsbnGuide, normalizeIsbn, readingCoverIdentity, savedReadingCoverUrl, type BookCoverSource, type ReadingCandidate } from '@/lib/reading';
-import { hasNewDuplicateBook, isReadingType, isScreenType, isWatchEntry, maxWatchProgress, progressLabel, watchCoverUrl, watchDays, watchPosterUrl, watchingNow, watchStatusLabels, watchStatuses, watchTypes, webtoonNewsEventKeys, webtoonNewsEvents, type WatchCatalogItem, type WatchEntry, type WatchStatus, type WatchType } from '@/lib/watch';
+import { hasNewDuplicateBook, isReadingType, isScreenType, isWatchEntry, maxWatchProgress, progressLabel, watchCoverUrl, watchDays, watchPosterUrl, watchRatingSteps, watchingNow, watchStatusLabels, watchStatuses, watchTypes, webtoonNewsEventKeys, webtoonNewsEvents, type WatchCatalogItem, type WatchEntry, type WatchStatus, type WatchType } from '@/lib/watch';
 import { existingWebtoon, webtoonMatchKey, type WebtoonCandidate } from '@/lib/webtoon';
 import Dialog from './dialog';
-import WebtoonCovers, { WebtoonCandidateImage } from './webtoon-covers';
+import { WebtoonCandidateImage } from './webtoon-covers';
+import WebtoonLibrary from './webtoon-library';
 
 const icons = { movie: Clapperboard, tv: Tv, webtoon: BookOpen, novel: Feather, book: BookMarked };
 const types = Object.keys(watchTypes) as WatchType[];
@@ -39,7 +40,7 @@ const watchGroups = ['watching', 'planned', 'completed'] as const;
 const shelfLimit = 20;
 const phoneShelfLimit = 10;
 
-function Cover({ type, title, image, onError }: { type: WatchType; title: string; image: string; onError?: () => void }) {
+function Cover({ type, title, image, onError, placeholder }: { type: WatchType; title: string; image: string; onError?: () => void; placeholder?: ReactNode }) {
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(false);
   const Icon = icons[type];
@@ -51,13 +52,13 @@ function Cover({ type, title, image, onError }: { type: WatchType; title: string
   return <span className={`watch-cover watch-cover-${type}`} aria-hidden="true">
     {image && !failed
       ? <img src={retry ? `${image}&retry=1` : image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => { setFailed(true); onError?.(); }}/>
-      : <span className="watch-cover-placeholder"><Icon strokeWidth={1.25}/>{title && <strong>{title}</strong>}</span>}
+      : placeholder ?? <span className="watch-cover-placeholder"><Icon strokeWidth={1.25}/>{title && <strong>{title}</strong>}</span>}
   </span>;
 }
 
-function WatchCover({ entry }: { entry: WatchEntry }) {
+function WatchCover({ entry, placeholder }: { entry: WatchEntry; placeholder?: ReactNode }) {
   const image = watchCoverUrl(entry.watch, entry);
-  return <Cover key={image || entry.watch.type} type={entry.watch.type} title={entry.title} image={image}/>;
+  return <Cover key={image || entry.watch.type} type={entry.watch.type} title={entry.title} image={image} placeholder={placeholder}/>;
 }
 
 function watchMeta(watch: WatchEntry['watch']) {
@@ -203,16 +204,26 @@ export function HomeWatch({ entries, onEdit }: { entries: Entry[]; onEdit: (entr
 export default function WatchHub({ entries, type, onTypeChange, onAdd, onEdit, onDelete, onSave, onSaveCovers, onProgress, quickAdd }: {
   entries: Entry[]; onAdd: (type: WatchType) => void; onEdit: (entry: Entry) => void; onDelete: (entry: Entry) => void;
   type: WatchType | 'all'; onTypeChange: (type: WatchType | 'all') => void;
-  onSave: (entry: Entry) => boolean; onSaveCovers: (entries: WatchEntry[], message: string) => boolean;
+  onSave: (entry: Entry) => boolean;
+  onSaveCovers: (entries: WatchEntry[], message: string) => boolean;
   onProgress: RecordProgress; quickAdd: ReactNode;
 }) {
   const [query, setQuery] = useState('');
   const [linkedId, setLinkedId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<WatchStatus | null>(null);
-  const [coverDialog, setCoverDialog] = useState(false);
   useEffect(() => { setLinkedId(new URLSearchParams(window.location.search).get('work')); }, []);
   const collection = entries.filter(isWatchEntry).sort((a, b) => Date.parse(b.watch.updatedAt) - Date.parse(a.watch.updatedAt));
+  if (type === 'webtoon') {
+    const webtoons = collection.filter(item => item.watch.type === 'webtoon');
+    return <WebtoonLibrary entries={webtoons} onBack={() => onTypeChange('all')} onEdit={onEdit} onSaveCovers={onSaveCovers}
+      cover={entry => <WatchCover entry={entry}
+        placeholder={<span className="webtoon-cover-empty"><strong>웹툰</strong>표지 없음</span>}/>}>
+      {webtoons.some(item => item.watch.webtoonCover?.source === 'kmas' || item.watch.webtoonCatalog) && <KmasCredit/>}
+      {webtoons.some(item => item.watch.webtoonCover?.source === 'naver') && <NaverCoverCredit/>}
+    </WebtoonLibrary>;
+  }
+
   const linked = linkedId ? collection.find(entry => entry.id === linkedId) : undefined;
   const selected = selectedId ? collection.find(entry => entry.id === selectedId) : undefined;
   const terms = searchTerms(query);
@@ -243,7 +254,6 @@ export default function WatchHub({ entries, type, onTypeChange, onAdd, onEdit, o
         {types.map(value => <button key={value} type="button" aria-pressed={type === value} onClick={() => onTypeChange(value)}>{watchTypes[value]}</button>)}
       </div>
       <label className="watch-library-search"><Search size={16} aria-hidden="true"/><input type="search" aria-label={type === 'book' ? '내 서재 검색' : '내 작품 검색'} placeholder={type === 'book' ? '내 서재 검색' : '내 작품 검색'} value={query} onChange={event => setQuery(event.target.value)}/></label>
-      {type === 'webtoon' && <button type="button" className="button secondary watch-cover-manager" aria-haspopup="dialog" onClick={() => setCoverDialog(true)}><Search size={15} aria-hidden="true"/>표지 찾기</button>}
     </header>
     {type === 'book' && <h2 className="watch-library-title">내 서재</h2>}
     {linked && <button type="button" className="watch-news-link" aria-haspopup="dialog" onClick={() => setSelectedId(linked.id)}><span>뉴스에서 연 작품</span><strong>{linked.title}</strong><ChevronRight size={16} aria-hidden="true"/></button>}
@@ -276,7 +286,6 @@ export default function WatchHub({ entries, type, onTypeChange, onAdd, onEdit, o
     </Dialog>}
     {selected && <WatchDetails key={selected.id} entry={selected} onClose={() => setSelectedId(null)}
       onEdit={entry => openAction(onEdit, entry)} onDelete={entry => openAction(onDelete, entry)} onSave={onSave} onProgress={onProgress}/>}
-    {coverDialog && <WebtoonCovers entries={collection} onClose={() => setCoverDialog(false)} onSave={onSaveCovers}/>}
   </div>;
 }
 
@@ -829,8 +838,6 @@ function WatchCandidate({ title, info, selected, disabled, children, onSelect }:
   </button>;
 }
 
-const ratingSteps = Array.from({ length: 11 }, (_, index) => index / 2);
-
 function WatchRating({ rating, onChange }: { rating?: number; onChange: (value: number | undefined) => void }) {
   return <fieldset className="watch-editor-group watch-rating">
     <legend>내 별점 <small>선택 사항 · 0.5점 단위</small></legend>
@@ -845,7 +852,7 @@ function WatchRating({ rating, onChange }: { rating?: number; onChange: (value: 
       <button type="button" aria-label="별점 지우기" disabled={rating === undefined} onClick={() => onChange(undefined)}>지우기</button>
     </div>
     <div className="watch-rating-options">
-      {ratingSteps.map(value => <button key={value} type="button" aria-label={`${value}점`} aria-pressed={value === rating} onClick={() => onChange(value)}>{value.toFixed(1)}</button>)}
+      {watchRatingSteps.map(value => <button key={value} type="button" aria-label={`${value}점`} aria-pressed={value === rating} onClick={() => onChange(value)}>{value.toFixed(1)}</button>)}
     </div>
   </fieldset>;
 }

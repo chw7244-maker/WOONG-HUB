@@ -25,6 +25,7 @@ import '../components/pages-journal.css';
 import '../components/news-briefing.css';
 import '../components/work.css';
 import '../components/watch.css';
+import '../components/webtoon-library.css';
 import '../components/home-popups.css';
 import '../components/hub-desktop.css';
 import { SyncProvider } from '@/components/sync-provider';

@@ -1,0 +1,400 @@
+.webtoon-library {
+  min-width: 0;
+  font-family: 'Noto Sans KR', 'DM Sans', sans-serif;
+}
+
+.webtoon-library-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(440px, 50%);
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.webtoon-library-heading h1 { font-family: var(--display); font-size: clamp(2.25rem, 4vw, 3.35rem); line-height: 1.15; }
+.webtoon-library-back, .webtoon-slide-heading button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 32px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+.webtoon-library-back { color: var(--accent); }
+.webtoon-library-heading .watch-library-search { grid-area: auto; width: 100%; min-height: 46px; border-radius: 12px; }
+:root[data-theme=light] .webtoon-library-heading .watch-library-search { background: #fbfcf8; border-color: #d7e1d6; }
+.webtoon-library-heading .watch-library-search:focus-within { border-color: var(--focus); }
+.webtoon-library-heading .watch-library-search input::placeholder { color: var(--muted); }
+
+.webtoon-library-tools { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.webtoon-library-tools .watch-library-search { flex: 1; min-width: 0; }
+.webtoon-library-more { position: relative; flex: none; }
+.webtoon-library-more summary {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--accent);
+  cursor: pointer;
+  list-style: none;
+}
+.webtoon-library-more summary::-webkit-details-marker { display: none; }
+.webtoon-library-more summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.webtoon-library-more > div {
+  position: absolute;
+  z-index: 2;
+  inset: calc(100% + 5px) 0 auto auto;
+  min-width: 124px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: var(--raise);
+}
+.webtoon-library-more button {
+  width: 100%;
+  min-height: 39px;
+  padding-inline: 10px;
+  border-radius: 6px;
+  text-align: start;
+}
+.webtoon-library-more :is(summary, button):hover { background: var(--hover); }
+
+.webtoon-library-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'status rating' 'count count';
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 8px;
+}
+.webtoon-status-filter {
+  grid-area: status;
+  display: flex;
+  gap: clamp(10px, 3vw, 36px);
+  width: min(100%, 420px);
+  border-bottom: 1px solid var(--border);
+}
+.webtoon-status-filter button {
+  position: relative;
+  min-height: 43px;
+  padding: 0 2px;
+  color: var(--muted);
+  font-size: 14px;
+  white-space: nowrap;
+}
+.webtoon-status-filter button[aria-pressed=true] { color: var(--accent); font-weight: 700; }
+.webtoon-status-filter button[aria-pressed=true]::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: currentColor;
+  border-radius: 1px;
+}
+.webtoon-library-count {
+  grid-area: count;
+  display: flex;
+  gap: 18px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.webtoon-rating-filter {
+  grid-area: rating;
+  min-width: 103px;
+  min-height: 36px;
+  border-radius: 9px;
+  color: var(--accent);
+  font: inherit;
+  font-size: 13px;
+}
+
+.webtoon-library-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 16px clamp(12px, 2.3vw, 33px);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.webtoon-library-tile {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  padding: 0;
+  border-radius: 9px;
+  text-align: start;
+}
+.webtoon-library-tile > strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.webtoon-library-tile > span:not(.watch-cover) {
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+.webtoon-library-tile:hover > strong { text-decoration: underline; }
+.webtoon-library :is(button, select):focus-visible, .webtoon-slideshow button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+.webtoon-library-empty { color: var(--muted); margin: 26px 0; }
+.webtoon-library > .watch-feedback { margin-top: 18px; }
+.webtoon-library .watch-cover, .webtoon-slideshow .watch-cover {
+  position: relative;
+  display: grid;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2 / 3;
+  place-items: center;
+  background: var(--panel-soft);
+  box-shadow: none;
+}
+.webtoon-library .watch-cover img, .webtoon-slideshow .watch-cover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.webtoon-cover-empty {
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.webtoon-cover-empty strong {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  background: var(--accent-soft);
+  border-radius: 12px;
+  color: var(--accent);
+  font-size: 14px;
+}
+
+.modal-backdrop.webtoon-slide-backdrop {
+  z-index: 110;
+  background: rgb(15 26 22 / 78%);
+  backdrop-filter: blur(3px);
+  padding: 24px max(14px, env(safe-area-inset-right)) 24px max(14px, env(safe-area-inset-left));
+}
+.dialog.webtoon-slideshow {
+  --slide-muted: #a8c3b3;
+  --slide-text: #ebf2ea;
+  --slide-accent: #bde2c5;
+  --focus: #c2e2ce;
+  width: min(1171px, 100%);
+  max-height: 100%;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--slide-text);
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.webtoon-slide-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 30px;
+  color: var(--slide-muted);
+  font-size: 12px;
+}
+.webtoon-slide-heading button { color: var(--slide-text); }
+.webtoon-slide-heading button:hover { text-decoration: underline; }
+
+.webtoon-slide-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 64%) minmax(0, 1fr);
+  align-items: center;
+  overflow: hidden;
+  min-height: 548px;
+  border-radius: 22px;
+  padding: 34px 0;
+  background: radial-gradient(ellipse at center, #476e57 0%, #294c42 43%, #182b28 85%);
+}
+.webtoon-slide-gallery { min-width: 0; padding-block: 8px; text-align: center; }
+.webtoon-slide-stage {
+  --slide-cover-size: clamp(145px, 19vw, 234px);
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: calc(var(--slide-cover-size) * 1.65);
+  overflow: clip;
+  touch-action: pan-y;
+  user-select: none;
+}
+.webtoon-slide-cover {
+  position: absolute;
+  width: var(--slide-cover-size);
+  transform: translateX(var(--shift, 0px)) rotate(var(--rotation, 0deg)) scale(var(--scale, 1));
+  transition: transform 230ms ease-out;
+  z-index: var(--depth, 2);
+  pointer-events: none;
+}
+.webtoon-slide-cover .watch-cover {
+  background: #dae5db;
+  border-radius: 11px;
+  box-shadow: 0 14px 24px #05140a80;
+}
+.webtoon-slideshow .webtoon-cover-empty { color: #405e50; }
+.webtoon-slideshow .webtoon-cover-empty strong { color: #275950; background: #c8dace; }
+.webtoon-slide-cover[data-offset="-2"] { --shift: -105%; --rotation: -12deg; --scale: .51; --depth: 0; }
+.webtoon-slide-cover[data-offset="-1"] { --shift: -67%; --rotation: -9deg; --scale: .74; --depth: 1; }
+.webtoon-slide-cover[data-offset="1"] { --shift: 67%; --rotation: 9deg; --scale: .74; --depth: 1; }
+.webtoon-slide-cover[data-offset="2"] { --shift: 105%; --rotation: 12deg; --scale: .51; --depth: 0; }
+.webtoon-slide-stage button {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: #f8faf2;
+  background: #355b4e;
+}
+.webtoon-slide-stage button:hover:not([aria-disabled=true]) { background: #497360; }
+.webtoon-slide-stage button[aria-disabled=true] { color: #9fb9ad; background: #263d35; cursor: default; }
+.webtoon-slide-prev { inset-inline-start: max(12px, 4.5%); }
+.webtoon-slide-next { inset-inline-end: max(12px, 4.5%); }
+.webtoon-slide-count, .webtoon-slide-key-hint, .webtoon-slide-swipe-hint {
+  margin: 0;
+  color: var(--slide-muted);
+  font-size: 12px;
+}
+.webtoon-slide-count { margin-top: 6px; }
+.webtoon-slide-key-hint { margin-top: 10px; }
+
+.webtoon-slide-info {
+  display: grid;
+  align-content: center;
+  min-width: 0;
+  min-height: 402px;
+  padding: 24px 36px;
+  border-inline-start: 1px solid #39564b;
+}
+.webtoon-slide-kind, .webtoon-slide-rating { color: var(--slide-accent); font-weight: 700; }
+.webtoon-slide-kind { font-size: 13px; margin-bottom: 5px; }
+.webtoon-slide-title-row {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.webtoon-slide-title-row h2 {
+  margin: 0;
+  font-size: clamp(26px, 2.45vw, 35px);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.webtoon-slide-title-row button {
+  flex: none;
+  min-width: 72px;
+  min-height: 44px;
+  padding-inline: 12px;
+  border-radius: 11px;
+  color: #19362b;
+  background: #d4e9d7;
+  font-weight: 700;
+  font-size: 13px;
+}
+.webtoon-slide-title-row button:hover { background: #edfaef; }
+.webtoon-slide-rating { margin: 12px 0 0; font-size: 16px; }
+.webtoon-slide-metadata {
+  display: grid;
+  gap: 12px;
+  margin: 24px 0 0;
+  padding: 20px 0 0;
+  border-top: 1px solid #39564b;
+}
+.webtoon-slide-metadata div { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 16px; }
+.webtoon-slide-metadata dd { margin: 0; overflow-wrap: anywhere; }
+.webtoon-slide-metadata dt, .webtoon-slide-note h3 { color: var(--slide-muted); font-size: 13px; font-weight: 500; }
+.webtoon-slide-note { margin-top: 30px; }
+.webtoon-slide-note h3, .webtoon-slide-note p { margin: 0; }
+.webtoon-slide-note p { margin-top: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.webtoon-slide-swipe-hint { display: none; }
+
+.webtoon-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .webtoon-library-heading { grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 5px; }
+  .webtoon-library-heading h1 { font-size: 2.25rem; }
+  .webtoon-library-heading .watch-library-search { min-height: 43px; }
+  .webtoon-library-controls { grid-template-areas: 'status status' 'count rating'; margin-bottom: 14px; }
+  .webtoon-status-filter { width: 100%; justify-content: space-between; }
+  .webtoon-status-filter button { font-size: 13px; }
+  .webtoon-library-count { font-size: 11px; }
+  .webtoon-library-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px 14px; }
+  .webtoon-library-tile > strong { font-size: 13px; }
+  .webtoon-library-tile > span:not(.watch-cover) { font-size: 10px; }
+
+  .modal-backdrop.webtoon-slide-backdrop { background: rgb(15 26 22 / 87%); padding-block: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-bottom)); }
+  .webtoon-slide-heading { margin-bottom: 20px; }
+  .webtoon-slide-panel {
+    display: block;
+    min-height: 0;
+    padding: 32px 0 20px;
+    border-radius: 17px;
+  }
+  .webtoon-slide-gallery { padding-block: 0; }
+  .webtoon-slide-stage { --slide-cover-size: clamp(140px, 42vw, 164px); }
+  .webtoon-slide-cover[data-offset="-2"], .webtoon-slide-cover[data-offset="2"] { display: none; }
+  .webtoon-slide-cover[data-offset="-1"] { --shift: -56%; --scale: .65; }
+  .webtoon-slide-cover[data-offset="1"] { --shift: 56%; --scale: .65; }
+  .webtoon-slide-info {
+    min-height: 0;
+    margin: 18px 20px 0;
+    padding: 20px 0 0;
+    border-inline-start: 0;
+    border-top: 1px solid #39564b;
+  }
+  .webtoon-slide-title-row h2 { font-size: 24px; }
+  .webtoon-slide-rating { margin-top: 3px; font-size: 14px; }
+  .webtoon-slide-metadata {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 6px;
+    margin-top: 6px;
+    padding-top: 0;
+    border: 0;
+    color: var(--slide-muted);
+    font-size: 13px;
+  }
+  .webtoon-slide-metadata div { display: flex; gap: 6px; }
+  .webtoon-slide-metadata div + div::before { content: '·'; }
+  .webtoon-slide-metadata dt { position: absolute; clip-path: inset(50%); }
+  .webtoon-slide-kind, .webtoon-slide-note, .webtoon-slide-key-hint { display: none; }
+  .webtoon-slide-swipe-hint { display: block; text-align: center; margin-top: 28px; }
+}
+@media (max-width: 349px) {
+  .webtoon-library-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .webtoon-slide-cover { transition: none; }
+}

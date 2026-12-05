@@ -168,6 +168,17 @@
   height: 100%;
   object-fit: contain;
 }
+.webtoon-library .watch-cover--filled { isolation: isolate; overflow: hidden; }
+.webtoon-library .watch-cover--filled::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: center / cover no-repeat var(--watch-cover-backdrop);
+  filter: blur(13px) saturate(.88) brightness(.82);
+  transform: scale(1.22);
+  pointer-events: none;
+}
+.webtoon-library .watch-cover--filled > img { z-index: 1; }
 .webtoon-cover-empty {
   display: grid;
   justify-items: center;

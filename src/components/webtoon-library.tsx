@@ -12,7 +12,7 @@ const statusLabels = { all: '전체', ...watchStatuses, completed: '감상 완�
 const statuses = Object.keys(statusLabels) as (WatchStatus | 'all')[];
 const orderLabel = '별점 높은 순';
 const ratingLabel = (rating: number | undefined) => rating === undefined ? '미평가' : `★ ${rating.toFixed(1)}`;
-type CoverRenderer = (entry: WatchEntry) => ReactNode;
+type CoverRenderer = (entry: WatchEntry, fillBackdrop?: boolean) => ReactNode;
 
 export default function WebtoonLibrary({ entries, cover, onBack, onAdd, onEdit, onSaveCovers, children }: {
   entries: WatchEntry[];
@@ -113,7 +113,7 @@ export default function WebtoonLibrary({ entries, cover, onBack, onAdd, onEdit, 
             opener.current.focus({ preventScroll: true });
             setSelectedId(entry.id);
           }}>
-          {cover(entry)}
+          {cover(entry, true)}
           <strong>{entry.title}</strong>
           <span>{ratingLabel(entry.watch.rating)} · {statusLabels[entry.watch.status]}</span>
         </button>

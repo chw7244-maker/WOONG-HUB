@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
 import { ArrowUpRight, BookMarked, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, Clapperboard, Feather, Pencil, Plus, Search, Star, StarHalf, Trash2, Tv } from 'lucide-react';
 import { isCalendarDay } from '@/lib/calendar';
 import { koreanDate, safeUrl, type Entry } from '@/lib/store';
@@ -15,6 +15,7 @@ import WebtoonLibrary from './webtoon-library';
 
 const icons = { movie: Clapperboard, tv: Tv, webtoon: BookOpen, novel: Feather, book: BookMarked };
 const types = Object.keys(watchTypes) as WatchType[];
+const overviewTypes = ['webtoon', 'book', 'novel', 'movie', 'tv'] as const;
 const statuses = Object.keys(watchStatuses) as WatchStatus[];
 const tmdbTitle = (type: 'movie' | 'tv', item: WatchCatalogItem) => `https://www.themoviedb.org/${type}/${item.id}?language=ko-KR`;
 type RecordProgress = (entry: WatchEntry, page?: number) => void;
@@ -80,6 +81,43 @@ function WatchTile({ entry, onOpen }: { entry: WatchEntry; onOpen: () => void })
     <span>{watchMeta(watch)}</span>
     {summary && <span className="watch-tile-summary">{summary}</span>}
   </button>;
+}
+
+function WatchTypeLink({ type, onNavigate, children, label }: {
+  type: WatchType; onNavigate: (type: WatchType) => void; children: ReactNode; label?: string;
+}) {
+  function navigate(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    event.preventDefault();
+    onNavigate(type);
+  }
+
+  return <a href={`/watch/?type=${type}`} onClick={navigate} aria-label={label}>{children}</a>;
+}
+
+function WatchOverviewShelf({ type, count, items, onOpen, onNavigate }: {
+  type: WatchType; count: number; items: WatchEntry[];
+  onOpen: (id: string) => void; onNavigate: (type: WatchType) => void;
+}) {
+  const title = watchTypes[type];
+  return <section className="watch-overview-shelf" aria-labelledby={`watch-overview-${type}`}>
+    <header>
+      <h2 id={`watch-overview-${type}`}>{title} <span>{count}편</span></h2>
+      <WatchTypeLink type={type} onNavigate={onNavigate} label={`${title} 전체 보기`}>
+        전체 보기 <ChevronRight size={13} aria-hidden="true"/>
+      </WatchTypeLink>
+    </header>
+    {items.length ? <ul className="watch-overview-grid">
+      {items.slice(0, 6).map(entry => <li key={entry.id}>
+        <button type="button" className="watch-tile" aria-haspopup="dialog" onClick={() => onOpen(entry.id)}>
+          <WatchCover entry={entry} placeholder={<span className="watch-overview-placeholder"><strong>{title}</strong>표지 없음</span>}/>
+          <strong>{entry.title}</strong>
+          <span>{entry.watch.progress ? `${watchStatusLabels(type)[entry.watch.status]} · ${progressLabel(entry.watch)}`
+            : watchStatusLabels(type)[entry.watch.status]}</span>
+        </button>
+      </li>)}
+    </ul> : <p className="watch-overview-empty">{count ? '검색 결과가 없어요.' : '등록된 작품이 없어요.'}</p>}
+  </section>;
 }
 
 function WatchShelf({ title, items, onOpen, onMore }: {
@@ -230,6 +268,7 @@ export default function WatchHub({ entries, type, onTypeChange, onAdd, onEdit, o
   const matches = collection.filter(item => (type === 'all' || item.watch.type === type) &&
     matchesSearch([item.title, item.detail, watchTypes[item.watch.type], item.watch.webtoonCatalog?.platform ?? '', item.watch.webtoonCatalog?.creator ?? '',
       item.watch.author ?? '', item.watch.readingPlatform ?? '', item.watch.publisher ?? '', item.watch.isbn ?? '', item.watch.edition ?? ''], terms));
+  const overview = type === 'all';
   const reading = isReadingType(type);
   const recentReading = reading && !terms.length ? matches.find(entry => entry.watch.status === 'watching') : undefined;
   const statusLabels = watchStatusLabels(type);
@@ -241,19 +280,25 @@ export default function WatchHub({ entries, type, onTypeChange, onAdd, onEdit, o
     action(entry);
   }
 
-  return <div className="watch-hub">
+  const searchField = <label className="watch-library-search"><Search size={16} aria-hidden="true"/><input type="search" aria-label={type === 'book' ? '내 서재 검색' : '내 작품 검색'} placeholder={type === 'book' ? '내 서재 검색' : '내 작품 검색'} value={query} onChange={event => setQuery(event.target.value)}/></label>;
+
+  return <div className={overview ? "watch-hub watch-hub-overview" : "watch-hub"}>
     <header className="watch-heading">
       <p>취미 / 작품</p>
       <h1>작품 보관함</h1>
+      {overview && <p className="watch-overview-intro">종류별로 둘러보고, 찾는 제목은 바로 검색해 보세요.</p>}
       <div className="watch-heading-actions">
         {(type === 'all' || isScreenType(type)) && <details className="watch-quick-add"><summary className="button secondary">바로 추가</summary>{quickAdd}</details>}
         <button type="button" className="button primary watch-add" aria-haspopup="dialog" onClick={() => onAdd(type === 'all' ? 'movie' : type)}><Plus size={16} aria-hidden="true"/>{type === 'book' ? '도서 찾기' : reading ? `${watchTypes[type]} 추가` : '작품 추가'}</button>
       </div>
-      <div className="watch-segments watch-type-filter" role="group" aria-label="작품 종류">
-        <button type="button" aria-pressed={type === 'all'} onClick={() => onTypeChange('all')}>전체</button>
+      {overview && searchField}
+      {overview ? <nav className="watch-overview-types" aria-label="작품 종류">
+        {overviewTypes.map(value => <WatchTypeLink key={value} type={value} onNavigate={onTypeChange}>{watchTypes[value]}</WatchTypeLink>)}
+      </nav> : <div className="watch-segments watch-type-filter" role="group" aria-label="작품 종류">
+        <button type="button" aria-pressed={false} onClick={() => onTypeChange('all')}>전체</button>
         {types.map(value => <button key={value} type="button" aria-pressed={type === value} onClick={() => onTypeChange(value)}>{watchTypes[value]}</button>)}
-      </div>
-      <label className="watch-library-search"><Search size={16} aria-hidden="true"/><input type="search" aria-label={type === 'book' ? '내 서재 검색' : '내 작품 검색'} placeholder={type === 'book' ? '내 서재 검색' : '내 작품 검색'} value={query} onChange={event => setQuery(event.target.value)}/></label>
+      </div>}
+      {!overview && searchField}
     </header>
     {type === 'book' && <h2 className="watch-library-title">내 서재</h2>}
     {linked && <button type="button" className="watch-news-link" aria-haspopup="dialog" onClick={() => setSelectedId(linked.id)}><span>뉴스에서 연 작품</span><strong>{linked.title}</strong><ChevronRight size={16} aria-hidden="true"/></button>}
@@ -266,13 +311,17 @@ export default function WatchHub({ entries, type, onTypeChange, onAdd, onEdit, o
       </div>
       <ProgressAction entry={recentReading} onProgress={onProgress}/>
     </section>}
-    {matches.length === 0 && <section className="watch-empty panel">
+    {!overview && matches.length === 0 && <section className="watch-empty panel">
       {reading ? <BookOpen size={28} aria-hidden="true"/> : <Clapperboard size={28} aria-hidden="true"/>}
       <h2>{terms.length ? '조건에 맞는 작품이 없어요' : reading ? `읽고 싶은 ${watchTypes[type]}부터 모아보세요` : collection.length ? '이 탭에 등록된 작품이 없어요' : '보고 싶은 작품부터 모아보세요'}</h2>
       {!terms.length && reading && <p>제목을 등록하고 {type === 'novel' ? '읽은 회차' : '읽은 쪽수'}를 기록해보세요.</p>}
       {!collection.length && !reading && <p>작품을 저장하고 감상과 독서 기록을 남겨보세요.</p>}
     </section>}
-    {watchGroups.map(group => {
+    {overview ? <div className="watch-overview-shelves">
+      {overviewTypes.map(value => <WatchOverviewShelf key={value} type={value}
+        count={collection.filter(entry => entry.watch.type === value).length}
+        items={matches.filter(entry => entry.watch.type === value)} onOpen={setSelectedId} onNavigate={onTypeChange}/>)}
+    </div> : watchGroups.map(group => {
       const items = matches.filter(item => item.watch.status === group);
       return items.length > 0 && <WatchShelf key={`${type}:${query}:${group}`} title={shelfTitle(group)} items={items} onOpen={setSelectedId} onMore={() => setExpanded(group)}/>;
     })}

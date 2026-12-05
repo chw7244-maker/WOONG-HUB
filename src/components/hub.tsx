@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { AudioLines, Bell, CalendarDays, Check, ChevronDown, ChevronLeft, Gamepad2, Headphones, ListTodo, Moon, Newspaper, Plus, SlidersHorizontal, Sun, X, BriefcaseBusiness, Database, type LucideIcon, SquarePen } from 'lucide-react';
 import WeatherCard, { WeatherCitySelect, useForecast } from './weather';
 import NewsHub from './news-hub';
@@ -87,11 +87,38 @@ export default function Hub({section}:{section:string}) {
   },[]);
   useEffect(()=>{if(!ready)return;document.documentElement.dataset.theme=data.preferences.theme;rememberTheme(data.preferences.theme);const color=getComputedStyle(document.documentElement).getPropertyValue('--theme-color').trim();if(color)document.querySelector('meta[name="theme-color"]')?.setAttribute('content',color);},[ready,data.preferences.theme]);
   useEffect(()=>{setToast(null);setWorkView(initialWorkView);},[sync.userId]);
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     if(section!=='watch')return;
-    const type=new URLSearchParams(window.location.search).get('type');
-    setWatchTab(watchTypeFilter(type));
+    const readWatchTab=()=>setWatchTab(watchTypeFilter(new URLSearchParams(window.location.search).get('type')));
+    readWatchTab();
+    window.addEventListener('popstate',readWatchTab);
+    return ()=>window.removeEventListener('popstate',readWatchTab);
   },[section]);
+  useLayoutEffect(()=>{
+    if(section!=='watch'||!ready||watchTab!=='all'||watchTypeFilter(new URLSearchParams(window.location.search).get('type'))!=='all')return;
+    const overviewScroll=window.history.state?.woongWatchOverviewScroll;
+    if(typeof overviewScroll==='number')window.scrollTo({top:overviewScroll,behavior:'instant'});
+  },[section,ready,watchTab]);
+
+  function changeWatchTab(next:WatchType|'all'){
+    if(next===watchTab)return;
+    const history=window.history;
+    const url=new URL(window.location.href);
+    if(next==='all'&&history.state?.woongWatchFromOverview){
+      history.back();
+      return;
+    }
+    if(next==='all')url.searchParams.delete('type');
+    else url.searchParams.set('type',next);
+    if(watchTab==='all'){
+      history.replaceState({...history.state,woongWatchOverviewScroll:window.scrollY},'',window.location.href);
+      history.pushState({woongWatchFromOverview:true},'',url);
+    }else{
+      history.replaceState(history.state,'',url);
+    }
+    setWatchTab(next);
+    window.scrollTo({top:0,behavior:'instant'});
+  }
   useEffect(()=>{if(!toast)return;const t=setTimeout(()=>setToast(null),toast.undo||toast.revert||toast.revertMany?12000:4500);return()=>clearTimeout(t);},[toast]);
   useEffect(()=>{const handle=(event:KeyboardEvent)=>{if(document.querySelector('[role="dialog"]'))return;if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='k'){event.preventDefault();setSearchOpen(true);}if(event.key==='Escape')setNotificationOpen(false);};document.addEventListener('keydown',handle);return()=>document.removeEventListener('keydown',handle);},[]);
   function persist(next:HubData) {return sync.client.change(next);}
@@ -259,7 +286,7 @@ export default function Hub({section}:{section:string}) {
           {hobbyOf(section)&&!(section==='watch'&&watchTab==='webtoon')&&<HobbyTabs section={section}/>}
           {section!=='news'&&section!=='hobbies'&&section!=='work'&&section!=='watch'&&!gameSection&&<div className="page-heading section-heading"><div><h1>{currentInfo?.title}</h1><p>{section==='music'&&entries('music').length&&today?musicSummary(entries('music'),today):currentInfo?.description}</p></div>{section==='music'&&<AlbumQuickAdd entries={entries('music')} onAdd={quickAdd}/>} {currentInfo?.kind&&!['audio','music','calendar','library'].includes(section)&&<button className="button primary" onClick={()=>setModal({kind:activeKind})}><Plus size={15}/>{kindLabels[activeKind]} 추가</button>}</div>}
           {section==='hobbies'?<HobbyLibrary entries={data.entries} favoriteIds={data.preferences.hobbyFavoriteIds} onFavorite={toggleHobbyFavorite} onOpen={openEntry} match={<HobbyMatch now={now} football={football}/>} setup={selectedSetup}/>:section==='football'?<FootballHub saved={savedFixtureIds} onSave={addFixture}/>:section==='watch'?
-            <WatchHub key={sync.userId} entries={entries('watch')} type={watchTab} onTypeChange={setWatchTab} onProgress={recordWatchProgress}
+            <WatchHub key={sync.userId} entries={entries('watch')} type={watchTab} onTypeChange={changeWatchTab} onProgress={recordWatchProgress}
               quickAdd={<WatchQuickAdd entries={entries('watch')} onAdd={quickAdd}/>}
               onAdd={watchType=>setModal({kind:'watch',watchType})} onEdit={openEntry} onDelete={setDeleteEntry} onSave={save}
               onSaveCovers={(list,message)=>bulkSave(list,message,true)}/>

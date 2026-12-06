@@ -3,21 +3,22 @@
 import {useEffect, useState} from 'react';
 import {Gamepad2, Image as ImageIcon, List} from 'lucide-react';
 
-export function GameCover({imageUrl,title,thumb=false,preserveNarrow=false}:{
-  imageUrl?:string;title:string;thumb?:boolean;preserveNarrow?:boolean;
+export function GameCover({imageUrl,fallbackUrl,title,thumb=false,preserveNarrow=false,eager=false}:{
+  imageUrl?:string;fallbackUrl?:string;title:string;thumb?:boolean;preserveNarrow?:boolean;eager?:boolean;
 }) {
-  const [failed,setFailed] = useState(false);
+  const [failedImages,setFailedImages] = useState<string[]>([]);
   const [narrowImage,setNarrowImage] = useState<string>();
-  const showImage=Boolean(imageUrl)&&!failed;
-  const showWhole=showImage&&preserveNarrow&&narrowImage===imageUrl;
+  const src=[imageUrl,fallbackUrl].find(url=>url&&!failedImages.includes(url));
+  const showWhole=Boolean(src)&&preserveNarrow&&narrowImage===src;
   return <div className={'game-cover'+(thumb?' game-thumb':'')+(showWhole?' game-cover-whole':'')}>
-    {showImage ? <>
-      {showWhole&&<img className="game-cover-ambient" src={imageUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
-      <img src={imageUrl} alt={thumb?'':title} loading="lazy" referrerPolicy="no-referrer" onError={()=>setFailed(true)}
+    {src ? <>
+      {showWhole&&<img className="game-cover-ambient" src={src} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
+      <img key={src} src={src} alt={thumb?'':title} loading={eager?'eager':'lazy'} referrerPolicy="no-referrer"
+        onError={()=>setFailedImages(previous=>[...previous,src])}
         onLoad={preserveNarrow?event=>{
           const {naturalWidth,naturalHeight}=event.currentTarget;
           // Preserve portraits and near-square images that would lose much of their artwork in the horizontal frame.
-          if(naturalHeight&&naturalWidth/naturalHeight<=5/4)setNarrowImage(imageUrl);
+          if(naturalHeight&&naturalWidth/naturalHeight<=5/4)setNarrowImage(src);
         }:undefined}/>
     </> : <div className="game-cover-placeholder"><Gamepad2 size={thumb?20:43} strokeWidth={thumb?1.6:1.1} aria-hidden="true"/></div>}
   </div>;

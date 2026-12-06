@@ -10,6 +10,7 @@ import SteamHome from './steam-home';
 import GameLibraryFilter, { defaultGameLibraryFilters, type GameLibraryFilters } from './game-library-filters';
 import { GameCover, GameViewToggle, useDeviceChoice, useGameView } from './game-view';
 import type {XboxGame} from './xbox-history';
+import {xboxGameHeader} from '@/lib/xbox-game-covers';
 
 const starPath='M12 2.8l2.85 5.78 6.38.93-4.62 4.5 1.09 6.35L12 17.36l-5.7 3 1.09-6.35-4.62-4.5 6.38-.93z';
 /** One star filled, half filled or empty for a score; the half fill uses the gradient GamesHub defines once. */
@@ -90,11 +91,10 @@ export default function GamesHub({active,entries,goneIds,xboxGames,onAdd,onEdit,
   const [query,setQuery]=useState(''),[status,setStatus]=useState('전체');
   const [filters,setFilters]=useState<GameLibraryFilters>(defaultGameLibraryFilters);
   const [selectedId,setSelectedId]=useState<string|null>(null),[ratingId,setRatingId]=useState<string|null>(null);
-  const [pageSize,setPageSize]=useState(8);
-  const [page,setPage]=useState({key:'',extra:0});
+  const [eagerCoverCount,setEagerCoverCount]=useState(12);
   useEffect(()=>{
     const phone=window.matchMedia('(max-width: 760px)');
-    const update=()=>setPageSize(phone.matches?6:8);
+    const update=()=>setEagerCoverCount(phone.matches?4:12);
     update();
     phone.addEventListener('change',update);
     return()=>phone.removeEventListener('change',update);
@@ -139,24 +139,15 @@ export default function GamesHub({active,entries,goneIds,xboxGames,onAdd,onEdit,
   }).sort(sort==='name'?(a,b)=>a.title.localeCompare(b.title,'ko')
     :sort==='time'?(a,b)=>(playOf(b).minutes??-1)-(playOf(a).minutes??-1)
     :sort==='played'?recentPlayed:sort==='rating'?byRatingThenTitle:recentAdded);
-  const pageKey=JSON.stringify([normalizedQuery,status,platform,sort,ratingFilter]);
-  const limit=pageSize+(page.key===pageKey?page.extra:0);
   const sortedIndex=new Map(records.map((entry,index)=>[entry.id,index]));
-  let remaining=limit;
-  const groups=groupGames(records,groupBy).flatMap(group=>{
-    if(!remaining)return [];
+  let offset=0;
+  const groups=groupGames(records,groupBy).map(group=>{
     const ordered=groupBy==='none'?group.entries:[...group.entries].sort((a,b)=>sortedIndex.get(a.id)!-sortedIndex.get(b.id)!);
-    const shown=ordered.slice(0,remaining);
-    remaining-=shown.length;
-    return [{label:group.label,entries:shown,total:ordered.length,average:averageRating(ordered)}];
+    const result={label:group.label,entries:ordered,total:ordered.length,average:averageRating(ordered),offset};
+    offset+=ordered.length;
+    return result;
   });
   const filtered=Boolean(normalizedQuery)||status!=='전체'||platform!=='전체'||ratingFilter!=='all';
-  const showMore=()=>setPage(current=>({key:pageKey,extra:(current.key===pageKey?current.extra:0)+pageSize}));
-  const changeFilters=(next:GameLibraryFilters)=>{
-    if(next.platform===platform&&next.sort===sort&&next.rating===ratingFilter)return;
-    setPage({key:'',extra:0});
-    setFilters(next);
-  };
 
   function rate(entry:Entry,value:number|null){
     if(value===ratingOf(entry))return;
@@ -177,12 +168,9 @@ export default function GamesHub({active,entries,goneIds,xboxGames,onAdd,onEdit,
       </details></div>
       <div className="my-games-tools">
         <label className="game-search"><Search size={16} aria-hidden="true"/>
-          <input type="search" aria-label="게임 검색" placeholder="게임 제목 검색" value={query} onChange={event=>{
-            if(event.target.value.trim().toLocaleLowerCase()!==normalizedQuery)setPage({key:'',extra:0});
-            setQuery(event.target.value);
-          }}/>
+          <input type="search" aria-label="게임 검색" placeholder="게임 제목 검색" value={query} onChange={event=>setQuery(event.target.value)}/>
         </label>
-        <GameLibraryFilter values={filters} count={records.length} onChange={changeFilters} active={active} groupBy={groupBy} onGroupChange={setGroupBy}/>
+        <GameLibraryFilter values={filters} count={records.length} onChange={setFilters} active={active} groupBy={groupBy} onGroupChange={setGroupBy}/>
       </div>
     </header>
     {continuing&&<button type="button" className="my-games-continue" aria-haspopup="dialog" onClick={event=>{
@@ -201,9 +189,7 @@ export default function GamesHub({active,entries,goneIds,xboxGames,onAdd,onEdit,
     {steamStats.error&&<p className="form-error" role="alert">{steamStats.error}</p>}
     <div className="game-toolbar"><div className="my-games-status-tabs" role="group" aria-label="게임 상태 필터">
       {['전체',...new Set([...gameStatuses,...entries.map(e=>e.status).filter(Boolean)])].map(value=><button key={value}
-        className={status===value?'selected':''} aria-pressed={status===value} type="button" onClick={()=>{
-          if(status!==value){setPage({key:'',extra:0});setStatus(value);}
-        }}>{value}{value==='전체'&&<span>{entries.length}</span>}</button>)}
+        className={status===value?'selected':''} aria-pressed={status===value} type="button" onClick={()=>setStatus(value)}>{value}{value==='전체'&&<span>{entries.length}</span>}</button>)}
     </div></div>
     <div className="game-result-bar">
       <div className="my-games-results-heading"><h2>내 게임</h2><span className="game-result-count" role="status">{records.length.toLocaleString('ko-KR')}개</span></div>
@@ -212,9 +198,9 @@ export default function GamesHub({active,entries,goneIds,xboxGames,onAdd,onEdit,
     {!records.length?<section className="panel games-empty"><Gamepad2 size={42} strokeWidth={1.1}/><h2>{filtered?'조건에 맞는 게임이 없어요':'다음 모험을 기록해보세요.'}</h2><p>{filtered?'검색어나 상태, 플랫폼, 별점을 바꿔보세요.':'Steam 상점 정보와 나만의 플레이 기록으로 게임 라이브러리를 채워보세요.'}</p><button className="button primary" onClick={onAdd}><Plus size={15}/>게임 추가하기</button></section>
     :view==='list'?<section className="game-list" aria-label="게임 목록">{groups.map(group=><div className="game-group" key={group.label||'all'}>
       {group.label&&<div className="game-group-heading"><h2>{group.label}</h2><span>{group.total}개</span></div>}
-      <ul>{group.entries.map(entry=><li className="game-row" key={entry.id}>
+      <ul>{group.entries.map((entry,index)=><li className="game-row" key={entry.id}>
         <button type="button" className="game-row-main" onClick={()=>setSelectedId(entry.id)}>
-          <GameCover key={coverOf(entry)||'empty'} imageUrl={coverOf(entry)} title={entry.title} thumb/>
+          <GameCover key={coverOf(entry)||'empty'} imageUrl={coverOf(entry)} title={entry.title} thumb eager={group.offset+index<eagerCoverCount}/>
           <span className="game-row-copy"><strong>{entry.title}</strong><small>{[goneIds.includes(entry.id)?'Steam 찜에 없음':null,groupBy==='genre'?null:gameGenre(entry)==='장르 미기록'?null:gameGenre(entry),entry.category||'플랫폼 미기록'].filter(Boolean).join(' · ')}</small><small className="game-row-phone-meta">{entry.status||'상태 미기록'} · {timeOf(entry)}</small></span>
         </button>
         <span className="game-row-time">{timeOf(entry)}</span>
@@ -228,10 +214,11 @@ export default function GamesHub({active,entries,goneIds,xboxGames,onAdd,onEdit,
     :<div className="game-covers">
       {groups.map(group=><section className="game-shelf" key={group.label||'all'} aria-label={group.label||'게임 표지'}>
         {group.label&&<div className="game-shelf-heading"><h2>{group.label}</h2><span>{group.total}개{group.average===null?'':` · 평균 ★ ${group.average.toFixed(1)}`}</span></div>}
-        <div className="game-shelf-grid">{group.entries.map(entry=>{
-          const cover=coverOf(entry), score=ratingOf(entry);
+        <div className="game-shelf-grid">{group.entries.map((entry,index)=>{
+          const cover=coverOf(entry), header=xboxGameHeader(entry.game?.xboxTitleId), score=ratingOf(entry);
           return <button type="button" className="game-tile" key={entry.id} onClick={()=>setSelectedId(entry.id)}>
-            <span className="game-tile-cover"><GameCover key={cover||'empty'} imageUrl={cover} title={entry.title} preserveNarrow/></span>
+            <span className="game-tile-cover"><GameCover key={header||cover||'empty'} imageUrl={header||cover} fallbackUrl={header?cover:undefined}
+              title={entry.title} preserveNarrow eager={group.offset+index<eagerCoverCount}/></span>
             <span className="game-tile-copy">
               <strong>{entry.title}</strong>
               <small><span className="my-games-tile-score" aria-label={score===null?'미평가':`별점 ${ratingLabel(score)}점`}>
@@ -241,10 +228,6 @@ export default function GamesHub({active,entries,goneIds,xboxGames,onAdd,onEdit,
           </button>;
         })}</div>
       </section>)}
-    </div>}
-    {limit<records.length&&<div className="my-games-more">
-      <span>{limit.toLocaleString('ko-KR')} / {records.length.toLocaleString('ko-KR')}</span>
-      <button type="button" onClick={showMore}>게임 더 보기</button>
     </div>}
     <details className="my-games-steam-recent" open={summary==='open'} onToggle={event=>{
       const next=event.currentTarget.open?'open':'closed';

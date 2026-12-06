@@ -392,18 +392,6 @@ button.game-tile:hover .game-tile-cover, a.game-tile-cover:hover { transform: tr
   -webkit-box-orient: vertical;
 }
 .my-games .game-tile-copy small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.my-games-more { position: relative; display: grid; place-items: center; margin: 13px 0 18px; padding-block: 7px; border-top: 1px solid var(--games-line); }
-.my-games-more span { position: absolute; inset-inline-start: 0; color: var(--muted); font-size: 12px; }
-.my-games-more button {
-  min-height: 40px;
-  padding: 0 20px;
-  border: 1px solid var(--games-line);
-  border-radius: 999px;
-  background: var(--panel);
-  color: var(--accent);
-  font-weight: 700;
-}
-.my-games-more button:hover { background: var(--games-soft); }
 .my-games-steam-recent { margin-block: 15px; }
 .my-games-steam-recent > summary { cursor: pointer; min-height: 36px; padding: 7px 0; color: var(--accent); font-weight: 700; }
 

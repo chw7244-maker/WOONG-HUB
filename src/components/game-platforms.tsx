@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ChevronDown, Heart, Plus } from 'lucide-react';
+import { ChevronDown, Heart } from 'lucide-react';
 import type { Entry } from '@/lib/store';
 import GamesHub from './games-hub';
 import { GameQuickAdd } from './quick-add';
@@ -47,20 +47,21 @@ export default function GamePlatforms({ active, entries, onAdd, onEdit, onDelete
   const xbox = useXboxHistory(showXbox || visited.includes('xbox') || entries.some(entry=>entry.game?.xboxTitleId));
   const xboxGames = useMemo(()=>new Map(xbox.snapshot?.games.map(game=>[game.id,game])), [xbox.snapshot]);
 
+  const navigation = <nav className="game-platform-nav" aria-label="게임 기록 구분">
+    {gamePages.map(page => <Link key={page.id} href={page.href} aria-current={page.id === active ? 'page' : undefined}>{page.label}</Link>)}
+  </nav>;
+
   return <>
-    <div className="page-heading section-heading">
-      <div><h1>게임</h1><p>내 플레이 기록과 플랫폼별 라이브러리</p></div>
-    </div>
-    <nav className="game-platform-nav" aria-label="게임 기록 구분">
-      {gamePages.map(page => <Link key={page.id} href={page.href} aria-current={page.id === active ? 'page' : undefined}>{page.label}</Link>)}
-    </nav>
-    {showGames && <div className="game-add-tools">
-      <GameQuickAdd entries={entries} onAdd={onQuickAdd}/>
-      <button type="button" className="button primary" onClick={onAdd}><Plus size={15} aria-hidden="true"/>게임 추가</button>
-    </div>}
+    {!showGames && <>
+      <div className="page-heading section-heading">
+        <div><h1>게임</h1><p>내 플레이 기록과 플랫폼별 라이브러리</p></div>
+      </div>
+      {navigation}
+    </>}
     {/* Keep the list and Xbox results in memory when moving between game pages. */}
     {(showGames || visited.includes('games')) && <div hidden={!showGames}>
-      <GamesHub active={showGames} entries={entries} goneIds={goneIds} xboxGames={xboxGames} onQuickSave={onQuickSave} onAdd={onAdd} onEdit={onEdit} onDelete={onDelete}/>
+      <GamesHub active={showGames} entries={entries} goneIds={goneIds} xboxGames={xboxGames} onQuickSave={onQuickSave}
+        onAdd={onAdd} onEdit={onEdit} onDelete={onDelete} navigation={navigation} quickAdd={<GameQuickAdd entries={entries} onAdd={onQuickAdd}/>}/>
     </div>}
     <div hidden={!showSteam}>
       {showSteam && <SteamAccount entries={entries} onEdit={onEdit} onSave={onSave}/>}

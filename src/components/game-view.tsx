@@ -32,12 +32,14 @@ type GameView = 'list' | 'cover';
 const gameViews = ['list','cover'] as const;
 
 export function useGameView(platform:'games'|'steam'|'xbox') {
-  return useDeviceChoice<GameView>(`woong-hub:${platform}-view`,platform==='games'?'list':'cover',gameViews,{cards:'cover'});
+  return useDeviceChoice<GameView>(`woong-hub:${platform}-view`,'cover',gameViews,{cards:'cover'});
 }
 
-export function GameViewToggle({view,onChange,label}:{view:GameView;onChange:(view:GameView)=>void;label:string}) {
+export function GameViewToggle({view,onChange,label,coverFirst=false}:{view:GameView;onChange:(view:GameView)=>void;label:string;coverFirst?:boolean}) {
+  const options = coverFirst ? ['cover','list'] as const : gameViews;
   return <div className="game-view-toggle" role="group" aria-label={label}>
-    <button type="button" aria-pressed={view==='list'} onClick={()=>onChange('list')}><List size={15} aria-hidden="true"/>목록</button>
-    <button type="button" aria-pressed={view==='cover'} onClick={()=>onChange('cover')}><ImageIcon size={15} aria-hidden="true"/>표지</button>
+    {options.map(option => <button key={option} type="button" aria-pressed={view===option} onClick={()=>onChange(option)}>
+      {option==='cover'?<><ImageIcon size={15} aria-hidden="true"/>표지</>:<><List size={15} aria-hidden="true"/>목록</>}
+    </button>)}
   </div>;
 }

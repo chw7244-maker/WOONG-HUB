@@ -3,12 +3,23 @@
 import {useEffect, useState} from 'react';
 import {Gamepad2, Image as ImageIcon, List} from 'lucide-react';
 
-export function GameCover({imageUrl,title,thumb=false}:{imageUrl?:string;title:string;thumb?:boolean}) {
+export function GameCover({imageUrl,title,thumb=false,preserveNarrow=false}:{
+  imageUrl?:string;title:string;thumb?:boolean;preserveNarrow?:boolean;
+}) {
   const [failed,setFailed] = useState(false);
-  return <div className={thumb?'game-cover game-thumb':'game-cover'}>
-    {imageUrl && !failed
-      ? <img src={imageUrl} alt={thumb?'':title} loading="lazy" referrerPolicy="no-referrer" onError={()=>setFailed(true)}/>
-      : <div className="game-cover-placeholder"><Gamepad2 size={thumb?20:43} strokeWidth={thumb?1.6:1.1} aria-hidden="true"/></div>}
+  const [narrowImage,setNarrowImage] = useState<string>();
+  const showImage=Boolean(imageUrl)&&!failed;
+  const showWhole=showImage&&preserveNarrow&&narrowImage===imageUrl;
+  return <div className={'game-cover'+(thumb?' game-thumb':'')+(showWhole?' game-cover-whole':'')}>
+    {showImage ? <>
+      {showWhole&&<img className="game-cover-ambient" src={imageUrl} alt="" aria-hidden="true" referrerPolicy="no-referrer"/>}
+      <img src={imageUrl} alt={thumb?'':title} loading="lazy" referrerPolicy="no-referrer" onError={()=>setFailed(true)}
+        onLoad={preserveNarrow?event=>{
+          const {naturalWidth,naturalHeight}=event.currentTarget;
+          // Preserve portraits and near-square images that would lose much of their artwork in the horizontal frame.
+          if(naturalHeight&&naturalWidth/naturalHeight<=5/4)setNarrowImage(imageUrl);
+        }:undefined}/>
+    </> : <div className="game-cover-placeholder"><Gamepad2 size={thumb?20:43} strokeWidth={thumb?1.6:1.1} aria-hidden="true"/></div>}
   </div>;
 }
 

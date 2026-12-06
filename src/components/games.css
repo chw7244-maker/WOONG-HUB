@@ -360,8 +360,6 @@ button.game-tile:hover .game-tile-cover, a.game-tile-cover:hover { transform: tr
 .my-games .game-result-bar { margin: 0 0 10px; gap: 7px 12px; }
 .my-games-results-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .my-games-results-heading h2 { font-size: 19px; }
-.my-games .game-group-controls { width: auto; color: var(--muted); font-size: 12px; }
-.my-games .game-group-controls select { width: auto; min-height: 32px; padding: 4px 6px; font-size: 12px; }
 .my-games .game-view-toggle { padding: 3px; border: 1px solid var(--games-line); border-radius: 11px; background: var(--games-soft); box-shadow: none; }
 .my-games .game-view-toggle button { min-height: 34px; padding-inline: 9px; border-radius: 8px; }
 .my-games .game-view-toggle button[aria-pressed=true] { background: var(--panel); color: var(--accent); box-shadow: 0 1px 3px #203a3026; }
@@ -370,10 +368,22 @@ button.game-tile:hover .game-tile-cover, a.game-tile-cover:hover { transform: tr
 .my-games .game-shelf-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px 14px; }
 .my-games .game-tile { display: grid; align-content: start; grid-template-columns: minmax(0, 1fr); gap: 5px; }
 .my-games .game-tile-cover { border-radius: 12px; box-shadow: none; }
+.my-games .game-tile-cover .game-cover-whole > img {
+  position: absolute;
+  inset: 0;
+  object-fit: contain;
+}
+.my-games .game-tile-cover .game-cover-whole > .game-cover-ambient {
+  object-fit: cover;
+  transform: scale(1.12);
+  filter: blur(12px) brightness(.57) saturate(.8);
+}
+.my-games-tile-score { color: var(--star); font-weight: 700; }
+.my-games-tile-score svg { margin-inline-end: 3px; fill: currentColor; }
+
 .my-games .game-tile-copy { padding-inline: 1px; }
 .my-games .game-tile-copy strong {
   display: -webkit-box;
-  min-height: 2.5em;
   overflow: hidden;
   line-height: 1.25;
   overflow-wrap: anywhere;
@@ -382,7 +392,6 @@ button.game-tile:hover .game-tile-cover, a.game-tile-cover:hover { transform: tr
   -webkit-box-orient: vertical;
 }
 .my-games .game-tile-copy small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.my-games .game-tile-rating { font-size: 12px; }
 .my-games-more { position: relative; display: grid; place-items: center; margin: 13px 0 18px; padding-block: 7px; border-top: 1px solid var(--games-line); }
 .my-games-more span { position: absolute; inset-inline-start: 0; color: var(--muted); font-size: 12px; }
 .my-games-more button {
@@ -435,6 +444,7 @@ button.game-tile:hover .game-tile-cover, a.game-tile-cover:hover { transform: tr
 .my-games-filter-panel fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .my-games-filter-panel legend { padding: 0 0 4px; color: var(--muted); font-size: 12px; font-weight: 700; }
 .my-games-filter-platform > div { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 3px; padding: 3px; border-radius: 11px; background: var(--games-soft); }
+.my-games-filter-group > div { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .my-games-filter-platform button { min-height: 38px; padding: 0 3px; border-radius: 8px; white-space: nowrap; }
 .my-games-filter-platform button[aria-pressed=true] { background: var(--panel); font-weight: 700; box-shadow: 0 1px 4px #27463829; }
 .my-games-filter-sort button {
@@ -482,6 +492,9 @@ button.game-tile:hover .game-tile-cover, a.game-tile-cover:hover { transform: tr
 .my-games-filter-footer button { min-height: 40px; padding: 0 10px; color: var(--accent); font-size: 13px; font-weight: 700; }
 .my-games-filter-footer button:last-child { display: flex; align-items: center; gap: 4px; border: 1px solid var(--games-line); border-radius: 999px; background: var(--panel); }
 
+@media (min-width: 761px) {
+  .hobby-tabs.my-games-hobby-shortcuts { display: none; }
+}
 @media (max-width: 900px) and (min-width: 761px) {
   .my-games .game-row { grid-template-columns: minmax(0, 1fr) auto 40px; gap: 8px; }
   .my-games .game-row-time, .my-games .game-row-stars, .my-games .game-status-pill { display: none; }
@@ -517,14 +530,10 @@ button.game-tile:hover .game-tile-cover, a.game-tile-cover:hover { transform: tr
   .my-games-results-heading { gap: 3px; }
   .my-games-results-heading h2 { font-size: 16px; white-space: nowrap; }
   .my-games .game-result-bar .game-result-count { font-size: 11px; white-space: nowrap; }
-  .my-games .game-group-controls { order: 0; margin-inline-start: auto; }
-  .my-games .game-group-controls label { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
-  .my-games .game-group-controls select { max-width: 68px; min-height: 38px; }
   .my-games .game-view-toggle button { min-height: 38px; padding-inline: 7px; font-size: 12px; }
   .my-games .game-view-toggle svg { display: none; }
   .my-games .game-shelf-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px 10px; }
   .my-games .game-tile-cover { border-radius: 9px; }
-  .my-games .game-tile-rating { left: 5px; bottom: 5px; padding: 2px 5px; }
   .my-games .game-tile-copy strong { font-size: 13px; }
   .my-games .game-tile-copy small { font-size: 11px; }
   .my-games .game-row-main { gap: 6px; }

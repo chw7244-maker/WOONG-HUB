@@ -26,7 +26,7 @@ export function hobbyOf(section: string) {
 
 export function HobbyTabs({ section }: { section: string }) {
   const active = hobbyOf(section);
-  return <nav className="hobby-tabs" aria-label="취미">
+  return <nav className={section==='games' ? "hobby-tabs my-games-hobby-shortcuts" : "hobby-tabs"} aria-label="취미">
     {Object.values(hobbyPages).map(({ id, label, icon: Icon }) => <Link key={id} href={`/${id}/`} aria-current={active === id ? section === id ? 'page' : 'location' : undefined}>
       <Icon size={16} aria-hidden="true"/>{label}
     </Link>)}

@@ -182,7 +182,7 @@ export default function GamesHub({active,entries,goneIds,xboxGames,onAdd,onEdit,
             setQuery(event.target.value);
           }}/>
         </label>
-        <GameLibraryFilter values={filters} count={records.length} onChange={changeFilters} active={active}/>
+        <GameLibraryFilter values={filters} count={records.length} onChange={changeFilters} active={active} groupBy={groupBy} onGroupChange={setGroupBy}/>
       </div>
     </header>
     {continuing&&<button type="button" className="my-games-continue" aria-haspopup="dialog" onClick={event=>{
@@ -207,11 +207,6 @@ export default function GamesHub({active,entries,goneIds,xboxGames,onAdd,onEdit,
     </div></div>
     <div className="game-result-bar">
       <div className="my-games-results-heading"><h2>내 게임</h2><span className="game-result-count" role="status">{records.length.toLocaleString('ko-KR')}개</span></div>
-      <div className="game-group-controls"><label htmlFor="my-games-group">묶어 보기</label>
-        <select id="my-games-group" value={groupBy} onChange={event=>setGroupBy(event.target.value as GameGroupBy)}>
-          {gameGroupModes.map(mode=><option key={mode.id} value={mode.id}>{mode.label}</option>)}
-        </select>
-      </div>
       <GameViewToggle view={view} onChange={setView} label="게임 보기 방식" coverFirst/>
     </div>
     {!records.length?<section className="panel games-empty"><Gamepad2 size={42} strokeWidth={1.1}/><h2>{filtered?'조건에 맞는 게임이 없어요':'다음 모험을 기록해보세요.'}</h2><p>{filtered?'검색어나 상태, 플랫폼, 별점을 바꿔보세요.':'Steam 상점 정보와 나만의 플레이 기록으로 게임 라이브러리를 채워보세요.'}</p><button className="button primary" onClick={onAdd}><Plus size={15}/>게임 추가하기</button></section>
@@ -233,10 +228,18 @@ export default function GamesHub({active,entries,goneIds,xboxGames,onAdd,onEdit,
     :<div className="game-covers">
       {groups.map(group=><section className="game-shelf" key={group.label||'all'} aria-label={group.label||'게임 표지'}>
         {group.label&&<div className="game-shelf-heading"><h2>{group.label}</h2><span>{group.total}개{group.average===null?'':` · 평균 ★ ${group.average.toFixed(1)}`}</span></div>}
-        <div className="game-shelf-grid">{group.entries.map(entry=><button type="button" className="game-tile" key={entry.id} onClick={()=>setSelectedId(entry.id)}>
-          <span className="game-tile-cover"><GameCover key={coverOf(entry)||'empty'} imageUrl={coverOf(entry)} title={entry.title}/>{ratingOf(entry)!==null&&<span className="game-tile-rating"><Star size={13} aria-hidden="true"/>{ratingLabel(ratingOf(entry))}</span>}</span>
-          <span className="game-tile-copy"><strong>{entry.title}</strong><small>{[entry.status||'상태 미기록',timeOf(entry)].join(' · ')}</small></span>
-        </button>)}</div>
+        <div className="game-shelf-grid">{group.entries.map(entry=>{
+          const cover=coverOf(entry), score=ratingOf(entry);
+          return <button type="button" className="game-tile" key={entry.id} onClick={()=>setSelectedId(entry.id)}>
+            <span className="game-tile-cover"><GameCover key={cover||'empty'} imageUrl={cover} title={entry.title} preserveNarrow/></span>
+            <span className="game-tile-copy">
+              <strong>{entry.title}</strong>
+              <small><span className="my-games-tile-score" aria-label={score===null?'미평가':`별점 ${ratingLabel(score)}점`}>
+                {score===null?'미평가':<><Star size={12} aria-hidden="true"/>{ratingLabel(score)}</>}
+              </span>{' · '}{entry.status||'상태 미기록'}</small>
+            </span>
+          </button>;
+        })}</div>
       </section>)}
     </div>}
     {limit<records.length&&<div className="my-games-more">

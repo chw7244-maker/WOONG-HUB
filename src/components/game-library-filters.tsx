@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { Check, ChevronDown, ChevronRight, Star, X } from 'lucide-react';
+import { gameGroupModes, type GameGroupBy } from '@/lib/games';
 
 const platforms = ['전체', 'Steam', 'Xbox', '기타'] as const;
 export const gameSortOptions = [
@@ -15,8 +16,9 @@ export type GameLibraryFilters = { platform: GamePlatformFilter; sort: GameSort;
 export const defaultGameLibraryFilters: GameLibraryFilters = { platform: '전체', sort: 'rating', rating: 'all' };
 const ratingText = (value: string) => value === 'all' ? '전체' : value === 'unrated' ? '미평가' : `${Number(value).toFixed(1)}점`;
 
-export default function GameLibraryFilter({ values, count, onChange, active }: {
+export default function GameLibraryFilter({ values, count, onChange, active, groupBy, onGroupChange }: {
   values: GameLibraryFilters; count: number; onChange: (next: GameLibraryFilters) => void; active: boolean;
+  groupBy: GameGroupBy; onGroupChange: (next: GameGroupBy) => void;
 }) {
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -84,6 +86,11 @@ export default function GameLibraryFilter({ values, count, onChange, active }: {
           <legend>정렬</legend>
           {gameSortOptions.map(([value, label]) => <button key={value} type="button" aria-pressed={values.sort === value}
             onClick={() => onChange({ ...values, sort: value })}>{label}{values.sort === value && <Check size={16} aria-hidden="true"/>}</button>)}
+        </fieldset>
+        <fieldset className="my-games-filter-platform my-games-filter-group">
+          <legend>묶어 보기</legend>
+          <div>{gameGroupModes.map(({ id, label }) => <button key={id} type="button" aria-pressed={groupBy === id}
+            onClick={() => onGroupChange(id)}>{label}</button>)}</div>
         </fieldset>
         <div className="my-games-filter-ratings">
           <button className="my-games-rating-toggle" type="button" aria-expanded={ratingsOpen} aria-controls={`${id}-ratings`}

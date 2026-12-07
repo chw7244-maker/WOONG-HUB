@@ -64,6 +64,17 @@ test('수집 재실행은 중복을 만들지 않고 기존 개인 기록을 유
   const second=await (await req()).json();assert.equal(second.counts.all,first.counts.all);
   assert.equal((await DB.prepare('SELECT COUNT(*) AS n FROM hub_documents').first()).n,0);
 });
+test('피드에서 빠진 미래 발행일도 다음 수집 때 9시간 앞당긴다',async t=>{
+  const {DB,fetcher}=await setup(t);
+  const now=new Date('2026-12-07T13:14:00Z');
+  const row=await DB.prepare('SELECT id FROM news_articles LIMIT 1').first();
+  await DB.prepare('UPDATE news_articles SET published_at=? WHERE id=?').bind('2026-12-07T17:55:00.000Z',row.id).run();
+  const far=await DB.prepare('SELECT id FROM news_articles WHERE id<>? LIMIT 1').bind(row.id).first();
+  await DB.prepare('UPDATE news_articles SET published_at=? WHERE id=?').bind('2026-12-08T03:00:00.000Z',far.id).run();
+  await collectNews({DB},{leaseUntil:0},{fetcher:async()=>new Response('down',{status:503}),feeds,now});
+  assert.equal((await DB.prepare('SELECT published_at AS p FROM news_articles WHERE id=?').bind(row.id).first()).p,'2026-12-07T08:55:00.000Z');
+  assert.equal((await DB.prepare('SELECT published_at AS p FROM news_articles WHERE id=?').bind(far.id).first()).p,'2026-12-08T03:00:00.000Z');
+});
 test('한 소스가 실패해도 다른 소스의 기사는 남는다',async t=>{
   const {DB,fetcher}=await setup(t);
   const result=await collectNews({DB},{leaseUntil:0},{feeds,fetcher:async url=>url===FEEDS[0].url?new Response('rate limited',{status:429}):fetcher(url)});

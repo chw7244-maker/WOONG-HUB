@@ -1,7 +1,7 @@
 'use client';
 
 import {useEffect, useState} from 'react';
-import {Gamepad2, Image as ImageIcon, List} from 'lucide-react';
+import {Gamepad2, Image as ImageIcon, LayoutGrid, List} from 'lucide-react';
 
 export function GameCover({imageUrl,fallbackUrl,title,thumb=false,preserveNarrow=false,eager=false}:{
   imageUrl?:string;fallbackUrl?:string;title:string;thumb?:boolean;preserveNarrow?:boolean;eager?:boolean;
@@ -47,11 +47,11 @@ export function useGameView(platform:'games'|'steam'|'xbox') {
   return useDeviceChoice<GameView>(`woong-hub:${platform}-view`,'cover',gameViews,{cards:'cover'});
 }
 
-export function GameViewToggle({view,onChange,label,coverFirst=false}:{view:GameView;onChange:(view:GameView)=>void;label:string;coverFirst?:boolean}) {
+export function GameViewToggle({view,onChange,label,coverFirst=false,iconOnly=false}:{view:GameView;onChange:(view:GameView)=>void;label:string;coverFirst?:boolean;iconOnly?:boolean}) {
   const options = coverFirst ? ['cover','list'] as const : gameViews;
-  return <div className="game-view-toggle" role="group" aria-label={label}>
-    {options.map(option => <button key={option} type="button" aria-pressed={view===option} onClick={()=>onChange(option)}>
-      {option==='cover'?<><ImageIcon size={15} aria-hidden="true"/>표지</>:<><List size={15} aria-hidden="true"/>목록</>}
+  return <div className={iconOnly?'game-view-toggle icon-toggle':'game-view-toggle'} role="group" aria-label={label}>
+    {options.map(option => <button key={option} type="button" aria-pressed={view===option} aria-label={iconOnly?option==='cover'?'표지로 보기':'목록으로 보기':undefined} title={iconOnly?option==='cover'?'표지':'목록':undefined} onClick={()=>onChange(option)}>
+      {iconOnly?option==='cover'?<LayoutGrid size={17} aria-hidden="true"/>:<List size={17} aria-hidden="true"/>:option==='cover'?<><ImageIcon size={15} aria-hidden="true"/>표지</>:<><List size={15} aria-hidden="true"/>목록</>}
     </button>)}
   </div>;
 }

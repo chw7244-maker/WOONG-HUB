@@ -7,7 +7,7 @@ import { searchEntries } from '../src/lib/search.ts';
 import { clubFixtures, handleFootball, leagueTable, premierLeagueSeason } from '../worker/football.mjs';
 import { handleWatchSearch } from '../worker/watch.mjs';
 import { handleWeather } from '../worker/weather.mjs';
-import { fixtureCalendarHref, footballSourceId, saveFixture, savedFixtureEvents } from '../src/lib/football.ts';
+import { clubName, fixtureCalendarHref, footballSourceId, saveFixture, savedFixtureEvents, withParticle } from '../src/lib/football.ts';
 import { readFootballCache, writeFootballCache } from '../src/lib/football-cache.ts';
 import { dashboardDay, dashboardEvents, nextDashboardEvent } from '../src/lib/home-dashboard.ts';
 import { hobbyCards } from '../src/lib/hobby-library.ts';
@@ -296,6 +296,14 @@ test('담은 경기만 캘린더에 추가하고 KST 날짜가 바뀐 경기와 
   assert.equal(unavailable[0].start,old.kickOff);
   assert.match(unavailable[0].note,/저장 당시 시간/);
   assert.match(savedFixtureEvents(saved,{...source,stale:true},day,false)[0].note,/마지막 조회 정보/);
+});
+
+test('축구 팀 이름은 표기가 달라도 한글 이름 하나로 보인다', () => {
+  for (const [name, korean] of [['FC Arsenal','아스널'],['Arsenal','아스널'],['Manchester City','맨시티'],['Brighton and Hove Albion','브라이턴'],['Brighton & Hove Albion','브라이턴'],['Brentford F.C.','브렌트퍼드'],['Tottenham Hotspur FC','토트넘'],['FC Barcelona','바르셀로나'],['RC Lens','랑스']])
+    assert.equal(clubName(name), korean);
+  assert.equal(clubName('Unknown Town'), 'Unknown Town');
+  assert.equal(withParticle('아스널', ['과', '와']), '아스널과');
+  assert.equal(withParticle('첼시', ['과', '와']), '첼시와');
 });
 
 test('담은 경기 백업과 기기 간 병합은 경기별 추가와 취소를 보존한다', () => {

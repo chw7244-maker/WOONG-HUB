@@ -1,10 +1,11 @@
 'use client';
 import {useState,type FormEvent} from 'react';
-import {ArrowDown,ArrowUp,ArrowUpRight,Cable,Check,CircleDot,Database,Ear,Headphones,Layers3,Plus,Search,SlidersHorizontal,SlidersVertical,Smartphone,Speaker,Split,Trash2,Pencil} from 'lucide-react';
+import {ArrowDown,ArrowUp,ArrowUpRight,Cable,Check,CircleDot,Database,Ear,Headphones,Layers3,Plus,SlidersHorizontal,SlidersVertical,Smartphone,Speaker,Split,Trash2,Pencil} from 'lucide-react';
 import {type Entry,safeUrl} from '@/lib/store';
 import {audioCategories,audioCategoryOrder,audioStatuses,audioStats,emptyGear,guessAccessory,isGear,isSetup,legacyAccessoryCategory,setupDevices,validateAudio,type AudioGear} from '@/lib/audio';
 import Dialog from './dialog';
 import { SectionFilters, SectionStats } from './section-controls';
+import { PageActions } from './page-actions';
 import { AudioHighlights } from './hobby-highlights';
 import { AudioCsvButtons, AudioCsvPreview } from './audio-csv';
 import { guessCategory } from '@/lib/audio-csv';
@@ -21,27 +22,32 @@ function tileLines(entry:Entry){
   return {main:entry.title,sub:maker};
 }
 
-export default function AudioHub({entries,music,pinned,onPin,onAdd,onEdit,onDelete,onRecategorize,onImport}:{entries:Entry[];music:Entry[];pinned?:string;onPin:(id:string)=>void;onAdd:()=>void;onEdit:(entry:Entry)=>void;onDelete:(entry:Entry)=>void;onRecategorize:(changes:{id:string;category:string}[])=>void;onImport:(plan:{added:Entry[];updated:Entry[]})=>void}){
+export default function AudioHub({title,description,entries,music,pinned,onPin,onAdd,onEdit,onDelete,onRecategorize,onImport}:{title:string;description:string;entries:Entry[];music:Entry[];pinned?:string;onPin:(id:string)=>void;onAdd:()=>void;onEdit:(entry:Entry)=>void;onDelete:(entry:Entry)=>void;onRecategorize:(changes:{id:string;category:string}[])=>void;onImport:(plan:{added:Entry[];updated:Entry[]})=>void}){
   const [csv,setCsv]=useState<{name:string;rows:AudioImportRow[]}|{error:string}|null>(null);
-  const [tab,setTab]=useState<'gear'|'setup'>('gear'),[query,setQuery]=useState(''),[category,setCategory]=useState('전체'),[status,setStatus]=useState('전체'),[sort,setSort]=useState('recent'),[selectedId,setSelectedId]=useState<string|null>(null),[splitting,setSplitting]=useState(false);
+  const [tab,setTab]=useState<'gear'|'setup'>('gear'),[category,setCategory]=useState('전체'),[status,setStatus]=useState('전체'),[sort,setSort]=useState('recent'),[selectedId,setSelectedId]=useState<string|null>(null),[splitting,setSplitting]=useState(false);
   const stats=audioStats(entries),selected=entries.find(e=>e.id===selectedId),gear=entries.filter(isGear);
   const categoryOf=(entry:Entry)=>entry.category||'기타';
   const categories=audioCategoryOrder(gear.map(categoryOf));
   const activeCategory=category!=='전체'&&!categories.includes(category)?'전체':category;
-  const records=entries.filter(e=>(tab==='setup'?isSetup(e):isGear(e))&&(tab==='setup'||activeCategory==='전체'||categoryOf(e)===activeCategory)&&(status==='전체'||e.status===status)&&[e.title,e.detail,e.category,e.audio?.type==='gear'?`${e.audio.manufacturer} ${e.audio.model} ${e.audio.sound} ${e.audio.connection}`:setupDevices(e,entries).map(x=>x.entry?.title??'').join(' ')].join(' ').toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())).sort((a,b)=>sort==='name'?a.title.localeCompare(b.title,'ko'):b.createdAt.localeCompare(a.createdAt));
+  const records=entries.filter(e=>(tab==='setup'?isSetup(e):isGear(e))&&(tab==='setup'||activeCategory==='전체'||categoryOf(e)===activeCategory)&&(status==='전체'||e.status===status)).sort((a,b)=>sort==='name'?a.title.localeCompare(b.title,'ko'):b.createdAt.localeCompare(a.createdAt));
   const groups=tab==='gear'?categories.map(c=>({category:c,items:records.filter(e=>categoryOf(e)===c)})).filter(g=>g.items.length):[];
   const legacy=gear.filter(e=>e.category===legacyAccessoryCategory);
-  const filtered=!!query||activeCategory!=='전체'||status!=='전체';
+  const filtered=activeCategory!=='전체'||status!=='전체';
   function newSetup(){onEdit({id:crypto.randomUUID(),kind:'audio',title:'',detail:'',category:'조합',status:'사용 중',url:'',date:'',done:false,createdAt:new Date().toISOString(),audio:{type:'setup',deviceIds:[]}});}
   return <div className="audio-hub">
+    <div className="page-heading section-heading"><div><h1>{title}</h1><p>{description}</p></div>
+      <PageActions addLabel={tab==='setup'?'조합 만들기':'장비 추가'} onAdd={tab==='setup'?newSetup:onAdd} addDisabled={tab==='setup'&&!gear.length} menuLabel="오디오 메뉴">
+        {tab==='gear'&&<div className="page-action-csv"><AudioCsvButtons entries={entries} onPreview={setCsv}/></div>}
+      </PageActions>
+    </div>
     <AudioHighlights audio={entries} music={music} pinned={pinned} onPin={onPin} onOpen={entry=>setSelectedId(entry.id)}/>
-    <div className="audio-section-top"><div className="tabs" role="group" aria-label="오디오 보기"><button className={tab==='gear'?'selected':''} onClick={()=>{setTab('gear');setStatus('전체');}}>장비 컬렉션 <span>{stats.gear}</span></button><button className={tab==='setup'?'selected':''} onClick={()=>{setTab('setup');setStatus('전체');}}>청음 조합 <span>{stats.setups}</span></button></div><div className="audio-top-actions">{tab==='gear'&&<AudioCsvButtons entries={entries} onPreview={setCsv}/>}<button className="button primary" onClick={tab==='setup'?newSetup:onAdd} disabled={tab==='setup'&&!gear.length}><Plus size={15}/>{tab==='setup'?'조합 만들기':'장비 추가'}</button></div></div>
+    <div className="glass-segment audio-view-tabs" role="group" aria-label="오디오 보기"><button type="button" className={tab==='gear'?'selected':''} aria-pressed={tab==='gear'} onClick={()=>{setTab('gear');setStatus('전체');}}>장비 컬렉션<span>{stats.gear}</span></button><button type="button" className={tab==='setup'?'selected':''} aria-pressed={tab==='setup'} onClick={()=>{setTab('setup');setStatus('전체');}}>청음 조합<span>{stats.setups}</span></button></div>
     {csv&&tab==='gear'&&('error' in csv?<p className="form-error audio-csv-error" role="alert">{csv.error}<button type="button" className="text-button" onClick={()=>setCsv(null)}>닫기</button></p>:<AudioCsvPreview key={csv.name+csv.rows.length} name={csv.name} rows={csv.rows} entries={entries} onCancel={()=>setCsv(null)} onImport={plan=>{setCsv(null);onImport(plan);}}/>)}
-    {tab==='gear'&&gear.length>0&&<div className="tabs audio-category-tabs" role="group" aria-label="장비 분류">{['전체',...categories].map(c=><button key={c} type="button" className={activeCategory===c?'selected':''} aria-pressed={activeCategory===c} onClick={()=>setCategory(c)}>{c}<span>{c==='전체'?gear.length:gear.filter(e=>categoryOf(e)===c).length}</span></button>)}</div>}
-    <div className="audio-filters"><label className="audio-search"><Search size={16}/><input aria-label="오디오 검색" placeholder="장비, 소리 성향, 메모 검색" value={query} onChange={e=>setQuery(e.target.value)}/></label>
-      <SectionFilters active={Number(status!=='전체')+Number(sort!=='recent')}><label><span>상태</span><select aria-label="오디오 상태" value={status} onChange={e=>setStatus(e.target.value)}>{['전체',...(tab==='gear'?audioStatuses:['사용 중','보관']),...new Set(entries.filter(e=>tab==='gear'?isGear(e):isSetup(e)).map(e=>e.status).filter(s=>s&&!(tab==='gear'?audioStatuses:['사용 중','보관']).includes(s)))].map(s=><option key={s}>{s}</option>)}</select></label><label><span>정렬</span><select aria-label="오디오 정렬" value={sort} onChange={e=>setSort(e.target.value)}><option value="recent">최근 등록순</option><option value="name">이름순</option></select></label></SectionFilters></div>
-    <div className="audio-result-count">{records.length}개의 {tab==='gear'?'장비':'조합'}</div>
-    {!records.length?<section className="panel audio-empty"><Headphones size={36} strokeWidth={1.2}/><h2>{filtered?'조건에 맞는 기록이 없어요':tab==='gear'?'내가 좋아하는 소리부터.':'장비를 연결해 나만의 소리를.'}</h2><p>{filtered?'검색어나 분류를 바꿔보세요.':tab==='gear'?'보유 장비와 위시리스트를 하나씩 기록해보세요.':'등록한 장비로 DAP → DAC·앰프 → 이어폰 같은 조합을 저장하세요.'}</p><button className="button primary" onClick={tab==='setup'&&gear.length?newSetup:onAdd}><Plus size={15}/>{tab==='setup'&&gear.length?'첫 조합 만들기':'장비 추가하기'}</button></section>
+    <div className="underline-bar">
+      {tab==='gear'&&gear.length>0?<div className="underline-tabs" role="group" aria-label="장비 분류">{['전체',...categories].map(c=><button key={c} type="button" className={activeCategory===c?'selected':''} aria-pressed={activeCategory===c} onClick={()=>setCategory(c)}>{c}<span>{c==='전체'?gear.length:gear.filter(e=>categoryOf(e)===c).length}</span></button>)}</div>:<span className="collection-count">{records.length}개의 조합</span>}
+      <SectionFilters active={Number(status!=='전체')+Number(sort!=='recent')}><label><span>상태</span><select aria-label="오디오 상태" value={status} onChange={e=>setStatus(e.target.value)}>{['전체',...(tab==='gear'?audioStatuses:['사용 중','보관']),...new Set(entries.filter(e=>tab==='gear'?isGear(e):isSetup(e)).map(e=>e.status).filter(s=>s&&!(tab==='gear'?audioStatuses:['사용 중','보관']).includes(s)))].map(s=><option key={s}>{s}</option>)}</select></label><label><span>정렬</span><select aria-label="오디오 정렬" value={sort} onChange={e=>setSort(e.target.value)}><option value="recent">최근 등록순</option><option value="name">이름순</option></select></label></SectionFilters>
+    </div>
+    {!records.length?<section className="panel audio-empty"><Headphones size={36} strokeWidth={1.2}/><h2>{filtered?'조건에 맞는 기록이 없어요':tab==='gear'?'내가 좋아하는 소리부터.':'장비를 연결해 나만의 소리를.'}</h2><p>{filtered?'분류나 필터를 바꿔보세요.':tab==='gear'?'보유 장비와 위시리스트를 하나씩 기록해보세요.':'등록한 장비로 DAP → DAC·앰프 → 이어폰 같은 조합을 저장하세요.'}</p><button className="button primary" onClick={tab==='setup'&&gear.length?newSetup:onAdd}><Plus size={15}/>{tab==='setup'&&gear.length?'첫 조합 만들기':'장비 추가하기'}</button></section>
     :tab==='gear'?<div className="audio-groups">{groups.map(({category:c,items})=>{
       const Icon=categoryIcons[c]??Speaker;
       return <section key={c} className="audio-group" aria-labelledby={`audio-group-${c}`}>

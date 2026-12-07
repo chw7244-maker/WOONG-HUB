@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useMemo, useState, type ReactNode } from 'react';
 import { BookOpen, Clapperboard, Gamepad2, Goal, Headphones, LayoutGrid, Music2, Star } from 'lucide-react';
+import { gameDisplayTitle } from '@/lib/games';
 import { hobbyCards, type HobbyView } from '@/lib/hobby-library';
 import type { Entry } from '@/lib/store';
 import { isReadingType, isScreenType } from '@/lib/watch';
@@ -22,15 +23,6 @@ export function hobbyOf(section: string) {
   if (section === 'spotify' || section === 'local') return 'music';
   if (section === 'steam' || section === 'xbox') return 'games';
   return Object.hasOwn(hobbyPages, section) ? section : null;
-}
-
-export function HobbyTabs({ section }: { section: string }) {
-  const active = hobbyOf(section);
-  return <nav className={section==='games' ? "hobby-tabs my-games-hobby-shortcuts" : "hobby-tabs"} aria-label="취미">
-    {Object.values(hobbyPages).map(({ id, label, icon: Icon }) => <Link key={id} href={`/${id}/`} aria-current={active === id ? section === id ? 'page' : 'location' : undefined}>
-      <Icon size={16} aria-hidden="true"/>{label}
-    </Link>)}
-  </nav>;
 }
 
 const views: { id: HobbyView; label: string; empty: string }[] = [
@@ -97,7 +89,7 @@ function HobbyCoverCard({ card, favorite, onFavorite, onOpen }: {
       <Icon size={38} strokeWidth={1.4}/>
       {image && image !== failedImage && <img src={image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailedImage(image)}/>}
     </span>
-    <span className="hobby-cover-copy"><small>{card.source}</small><strong>{entry.title}</strong>{card.status && <span>{card.status}</span>}</span>
+    <span className="hobby-cover-copy"><small>{card.source}</small><strong>{entry.kind === 'games' ? gameDisplayTitle(entry.title) : entry.title}</strong>{card.status && <span>{card.status}</span>}</span>
   </>;
   return <li className="hobby-cover-card">
     {card.href ? <Link className="hobby-cover-action" href={card.href}>{contents}</Link>

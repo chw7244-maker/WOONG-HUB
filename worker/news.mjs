@@ -88,6 +88,10 @@ export async function collectNews(env,lease,{fetcher=fetch,now=new Date(),feeds}
         "categories=(SELECT json_group_array(value) FROM (SELECT value FROM json_each(news_articles.categories) UNION SELECT value FROM json_each(excluded.categories)))"
       ).bind(checkedAt,checkedAt,JSON.stringify(articles.slice(offset,offset+30))));
     }
+    // A stored stamp that is still ahead (Seoul time written as GMT) and has left the feed is moved back nine hours, as parseFeed does for new ones.
+    const nowMs=Date.parse(checkedAt);
+    statements.push(env.DB.prepare("UPDATE news_articles SET published_at=strftime('%Y-%m-%dT%H:%M:%fZ',published_at,'-9 hours') WHERE published_at>? AND published_at<=?")
+      .bind(new Date(nowMs+10*60000).toISOString(),new Date(nowMs+(9*60+10)*60000).toISOString()));
     if(statements.length)await env.DB.batch(statements);
     const successful=sources.some(s=>s.ok);
     await env.DB.prepare('UPDATE news_sync SET lease_until=0, finished_at=?, last_success_at=CASE WHEN ?=1 THEN ? ELSE last_success_at END, count=?, sources=? WHERE key=? AND lease_until=?')

@@ -26,6 +26,10 @@ type Props = {
 
 const sourceColors = ['#a0a9f4', '#e3b477', '#81cbb5', '#c99dd7', '#e098a5', '#89bce0', '#a3b36e'];
 const dateLabel = new Intl.DateTimeFormat('ko-KR', { timeZone: 'UTC', month: 'long', day: 'numeric', weekday: 'long' });
+const weekdayLabel = new Intl.DateTimeFormat('ko-KR', { timeZone: 'UTC', weekday: 'short' });
+const shortDay = new Intl.DateTimeFormat('ko-KR', { timeZone: 'UTC', month: 'long', day: 'numeric' });
+const shortStamp = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric' });
+const timeLabel = (value: string) => new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(value));
 const stamp = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 export default function CalendarHub({calendar,entries,matches,onRemoveMatch,today,hidden,onHiddenChange,onAdd,onEdit}: Props) {
@@ -35,6 +39,7 @@ export default function CalendarHub({calendar,entries,matches,onRemoveMatch,toda
   const sourcePanel = useRef<HTMLElement>(null);
   const sourceToggle = useRef<HTMLButtonElement>(null);
   const monthPanel = useRef<HTMLElement>(null);
+  const chipPanel = useRef<HTMLDivElement>(null);
   const agendaHeading = useRef<HTMLHeadingElement>(null);
   const hasToday = Boolean(today);
   useEffect(() => {
@@ -46,13 +51,26 @@ export default function CalendarHub({calendar,entries,matches,onRemoveMatch,toda
     const openSources = () => {
       if (window.location.hash !== '#calendar-sources') return;
       setSourcesOpen(true);
-      sourceToggle.current?.focus({ preventScroll: true });
-      sourcePanel.current?.scrollIntoView({ block: 'start' });
+      const desktop = window.matchMedia('(min-width: 761px)').matches;
+      (desktop ? chipPanel.current?.querySelector('button') : sourceToggle.current)?.focus({ preventScroll: true });
+      (desktop ? chipPanel.current : sourcePanel.current)?.scrollIntoView({ block: 'start' });
     };
     openSources();
     window.addEventListener('hashchange', openSources);
     return () => window.removeEventListener('hashchange', openSources);
   }, [hasToday]);
+
+  useEffect(() => {
+    if (!sourcesOpen) return;
+    const close = (event: PointerEvent) => {
+      if (!window.matchMedia('(min-width: 761px)').matches) return;
+      if (chipPanel.current && !chipPanel.current.contains(event.target as Node)) setSourcesOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') setSourcesOpen(false); };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', escape);
+    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', escape); };
+  }, [sourcesOpen]);
 
   if (!today) return <p className="connected-calendar-loading">캘린더를 준비하고 있어요.</p>;
   const selected = selectedDay || today;
@@ -72,6 +90,34 @@ export default function CalendarHub({calendar,entries,matches,onRemoveMatch,toda
   const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const start = first.getUTCDay();
   const cells = Math.ceil((start + days) / 7) * 7;
+
+  const sourceOptions = <>
+    <div className="calendar-source-controls">
+      <button type="button" className="text-button blue" onClick={()=>onHiddenChange(hidden.filter(id=>!sources.some(source=>source.id===id)))}>모두 켜기</button>
+      <button type="button" className="text-button muted" onClick={()=>onHiddenChange([...new Set([...hidden,...sources.map(source=>source.id)])])}>모두 끄기</button>
+    </div>
+    <div className="calendar-source-options">
+      {sources.map((source,index)=><label className="calendar-source-toggle" key={source.id}>
+        <input type="checkbox" aria-label={source.name+' 표시'} checked={!hidden.includes(source.id)} onChange={()=>toggleSource(source.id)}/>
+        <span className="calendar-source-dot" style={{background:sourceColors[index%sourceColors.length]}} aria-hidden="true"/>
+        <span><strong>{source.name}</strong><small>{source.provider==='notion'?'Notion':source.provider==='google'?'Google':source.provider==='football'?'맨시티 공식 일정':'HUB'}</small></span>
+      </label>)}
+    </div>
+  </>;
+  const sourceKind = (id: string) => {
+    const source = sources.find(item => item.id === id);
+    if (!source) return 'other';
+    if (/휴일|holiday/i.test(source.name)) return 'holiday';
+    return source.provider;
+  };
+  const monthKey = selected.slice(0, 7);
+  const monthEvents = events.filter(event => !event.cancelled && Array.from({length:days},(_,i)=>monthKey+'-'+String(i+1).padStart(2,'0')).some(day=>eventOnDay(event,day)));
+  const monthHolidays = monthEvents.filter(event => sourceKind(event.sourceId) === 'holiday').length;
+  const remainingDays = today.slice(0,7) === monthKey ? days - Number(today.slice(8)) : today.slice(0,7) < monthKey ? days : 0;
+  const upcoming = events
+    .filter(event => !event.cancelled && eventStartDay(event) >= today)
+    .sort((a,b) => eventStartDay(a).localeCompare(eventStartDay(b)) || Number(b.allDay)-Number(a.allDay) || Date.parse(a.start)-Date.parse(b.start))
+    .slice(0, 5);
 
   function moveMonth(offset: number) {
     const next = new Date(Date.UTC(year, month - 1 + offset, 1));
@@ -95,19 +141,7 @@ export default function CalendarHub({calendar,entries,matches,onRemoveMatch,toda
         <CalendarDays size={17} aria-hidden="true"/><strong>표시할 캘린더</strong>
         <small>{visibleSources.length}/{sources.length}</small><ChevronDown size={16} aria-hidden="true"/>
       </button>
-      <div id="calendar-source-options" hidden={!sourcesOpen}>
-        <div className="calendar-source-controls">
-          <button type="button" className="text-button blue" onClick={()=>onHiddenChange(hidden.filter(id=>!sources.some(source=>source.id===id)))}>모두 켜기</button>
-          <button type="button" className="text-button muted" onClick={()=>onHiddenChange([...new Set([...hidden,...sources.map(source=>source.id)])])}>모두 끄기</button>
-        </div>
-        <div className="calendar-source-options">
-          {sources.map((source,index)=><label className="calendar-source-toggle" key={source.id}>
-            <input type="checkbox" aria-label={source.name+' 표시'} checked={!hidden.includes(source.id)} onChange={()=>toggleSource(source.id)}/>
-            <span className="calendar-source-dot" style={{background:sourceColors[index%sourceColors.length]}} aria-hidden="true"/>
-            <span><strong>{source.name}</strong><small>{source.provider==='notion'?'Notion':source.provider==='google'?'Google':source.provider==='football'?'맨시티 공식 일정':'HUB'}</small></span>
-          </label>)}
-        </div>
-      </div>
+      <div id="calendar-source-options" hidden={!sourcesOpen}>{sourceOptions}</div>
     </section>
 
     {matches.length > 0 && <details className="calendar-saved-matches">
@@ -134,8 +168,17 @@ export default function CalendarHub({calendar,entries,matches,onRemoveMatch,toda
     <div className="calendar-view-grid">
       <section id="calendar-month" className={`panel connected-month ${monthOpen?'open-mobile':''}`} ref={monthPanel} aria-label="월간 달력">
         <div className="month-navigation">
-          <h2>{year}년 {month}월</h2>
-          <div>
+          <div className="month-title">
+            <h2>{year}년 {month}월</h2>
+            <div className="calendar-source-chip" ref={chipPanel}>
+              <button type="button" className="calendar-source-chip-button" onClick={()=>setSourcesOpen(value=>!value)}
+                aria-expanded={sourcesOpen} aria-controls="calendar-source-popover" aria-label={`표시할 캘린더 ${visibleSources.length}/${sources.length}`}>
+                <CalendarDays size={14} aria-hidden="true"/>캘린더 {visibleSources.length}/{sources.length}<ChevronDown size={13} aria-hidden="true"/>
+              </button>
+              {sourcesOpen&&<div id="calendar-source-popover" className="calendar-source-popover" role="group" aria-label="표시할 캘린더">{sourceOptions}</div>}
+            </div>
+          </div>
+          <div className="month-arrows">
             <button type="button" className="icon-button" aria-label="이전 달" onClick={()=>moveMonth(-1)}><ChevronLeft size={17}/></button>
             <button type="button" className="calendar-today" onClick={()=>setSelectedDay(today)}>오늘</button>
             <button type="button" className="icon-button" aria-label="다음 달" onClick={()=>moveMonth(1)}><ChevronRight size={17}/></button>
@@ -152,11 +195,16 @@ export default function CalendarHub({calendar,entries,matches,onRemoveMatch,toda
             return <button type="button" key={day} aria-label={`${month}월 ${number}일, ${matches.length}개 일정`} aria-pressed={selected===day}
               className={`${day===today?'is-today':''} ${selected===day?'is-selected':''} ${index%7===0?'sunday':''}`} onClick={()=>chooseDay(day)}>
               <b>{number}</b><span className="calendar-event-dots" aria-hidden="true">{eventSources.map(id=><i key={id} style={{background:sourceColors[sources.findIndex(source=>source.id===id)%sourceColors.length]}}/>)}</span>
+              {matches.length>0&&<span className="calendar-cell-events" aria-hidden="true">
+                {dashboardDay(matches,day).slice(0,2).map(event=><span key={event.sourceId+':'+event.id} className={`calendar-cell-event kind-${sourceKind(event.sourceId)}`}>{event.allDay?'':timeLabel(event.start)+' '}{event.title}</span>)}
+                {matches.length>2&&<small>+{matches.length-2}</small>}
+              </span>}
             </button>;
           })}
         </div>
       </section>
 
+      <div className="calendar-side">
       <section className="panel connected-agenda" aria-labelledby="calendar-agenda-heading">
         <div className="calendar-agenda-title">
           <div><h2 id="calendar-agenda-heading" ref={agendaHeading} tabIndex={-1}>{dateLabel.format(new Date(selected+'T00:00:00Z'))}</h2><small>{selectedEvents.length}개 일정 · KST</small></div>
@@ -185,6 +233,35 @@ export default function CalendarHub({calendar,entries,matches,onRemoveMatch,toda
         })}</ul>:<p className="calendar-agenda-empty">{calendar.loading?'일정을 불러오는 중이에요.':'이 날짜에 표시할 일정이 없어요.'}</p>}
         {outside&&<p className="calendar-range-warning">선택한 날짜는 외부 일정의 반영 기간 밖이에요.</p>}
       </section>
+
+      <section className="panel calendar-upcoming-card" aria-labelledby="calendar-upcoming-heading">
+        <div className="calendar-card-title"><h2 id="calendar-upcoming-heading">다가오는 일정</h2><small>{Number(today.slice(5,7))}월</small></div>
+        {upcoming.length?<ul>{upcoming.map(event=>{
+          const day=eventStartDay(event),kind=sourceKind(event.sourceId),gap=Math.round((Date.parse(day)-Date.parse(today))/86400000);
+          return <li key={event.sourceId+':'+event.id}>
+            <button type="button" onClick={()=>chooseDay(day)} aria-label={`${event.title}, ${day} 보기`}>
+              <span className={`calendar-upcoming-date kind-${kind}`}><small>{weekdayLabel.format(new Date(day+'T00:00:00Z'))}</small><b>{Number(day.slice(8))}</b></span>
+              <span className="calendar-upcoming-text"><strong>{event.title}</strong><small>{event.allDay?'종일':timeLabel(event.start)}{sources.find(source=>source.id===event.sourceId)?' · '+sources.find(source=>source.id===event.sourceId)!.name:''}</small></span>
+              <em className={`kind-${kind}`}>{gap===0?'오늘':`${gap}일 뒤`}</em>
+            </button>
+          </li>;
+        })}</ul>:<p className="calendar-agenda-empty">{calendar.loading?'일정을 불러오는 중이에요.':'다가오는 일정이 없어요.'}</p>}
+      </section>
+
+      <section className="panel calendar-month-card" aria-labelledby="calendar-month-card-heading">
+        <div className="calendar-card-title"><h2 id="calendar-month-card-heading">이번 달</h2><small>{month}월</small></div>
+        <div className="calendar-month-stats">
+          <div><b>{monthEvents.length}</b><small>일정</small></div>
+          <div><b>{monthHolidays}</b><small>휴일</small></div>
+          <div><b>{remainingDays}</b><small>남은 날</small></div>
+        </div>
+        <div className="calendar-month-sync">
+          <span><i aria-hidden="true"/>{snapshot?`${shortStamp.format(new Date(snapshot.syncedAt))} 반영 · ${shortDay.format(new Date(lastCalendarDay(snapshot.rangeEnd)+'T00:00:00Z'))}까지`:'외부 일정 반영 전'}</span>
+          <button type="button" className="icon-button" aria-label="저장된 반영본 다시 읽기" onClick={calendar.reload} disabled={calendar.loading}><RefreshCw size={14}/></button>
+        </div>
+        {calendar.error&&<p className="form-error" role="alert">{calendar.error}</p>}
+      </section>
+      </div>
     </div>
 
     <section className="calendar-sync-info calendar-sync-row" aria-label="캘린더 반영 상태">

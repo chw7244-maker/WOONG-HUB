@@ -1,0 +1,75 @@
+/* Mobile home v4 (2026-12-07): the page is a stack of separate cards on the background. */
+@media (max-width: 900px) {
+  .journal-home .today-dashboard { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  .journal-home .today-primary { display: grid; gap: 12px; }
+  .journal-home .today-hero { padding: 14px 4px 2px; border-bottom: 0; }
+  .journal-home .today-date time { color: var(--today-muted); font-size: 13px; }
+  .journal-home .today-date time::before { display: none; }
+  .journal-home .today-date h1 { font-size: 46px; }
+  .journal-home .today-dashboard .home-weather { width: 112px; }
+  .journal-home .today-dashboard .home-weather-meta { justify-self: center; max-width: 92px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .journal-home .today-dashboard .home-weather-icon { background: none; }
+  .journal-home .today-dashboard .home-weather > :is(summary, .home-weather-trigger) {
+    grid-template-columns: auto auto; grid-template-areas: "icon now" "meta meta"; justify-content: center; align-items: center; gap: 4px 6px; text-align: center;
+    padding: 12px 10px; border: 1px solid #fffdf4; border-radius: 22px; background: var(--today-raised); box-shadow: var(--today-shadow);
+  }
+
+  .home-card {
+    min-width: 0; padding: 16px; border: 1px solid #fffdf4; border-radius: 24px;
+    background: var(--today-raised); box-shadow: var(--today-shadow); color: var(--today-ink);
+  }
+  .home-card h2 { font-size: 17px; letter-spacing: -.02em; }
+  .home-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .home-card-link { display: inline-flex; align-items: center; gap: 1px; min-height: 32px; color: var(--today-action); font-size: 13px; font-weight: 700; }
+
+  .mobile-upcoming-today { display: block; margin: 4px 0 2px; padding-bottom: 10px; border-bottom: 1px solid var(--today-line); color: var(--today-muted); font-size: 13px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .mobile-upcoming li + li { border-top: 1px solid var(--today-line); }
+  .mobile-upcoming li a { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 62px; }
+  .mobile-date-badge { display: grid; justify-items: center; padding: 4px 0; border-radius: 12px; background: var(--accent-soft); color: var(--today-action); line-height: 1.15; }
+  .mobile-date-badge small { font-size: 10px; font-weight: 600; }
+  .mobile-date-badge b { font-size: 16px; }
+  .mobile-date-badge.holiday { background: rgba(214, 96, 96, .14); color: #a24343; }
+  .mobile-upcoming-text { display: grid; min-width: 0; }
+  .mobile-upcoming-text strong { font-size: 15px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .mobile-upcoming-text small { color: var(--today-muted); font-size: 12px; }
+  .mobile-upcoming em { font-style: normal; color: var(--today-action); font-size: 12px; font-weight: 700; }
+
+  .mobile-half-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 12px; }
+  .mobile-half { display: flex; flex-direction: column; min-height: 150px; }
+  .mobile-half h2 { font-size: 13px; font-weight: 600; color: var(--today-muted); }
+  .mobile-round-add { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--accent-strong); color: var(--on-accent); }
+  .mobile-tasks-body { display: flex; flex: 1; flex-direction: column; justify-content: space-between; gap: 8px; margin-top: 4px; }
+  .mobile-tasks-body b { font-size: 34px; line-height: 1.1; }
+  .mobile-tasks-body small { color: var(--today-muted); font-size: 12px; }
+  .mobile-match { align-items: center; text-align: center; }
+  .mobile-match-body { display: grid; justify-items: center; gap: 4px; margin-top: 6px; }
+  .mobile-match-crests { display: flex; align-items: center; gap: 8px; }
+  .mobile-match-crests .football-crest { width: 36px; height: 36px; }
+  .mobile-match-crests i { font-style: normal; font-size: 11px; font-weight: 700; color: var(--today-muted); }
+  .mobile-match-body strong { margin-top: 4px; font-size: 13px; }
+  .mobile-match-body small { color: var(--today-muted); font-size: 12px; }
+
+  .mobile-work { display: flex; align-items: center; gap: 14px; padding: 12px; }
+  .mobile-work-open { flex: none; padding: 0; }
+  .mobile-work-title { padding: 0; }
+  .mobile-work-cover { display: grid; place-items: center; width: 64px; height: 88px; overflow: hidden; border-radius: 12px; background: var(--today-cover); color: var(--today-cover-edge); box-shadow: 0 6px 14px rgba(56, 86, 75, .2); }
+  .mobile-work-cover img { width: 100%; height: 100%; object-fit: cover; }
+  .mobile-work-copy { display: grid; justify-items: start; gap: 2px; min-width: 0; }
+  .mobile-work-copy small { color: var(--today-muted); font-size: 12px; }
+  .mobile-work-copy strong, .mobile-work-title { max-width: 100%; font-size: 17px; font-weight: 700; text-align: start; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+  .mobile-standings table { width: 100%; margin-top: 6px; border-collapse: collapse; font-size: 13px; }
+  .mobile-standings thead th { padding: 6px 4px; color: var(--today-muted); font-size: 11px; font-weight: 600; text-align: start; }
+  .mobile-standings :is(thead th, td):nth-child(n+3) { text-align: end; width: 42px; }
+  .mobile-standings td:first-child, .mobile-standings thead th:first-child { width: 32px; text-align: center; }
+  .mobile-standings tbody :is(td, th) { padding: 8px 4px; }
+  .mobile-standings tbody th { font-weight: 600; text-align: start; }
+  .mobile-standings tbody th span { display: flex; align-items: center; gap: 8px; }
+  .mobile-standings tbody th .football-crest { width: 20px; height: 20px; }
+  .mobile-standings tr[data-city] :is(td, th) { background: var(--accent-soft); }
+  .mobile-standings tr[data-city] td:first-child { border-radius: 10px 0 0 10px; }
+  .mobile-standings tr[data-city] td:last-child { border-radius: 0 10px 10px 0; }
+
+  .journal-home .today-settings { margin-top: 12px; padding-inline: 4px; }
+}
+:root:not([data-theme=light]) .home-card, :root:not([data-theme=light]) .journal-home .today-dashboard .home-weather > :is(summary, .home-weather-trigger) { border-color: var(--border); }

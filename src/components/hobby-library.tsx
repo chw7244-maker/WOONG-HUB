@@ -25,15 +25,6 @@ export function hobbyOf(section: string) {
   return Object.hasOwn(hobbyPages, section) ? section : null;
 }
 
-export function HobbyTabs({ section }: { section: string }) {
-  const active = hobbyOf(section);
-  return <nav className={section==='games' ? "hobby-tabs my-games-hobby-shortcuts" : "hobby-tabs"} aria-label="취미">
-    {Object.values(hobbyPages).map(({ id, label, icon: Icon }) => <Link key={id} href={`/${id}/`} aria-current={active === id ? section === id ? 'page' : 'location' : undefined}>
-      <Icon size={16} aria-hidden="true"/>{label}
-    </Link>)}
-  </nav>;
-}
-
 const views: { id: HobbyView; label: string; empty: string }[] = [
   { id: 'all', label: '전체', empty: '게임, 작품 또는 음악을 추가하면 여기에 모아 볼 수 있어요.' },
   { id: 'active', label: '진행 중', empty: '플레이 중인 게임이나 감상·독서 중인 작품이 없어요.' },

@@ -1,0 +1,67 @@
+/* PC calendar v3 (2026-12-07): no page heading, calendar chip beside the month,
+   event titles in cells, upcoming and month summary cards on the right. */
+.calendar-source-chip, .calendar-cell-events, .calendar-upcoming-card, .calendar-month-card { display: none; }
+.month-title { position: relative; }
+
+@media (min-width: 761px) {
+  .app-shell .main-content .calendar-page-heading,
+  .app-shell .main-content .calendar-source-drawer,
+  .app-shell .main-content .calendar-sync-info { display: none; }
+  .app-shell .main-content:has(> .calendar-screen) { padding-top: 0; }
+  .app-shell .main-content .calendar-screen { display: grid; gap: 16px; }
+  .app-shell .main-content .calendar-view-grid { grid-template-columns: minmax(0,2.3fr) minmax(260px,1fr); gap: 16px; }
+  .calendar-side { display: grid; gap: 16px; min-width: 0; }
+  .app-shell .main-content .connected-month { padding: 22px 22px 24px; border-radius: 26px; }
+
+  .month-title { display: flex; align-items: center; gap: 10px; }
+  .month-navigation h2 { font-size: 20px; }
+  .calendar-source-chip { display: block; position: relative; }
+  .calendar-source-chip-button { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; padding: 0 11px; border-radius: 999px; background: var(--panel-soft); color: var(--muted); font-size: 12px; font-weight: 600; box-shadow: inset 0 0 0 1px var(--border); }
+  .calendar-source-chip-button:hover { color: var(--text); background: var(--hover); }
+  .calendar-source-chip-button[aria-expanded=true] svg:last-child { rotate: 180deg; }
+  .calendar-source-popover { position: absolute; z-index: 30; top: calc(100% + 8px); left: 0; width: min(440px, 70vw); padding: 12px 14px 4px; border-radius: 18px; background: var(--panel); box-shadow: 0 18px 40px rgba(31,45,38,.16), inset 0 0 0 1px var(--border); }
+  .calendar-source-popover .calendar-source-options { grid-template-columns: 1fr 1fr; }
+  .month-arrows .calendar-today { min-height: 32px; padding-inline: 12px; border-radius: 999px; background: var(--panel-soft); }
+  .month-arrows .icon-button { width: 36px; height: 36px; }
+
+  .app-shell .main-content .connected-month-grid { gap: 6px; }
+  .app-shell .main-content .connected-month-grid > span { padding-bottom: 4px; font-size: 12px; }
+  .app-shell .main-content .connected-month-grid button { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 4px; min-height: 92px; padding: 8px 7px; text-align: start; }
+  .connected-month-grid button b { font-size: 13px; padding-inline: 3px; }
+  .connected-month-grid .calendar-event-dots { display: none; }
+  .calendar-cell-events { display: grid; gap: 3px; min-width: 0; }
+  .calendar-cell-event { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 2px 6px; border-radius: 6px; font-size: 11px; font-weight: 600; line-height: 1.45; color: #2f6b52; background: rgba(76,150,112,.16); border-left: 2px solid #4c9670; }
+  .calendar-cell-event.kind-holiday { color: #a24343; background: rgba(214,96,96,.14); border-left-color: #d66060; }
+  .calendar-cell-event.kind-notion { color: #4e58a8; background: rgba(120,130,220,.15); border-left-color: #7882dc; }
+  .calendar-cell-event.kind-football { color: #2f6f99; background: rgba(90,160,210,.16); border-left-color: #5aa0d2; }
+  .calendar-cell-event.kind-hub { color: #8a6320; background: rgba(220,170,90,.18); border-left-color: #d9a54e; }
+  .calendar-cell-events small { font-size: 10px; color: var(--muted); padding-inline: 4px; }
+  .connected-month-grid button.is-today .calendar-cell-event { color: var(--on-accent); background: rgba(255,255,255,.18); border-left-color: var(--on-accent); }
+
+  .app-shell .main-content .connected-agenda,
+  .calendar-upcoming-card, .calendar-month-card { display: block; padding: 18px 18px 16px; border-radius: 24px; }
+  .calendar-card-title { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+  .calendar-card-title h2 { font-size: 15px; margin: 0; }
+  .calendar-card-title small { font-size: 12px; color: var(--muted); }
+  .calendar-upcoming-card ul { list-style: none; margin: 0; padding: 0; }
+  .calendar-upcoming-card li + li { border-top: 1px solid var(--border); }
+  .calendar-upcoming-card li button { display: grid; grid-template-columns: 34px minmax(0,1fr) auto; align-items: center; gap: 10px; width: 100%; padding: 8px 2px; text-align: start; border-radius: 10px; }
+  .calendar-upcoming-card li button:hover { background: var(--hover); }
+  .calendar-upcoming-date { display: grid; justify-items: center; padding: 3px 0; border-radius: 9px; background: var(--accent-soft); color: var(--accent); line-height: 1.1; }
+  .calendar-upcoming-date small { font-size: 10px; }
+  .calendar-upcoming-date b { font-size: 15px; }
+  .calendar-upcoming-date.kind-holiday { background: rgba(214,96,96,.14); color: #a24343; }
+  .calendar-upcoming-text { display: grid; min-width: 0; }
+  .calendar-upcoming-text strong { font-size: 13px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .calendar-upcoming-text small { font-size: 11px; color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .calendar-upcoming-card em { font-style: normal; font-size: 11px; font-weight: 700; color: var(--accent); }
+  .calendar-upcoming-card em.kind-holiday { color: #a24343; }
+  .calendar-month-stats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+  .calendar-month-stats > div { display: grid; gap: 2px; padding: 10px 12px; border-radius: 14px; background: var(--panel-soft); }
+  .calendar-month-stats b { font-size: 20px; line-height: 1.2; }
+  .calendar-month-stats small { font-size: 11px; color: var(--muted); }
+  .calendar-month-sync { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 10px; font-size: 11px; color: var(--muted); }
+  .calendar-month-sync span { display: inline-flex; align-items: center; gap: 6px; }
+  .calendar-month-sync i { width: 6px; height: 6px; border-radius: 50%; background: #e3a04f; }
+  .calendar-month-sync .icon-button { width: 30px; height: 30px; }
+}

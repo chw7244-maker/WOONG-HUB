@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useRef,useState,type FormEvent} from 'react';
+import {useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import {ArrowUpRight,Check,Database,Disc3,FolderOpen,Heart,Music2,Plus,Pencil,RefreshCw,Search,Star,Trash2} from 'lucide-react';
 import Link from 'next/link';
 import {type Entry,safeUrl} from '@/lib/store';
@@ -11,37 +11,49 @@ import SpotifyPlaylistCopy from './spotify-playlist-copy';
 import {SpotifyConnection,SpotifyPlayer,ListeningJournal,PlaylistFavorite,playlistDraft} from './spotify-music';
 import { SpotifyLivePlayer } from './spotify-playback';
 import { SectionFilters, SectionStats } from './section-controls';
+import { PageActions } from './page-actions';
 
 function AlbumArt({url,title}:{url?:string;title:string}){
   const [failed,setFailed]=useState(false),[loaded,setLoaded]=useState(false);
   return <div className="album-art"><div className="album-art-placeholder"><span className="album-vinyl"><i/></span><Music2 size={20}/></div>{url&&!failed&&<img className={loaded?'loaded':''} src={url} alt={`${title} 앨범 표지`} referrerPolicy="no-referrer" loading="lazy" onLoad={()=>setLoaded(true)} onError={()=>setFailed(true)}/>}</div>;
 }
 
-const listenedOn=(date:string)=>`${Number(date.slice(5,7))}월 ${Number(date.slice(8,10))}일`;
-/** One band above the list: the Spotify strip (now playing, or connect) and the last four things listened to. */
-function MusicBand({entries,onOpen}:{entries:Entry[];onOpen:(entry:Entry)=>void}){
-  const recent=recentListening(entries).slice(0,4);
-  return <section className="music-band" aria-label="Spotify와 다시 듣기">
+/** Recent albums as an overlapping cover flow: the middle cover opens its record, a side cover moves to the middle. The Spotify strip sits under it. */
+function MusicCoverFlow({entries,onOpen}:{entries:Entry[];onOpen:(entry:Entry)=>void}){
+  const [index,setIndex]=useState(0);
+  const seen=new Set<string>(),picks:Entry[]=[];
+  for(const entry of [...recentListening(entries),...[...entries].sort((a,b)=>b.createdAt.localeCompare(a.createdAt))]){
+    if(picks.length>=5||seen.has(entry.id)||!musicCoverUrl(entry.music))continue;
+    seen.add(entry.id);picks.push(entry);
+  }
+  const n=picks.length,current=picks[Math.min(index,n-1)];
+  if(!current)return <section className="music-hero music-hero-empty" aria-label="Spotify"><SpotifyLivePlayer strip/></section>;
+  const year=(current.music?.releaseDate||current.music?.catalog?.firstReleaseDate||'').slice(0,4);
+  return <section className="music-hero" aria-label="최근 앨범과 Spotify">
+    <div className="music-hero-backdrop" aria-hidden="true" style={{backgroundImage:`url("${musicCoverUrl(current.music)}")`}}/>
+    <div className="music-flow" role="group" aria-label="최근 앨범">{picks.map((entry,i)=>{
+      let offset=((i-index)%n+n)%n;if(offset>n/2)offset-=n;
+      return <button type="button" key={entry.id} className="music-flow-card" data-offset={offset} tabIndex={offset===0?0:-1}
+        aria-label={offset===0?`${entry.title} 상세 보기`:`${entry.title} 가운데로`} onClick={()=>offset===0?onOpen(entry):setIndex(i)}>
+        <AlbumArt key={musicCoverUrl(entry.music)} url={musicCoverUrl(entry.music)} title={entry.title}/>
+      </button>;})}</div>
+    <div className="music-hero-caption"><strong>{current.title}</strong><small>{[current.music?.artist,year].filter(Boolean).join(' · ')}</small></div>
     <SpotifyLivePlayer strip/>
-    {recent.length>0&&<div className="music-band-recent" role="group" aria-label="다시 듣기">{recent.map(entry=>{const cover=musicCoverUrl(entry.music);return <button type="button" key={entry.id} className="music-band-item" onClick={()=>onOpen(entry)}>
-      <span className="music-band-art"><AlbumArt key={cover||'empty'} url={cover} title={entry.title}/></span>
-      <span className="music-band-copy"><strong>{entry.title}</strong><small>{listenedOn(lastListenedAt(entry.music))}{entry.music?.type==='playlist'?' · 플레이리스트':''}</small></span>
-    </button>;})}</div>}
   </section>;
 }
 
-export default function MusicHub({entries,onAdd,onEdit,onDelete,onSave}:{entries:Entry[];onAdd:()=>void;onEdit:(entry:Entry)=>void;onDelete:(entry:Entry)=>void;onSave:(entry:Entry)=>boolean}){
+export default function MusicHub({entries,title,summary,quickAdd,onAdd,onEdit,onDelete,onSave}:{entries:Entry[];title:string;summary:string;quickAdd:ReactNode;onAdd:()=>void;onEdit:(entry:Entry)=>void;onDelete:(entry:Entry)=>void;onSave:(entry:Entry)=>boolean}){
   const [view,setView]=useState('albums'),[favoritesOnly,setFavoritesOnly]=useState(true);
   const [spotifyCopyId,setSpotifyCopyId]=useState<string|null>(null);
   const allEntries=entries;
   entries=entries.filter(e=>view==='playlists'?e.music?.type==='playlist'&&(!favoritesOnly||e.music.favorite!==false):e.music?.type!=='playlist');
-  const addPlaylist=()=>{setView('playlists');setQuery('');setStatus('전체');setFormat('전체');setFavoritesOnly(true);onEdit(playlistDraft());};
+  const addPlaylist=()=>{setView('playlists');setStatus('전체');setFormat('전체');setFavoritesOnly(true);onEdit(playlistDraft());};
   const add=()=>view==='playlists'?addPlaylist():onAdd();
-  const [query,setQuery]=useState(''),[status,setStatus]=useState('전체'),[format,setFormat]=useState('전체'),[sort,setSort]=useState('recent'),[selectedId,setSelectedId]=useState<string|null>(null);
+  const [status,setStatus]=useState('전체'),[format,setFormat]=useState('전체'),[sort,setSort]=useState('recent'),[selectedId,setSelectedId]=useState<string|null>(null);
   const stats=musicStats(allEntries),selected=allEntries.find(e=>e.id===selectedId);
   const savedPlaylist=selected?.music?.localPlaylist;
   const copyEntry=allEntries.find(entry=>entry.id===spotifyCopyId&&entry.music?.localPlaylist);
-  const albums=entries.filter(e=>(status==='전체'||e.status===status)&&(format==='전체'||e.category===format)&&[e.title,e.detail,e.music?.artist,e.music?.genre,e.music?.favoriteTrack,...(e.music?.tags??[]),e.music?.catalog?.title,e.music?.catalog?.artist].join(' ').toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())).sort((a,b)=>sort==='name'?a.title.localeCompare(b.title,'ko'):sort==='artist'?(a.music?.artist??'').localeCompare(b.music?.artist??'','ko'):sort==='rating'?(b.music?.rating??-1)-(a.music?.rating??-1):sort==='listened'?lastListenedAt(b.music).localeCompare(lastListenedAt(a.music)):b.createdAt.localeCompare(a.createdAt));
+  const albums=entries.filter(e=>(status==='전체'||e.status===status)&&(format==='전체'||e.category===format)).sort((a,b)=>sort==='name'?a.title.localeCompare(b.title,'ko'):sort==='artist'?(a.music?.artist??'').localeCompare(b.music?.artist??'','ko'):sort==='rating'?(b.music?.rating??-1)-(a.music?.rating??-1):sort==='listened'?lastListenedAt(b.music).localeCompare(lastListenedAt(a.music)):b.createdAt.localeCompare(a.createdAt));
   // The links from 내 음원 라이브러리 open the saved record once sync loads it.
   const opened=useRef(false);
   useEffect(()=>{
@@ -52,33 +64,34 @@ export default function MusicHub({entries,onAdd,onEdit,onDelete,onSave}:{entries
     if(param==='playlist'){setView('playlists');setFavoritesOnly(false);}
     opened.current=true;setSelectedId(id);url.searchParams.delete(param);window.history.replaceState(null,'',url.pathname+url.search+url.hash);
   },[allEntries]);
+  const pick=(id:string)=>{setView(id);setStatus('전체');setFormat('전체');setSelectedId(null);};
+  const albumCount=allEntries.filter(e=>e.music?.type!=='playlist').length,playlistCount=allEntries.filter(e=>e.music?.type==='playlist').length;
   return <div className="music-hub">
-    <MusicBand entries={allEntries} onOpen={entry=>setSelectedId(entry.id)}/>
-    <div className="section-list-top">
-    <div className="tabs music-view-tabs" role="group" aria-label="음악 보기">{[['albums','앨범 컬렉션'],['playlists','플레이리스트'],['journal','감상 기록']].map(([id,label])=><button key={id} className={view===id?'selected':''} aria-pressed={view===id} onClick={()=>{setView(id);setQuery('');setStatus('전체');setFormat('전체');setSelectedId(null);}}>{label}</button>)}</div>
-      <Link href="/music/local/" className="button secondary music-local-link"><FolderOpen size={15} aria-hidden="true"/>내 음원 라이브러리</Link>
-      {view!=='journal'&&<button type="button" className="button primary" onClick={add}><Plus size={15}/>{view==='playlists'?'플레이리스트 추가':'앨범 추가'}</button>}
+    <div className="page-heading section-heading"><div><h1>{title}</h1><p>{summary}</p></div>
+      <PageActions addLabel={view==='playlists'?'플레이리스트 추가':'앨범 추가'} onAdd={view==='journal'?undefined:add} menuLabel="음악 메뉴">
+        <div className="page-action-quick">{quickAdd}</div>
+        <Link href="/music/local/" className="page-action-item"><FolderOpen size={16} aria-hidden="true"/>내 음원 라이브러리</Link>
+        <Link href="/music/spotify/" className="page-action-item"><Music2 size={16} aria-hidden="true"/>Spotify 플레이어와 라이브러리</Link>
+      </PageActions>
     </div>
+    <MusicCoverFlow entries={allEntries.filter(e=>e.music?.type!=='playlist')} onOpen={entry=>setSelectedId(entry.id)}/>
+    <div className="glass-segment music-view-tabs" role="group" aria-label="음악 보기">{[['albums','앨범',albumCount],['playlists','플레이리스트',playlistCount],['journal','감상 기록',null]].map(([id,label,count])=><button key={String(id)} type="button" className={view===id?'selected':''} aria-pressed={view===id} onClick={()=>pick(String(id))}>{label}{count!==null&&<span>{count}</span>}</button>)}</div>
     {view==='journal'?<ListeningJournal entries={allEntries} onSave={onSave}/>:<>
-    {view==='playlists'&&<div className="playlist-toolbar"><label><input type="checkbox" checked={favoritesOnly} onChange={e=>setFavoritesOnly(e.target.checked)}/>즐겨찾기만 보기</label><span>{allEntries.filter(e=>e.music?.type==='playlist').length}개 플레이리스트</span></div>}
-    <div className="music-toolbar">
-    <div className="music-tabs tabs" role="group" aria-label="음악 상태 필터">{['전체',...new Set([...musicStatuses,...entries.map(e=>e.status).filter(Boolean)])].map(s=><button key={s} className={status===s?'selected':''} aria-pressed={status===s} onClick={()=>setStatus(s)}>{s}<span>{s==='전체'?entries.length:entries.filter(e=>e.status===s).length}</span></button>)}</div>
-    <div className="music-filters"><label className="music-search"><Search size={16}/><input aria-label="음악 컬렉션 검색" placeholder="앨범, 아티스트, 장르, 감상 검색" value={query} onChange={e=>setQuery(e.target.value)}/></label>
-      <SectionFilters active={Number(format!=='전체')+Number(sort!=='recent')}><label><span>포맷</span><select aria-label="음악 포맷" value={format} onChange={e=>setFormat(e.target.value)}>{['전체',...new Set([...musicFormats,...entries.map(e=>e.category).filter(Boolean)])].map(f=><option key={f}>{f}</option>)}</select></label><label><span>정렬</span><select aria-label="앨범 정렬" value={sort} onChange={e=>setSort(e.target.value)}><option value="recent">최근 등록순</option><option value="name">앨범명순</option><option value="artist">아티스트순</option><option value="rating">별점순</option><option value="listened">최근 감상일순</option></select></label></SectionFilters></div>
-    </div>
-    <div className="music-result-count">{albums.length}{view==='playlists'?'개 플레이리스트':'장의 앨범'}</div>
+    {view==='playlists'&&<div className="playlist-toolbar"><label><input type="checkbox" checked={favoritesOnly} onChange={e=>setFavoritesOnly(e.target.checked)}/>즐겨찾기만 보기</label></div>}
+    <div className="collection-bar"><span className="collection-count" role="status">{albums.length}{view==='playlists'?'개 플레이리스트':'장의 앨범'}</span>
+      <SectionFilters active={Number(status!=='전체')+Number(format!=='전체')+Number(sort!=='recent')}><label><span>상태</span><select aria-label="음악 상태" value={status} onChange={e=>setStatus(e.target.value)}>{['전체',...new Set([...musicStatuses,...entries.map(e=>e.status).filter(Boolean)])].map(s=><option key={s} value={s}>{s==='전체'?'전체':`${s} (${entries.filter(e=>e.status===s).length})`}</option>)}</select></label><label><span>포맷</span><select aria-label="음악 포맷" value={format} onChange={e=>setFormat(e.target.value)}>{['전체',...new Set([...musicFormats,...entries.map(e=>e.category).filter(Boolean)])].map(f=><option key={f}>{f}</option>)}</select></label><label><span>정렬</span><select aria-label="앨범 정렬" value={sort} onChange={e=>setSort(e.target.value)}><option value="recent">최근 등록순</option><option value="name">앨범명순</option><option value="artist">아티스트순</option><option value="rating">별점순</option><option value="listened">최근 감상일순</option></select></label></SectionFilters></div>
     {albums.length?<ul className="music-wall">{albums.map(entry=>{
       const cover=musicCoverUrl(entry.music),playlist=entry.music?.type==='playlist',flag=!playlist&&entry.status&&entry.status!=='컬렉션'?entry.status:'';
       const localPlaylist=entry.music?.localPlaylist;
       const year=(entry.music?.releaseDate||entry.music?.catalog?.firstReleaseDate||'').slice(0,4),rating=entry.music?.rating;
       return <li className="music-tile" key={entry.id}>
         <button type="button" className="music-tile-open" aria-label={`${entry.title} 상세 보기`} onClick={()=>setSelectedId(entry.id)}>
-          <span className="music-tile-art"><AlbumArt key={cover||'empty'} url={cover} title={entry.title}/>{flag&&<span className="music-tile-flag">{flag}</span>}{(entry.music?.localCover||localPlaylist)&&<span className="music-tile-mine"><FolderOpen size={11} aria-hidden="true"/>내 음원</span>}</span>
+          <span className="music-tile-art"><AlbumArt key={cover||'empty'} url={cover} title={entry.title}/>{flag&&<span className="music-tile-flag">{flag}</span>}</span>
           <span className="music-tile-text"><strong>{entry.title}</strong><small>{localPlaylist?`${localPlaylist.tracks.length}곡`:entry.music?.artist||(playlist?'나의 플레이리스트':'아티스트 미기록')}{year&&!playlist?` · ${year}`:''}</small>
             <span className="music-tile-meta"><span>{playlist?'플레이리스트':entry.category||'포맷 미기록'}</span><span className={rating==null?'':'rated'}>{rating==null?'미평가':`★ ${rating}`}</span></span></span>
         </button>
         {playlist&&<span className="music-tile-heart"><PlaylistFavorite entry={entry} onSave={onSave}/></span>}
-      </li>;})}</ul>:<section className="panel music-empty"><Disc3 size={43} strokeWidth={1.1}/><h2>{query||status!=='전체'||format!=='전체'?'조건에 맞는 음악이 없어요':view==='playlists'?'자주 찾는 플레이리스트부터.':'오래 듣고 싶은 앨범부터.'}</h2><p>{query||status!=='전체'||format!=='전체'?'검색어나 상태, 포맷을 바꿔보세요.':view==='playlists'?'내 음원 라이브러리에서 만든 목록이나 Spotify 플레이리스트를 추가해보세요. 등록한 항목이 보이지 않으면 ‘즐겨찾기만 보기’를 꺼주세요.':'앨범을 검색하거나 직접 입력하고, 좋아하는 곡과 나만의 감상을 함께 남겨보세요.'}</p><button className="button primary" onClick={add}><Plus size={15}/>{view==='playlists'?'플레이리스트 추가하기':'앨범 추가하기'}</button></section>}
+      </li>;})}</ul>:<section className="panel music-empty"><Disc3 size={43} strokeWidth={1.1}/><h2>{status!=='전체'||format!=='전체'?'조건에 맞는 음악이 없어요':view==='playlists'?'자주 찾는 플레이리스트부터.':'오래 듣고 싶은 앨범부터.'}</h2><p>{status!=='전체'||format!=='전체'?'필터에서 상태나 포맷을 바꿔보세요.':view==='playlists'?'내 음원 라이브러리에서 만든 목록이나 Spotify 플레이리스트를 추가해보세요. 등록한 항목이 보이지 않으면 ‘즐겨찾기만 보기’를 꺼주세요.':'앨범을 검색하거나 직접 입력하고, 좋아하는 곡과 나만의 감상을 함께 남겨보세요.'}</p><button className="button primary" onClick={add}><Plus size={15}/>{view==='playlists'?'플레이리스트 추가하기':'앨범 추가하기'}</button></section>}
     {view==='albums'&&<SectionStats label="앨범 컬렉션 요약"><section className="music-overview" aria-label="음악 컬렉션 현황"><div><Disc3 size={18}/><span>나의 앨범</span><strong>{stats.count}<small>장</small></strong></div><div><Music2 size={18}/><span>컬렉션</span><strong>{stats.collection}<small>장</small></strong></div><div><Heart size={18}/><span>위시리스트</span><strong>{stats.wishlist}<small>장</small></strong></div><div><Star size={18}/><span>나의 평균 별점</span><strong className={stats.average===null?'music-unrated':''}>{stats.average===null?'아직 기록 전':`${stats.average.toFixed(1)}`}<small>{stats.average===null?'': '/ 5'}</small></strong><small>{stats.rated}개 앨범의 직접 평가 기준</small></div></section></SectionStats>}
     <p className="music-caption">앨범 검색 <a href="https://musicbrainz.org" target="_blank" rel="noreferrer">MusicBrainz</a> · 표지 <a href="https://coverartarchive.org" target="_blank" rel="noreferrer">Cover Art Archive</a>. 별점과 감상은 직접 기록한 내용입니다.</p>
     {selected&&<Dialog title={selected.title} onClose={()=>setSelectedId(null)} className="music-dialog section-detail"><div className="album-detail"><div className="album-detail-top"><AlbumArt key={musicCoverUrl(selected.music)||'empty'} url={musicCoverUrl(selected.music)} title={selected.title}/><div><span className="badge">{selected.category||'포맷 미기록'}</span><p>{selected.music?.artist||(selected.music?.type==='playlist'?'나의 플레이리스트':'아티스트 미기록')}</p><span className="badge">{selected.status||'상태 미기록'}</span></div></div>

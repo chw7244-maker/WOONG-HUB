@@ -28,6 +28,7 @@ import '../components/watch.css';
 import '../components/webtoon-library.css';
 import '../components/home-popups.css';
 import '../components/hub-desktop.css';
+import '../components/news-list.css';
 import { SyncProvider } from '@/components/sync-provider';
 import { SpotifyProvider } from '@/components/spotify-provider';
 import { SpotifyPlaybackProvider } from '@/components/spotify-playback';

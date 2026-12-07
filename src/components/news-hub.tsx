@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
-import { ArrowDownToLine, ArrowUpRight, Bookmark, ChevronDown, Globe2, Newspaper, RefreshCw, Search, SlidersHorizontal, X } from 'lucide-react';
+import { Fragment, useEffect, useState, type CSSProperties } from 'react';
+import { ArrowDownToLine, ArrowUpRight, Bookmark, ChevronDown, Globe2, MoreHorizontal, Newspaper, RefreshCw, Search, SlidersHorizontal, X } from 'lucide-react';
 import { newsCategories, newsCategory, newsKinds, newsSourceHost, newsSourceLabel, newsSourcePreferenceLimit, newsTime, type FeedStatus, type NewsArticle, type NewsPreferences, type NewsSourceMode } from '@/lib/news';
 import type { Entry } from '@/lib/store';
 import { webtoonNewsEvents } from '@/lib/watch';
@@ -29,6 +29,21 @@ const sourceErrorLabels: Record<string, string> = {
   timeout:'응답 시간 초과', collection_deadline:'이번 수집 시간 초과', feed_format:'기사 형식 확인 실패',
 };
 const dateOnlySources = new Set(['웹툰가이드', '네이버웹툰 보도자료', '스포티비뉴스 · 해외축구']);
+// One color per field, shared by the field picker and each article line.
+const categoryColors: Record<string, string> = {
+  'audio-music':'#c98a4b', games:'#7d68c4', 'pc-it':'#4a86b8', 'korean-audio':'#d9a441', music:'#c66a8a',
+  screen:'#b9574f', webtoon:'#3f9c8f', football:'#5f97c9', korea:'#8a8f5a', world:'#6f7f96',
+};
+const kstDay = new Intl.DateTimeFormat('en-CA', { timeZone:'Asia/Seoul', year:'numeric', month:'2-digit', day:'2-digit' });
+const kstDayLabel = new Intl.DateTimeFormat('ko-KR', { timeZone:'Asia/Seoul', month:'long', day:'numeric', weekday:'short' });
+const kstClock = new Intl.DateTimeFormat('ko-KR', { timeZone:'Asia/Seoul', hour:'2-digit', minute:'2-digit', hourCycle:'h23' });
+
+function dayHeading(date: Date) {
+  const key = kstDay.format(date);
+  const today = kstDay.format(new Date());
+  const yesterday = kstDay.format(new Date(Date.now() - 864e5));
+  return { key, relative: key === today ? '오늘' : key === yesterday ? '어제' : '', label: kstDayLabel.format(date) };
+}
 
 function sourceResult(source: FeedStatus) {
   if (source.ok) return source.count ? `${source.count}개 확인` : '연결됨 · 표시할 기사 없음';
@@ -72,7 +87,6 @@ export default function NewsHub({ games, documentRevision }: { games: Entry[]; d
   const { response } = news;
   const visible = (response?.articles ?? []).filter(article =>
     article.hidden === (view === 'hidden') && (view !== 'saved' || article.saved) && (!applyUnread || !article.read));
-  const activeTopics = response?.preferences.topics.filter(topic => !topic.muted) ?? [];
   const sources = (response?.sync.sources ?? []).filter(source => category === 'all' || source.category === category);
   const successful = sources.filter(source => source.ok).length;
   const quickLinks = directNewsSites.filter(source => category === 'all' || source.category === category);
@@ -160,10 +174,10 @@ export default function NewsHub({ games, documentRevision }: { games: Entry[]; d
       <h1>뉴스</h1>
       <div className="news-heading-actions">
         <button type="button" className="button secondary news-preferences-trigger" disabled={!response || savingPreferences} onClick={() => response && setEditor(response.preferences)}>
-          <SlidersHorizontal size={16}/>관심 설정
+          <SlidersHorizontal size={16} aria-hidden="true"/><span>관심 설정</span>
         </button>
         <button type="button" className="button secondary news-refresh" disabled={response?.sync.running} onClick={() => void news.refresh()}>
-          <RefreshCw size={15} className={response?.sync.running ? 'spinning' : ''}/>{response?.sync.running ? '수집 중' : '새 기사 확인'}
+          <RefreshCw size={15} aria-hidden="true" className={response?.sync.running ? 'spinning' : ''}/><span>{response?.sync.running ? '수집 중' : '새 기사 확인'}</span>
         </button>
       </div>
     </header>
@@ -194,7 +208,7 @@ export default function NewsHub({ games, documentRevision }: { games: Entry[]; d
     <div className="news-editorial-feed">
     <nav className="news-topics-nav" aria-label="뉴스 분야">
       <button type="button" aria-pressed={category === 'all'} className={category === 'all' ? 'selected' : ''} onClick={() => selectView(view, 'all')}>전체 분야</button>
-      {newsCategories.map(item => <button key={item.id} type="button" aria-pressed={category === item.id} className={category === item.id ? 'selected' : ''} onClick={() => selectView(view, item.id)}>{item.label}</button>)}
+      {newsCategories.map(item => <button key={item.id} type="button" aria-pressed={category === item.id} className={category === item.id ? 'selected' : ''} style={{ '--news-color': categoryColors[item.id] } as CSSProperties} onClick={() => selectView(view, item.id)}><i aria-hidden="true"/>{item.label}</button>)}
     </nav>
 
     {conditions.length > 0 && <div className="news-active-conditions" role="group" aria-label="적용한 뉴스 조건">
@@ -209,14 +223,21 @@ export default function NewsHub({ games, documentRevision }: { games: Entry[]; d
       {news.error && <button type="button" className="text-button blue" onClick={() => void news.reload()}>다시 불러오기</button>}
     </div>}
     <section className="journal-reading-section" aria-label={viewLabel} aria-busy={news.loading}>
-      {(view === 'hidden' || view === 'saved' || (view === 'interest' && response)) && <div className="journal-section-heading">
+      {(view === 'hidden' || view === 'saved') && <div className="journal-section-heading">
         {view === 'hidden' && <h2>{viewLabel}</h2>}
         {view === 'saved' && <a href="/api/news/export" className="text-button muted" download><ArrowDownToLine size={15}/>스크랩 백업</a>}
-        {view === 'interest' && response && <span className="news-follow-count">주제 {activeTopics.length}개{response.followedWebtoons ? ` · 웹툰 ${response.followedWebtoons}편` : ''}</span>}
       </div>}
       {news.loading && !response ? <div className="news-loading"><RefreshCw className="spinning" size={22}/><p>기사를 불러오는 중이에요.</p></div>
         : visible.length ? <div className="news-reading-list">
-          {visible.map(article => <NewsRow key={article.id} article={article} news={news} onMute={muteTopic} onSource={changeSource} savingPreferences={savingPreferences}/>)}
+          {visible.map((article, index) => {
+            const day = dayHeading(new Date(article.publishedAt));
+            const previous = visible[index - 1];
+            const showDay = !previous || dayHeading(new Date(previous.publishedAt)).key !== day.key;
+            return <Fragment key={article.id}>
+              {showDay && <h3 className="news-day">{day.relative && <b>{day.relative}</b>}{day.label}</h3>}
+              <NewsRow article={article} news={news} onMute={muteTopic} onSource={changeSource} savingPreferences={savingPreferences}/>
+            </Fragment>;
+          })}
         </div> : response && <div className="collection-empty news-results-empty">
           <h3>{emptyTitle}</h3>
           {failedSources > 0 && <p className="news-source-warning">최근 수집에서 출처 {sources.length}곳 중 {failedSources}곳을 확인하지 못했어요. <a href="#news-sources" onClick={() => setSourcesOpen(true)}>수집 상태 보기</a></p>}
@@ -271,37 +292,46 @@ function NewsRow({ article, news, onMute, onSource, savingPreferences }: {
   const recommendationKind = rec?.webtoonEvent ? webtoonNewsEvents[rec.webtoonEvent] : rec?.kind ? newsKinds[rec.kind] : '';
   const sourceHost = newsSourceHost(article.sourceUrl);
   const sourceMode = news.response?.preferences.sourcePreferences?.find(source => source.host === sourceHost)?.mode;
-  return <article className={`news-reading-row ${article.read ? 'article-read' : ''}`}>
-    <div className="news-reading-copy">
-      <div className="news-reading-meta"><SourceMeta article={article}/><span className={`news-category-tag ${category.accent}`}>{category.label}</span></div>
-      <a href={article.url} target="_blank" rel="noreferrer" onClick={() => { if (!article.read) news.setArticleState(article, 'read', true); }}>
-        <h3>{article.title}<ArrowUpRight size={14} aria-hidden="true"/></h3>
-      </a>
-      {rec && <p className="news-recommendation">추천 · {rec.topicLabel}{recommendationKind ? ` · ${recommendationKind}` : ''}{rec.official ? ' · 공식 원문' : ''}{rec.preferredSource ? ' · 선호 출처' : ''}</p>}
-      {article.description && <p className="news-reading-description">{article.description}</p>}
-    </div>
-    <button type="button" className="news-bookmark" aria-pressed={article.saved} disabled={news.pending.has(`${article.id}:saved`)} aria-label={`${article.title} 스크랩`} title={article.saved ? '스크랩 해제' : '스크랩'} onClick={() => news.setArticleState(article, 'saved', !article.saved)}>
-      <Bookmark size={20} fill={article.saved ? 'currentColor' : 'none'} aria-hidden="true"/>
+  const [open, setOpen] = useState(false);
+  const chip = rec && rec.topicLabel !== category.label ? rec.topicLabel : '';
+  const dateOnly = dateOnlySources.has(article.sourceName);
+  const clock = dateOnly ? '' : kstClock.format(new Date(article.publishedAt));
+  const markRead = () => { if (!article.read) news.setArticleState(article, 'read', true); };
+  const detailId = `news-detail-${article.id}`;
+  return <article className={`news-line ${article.read ? 'article-read' : ''} ${open ? 'is-open' : ''}`} style={{ '--news-color': categoryColors[category.id] } as CSSProperties}>
+    <span className="news-line-unread" aria-label={article.read ? undefined : '안 읽음'}/>
+    <span className="news-line-category"><i aria-hidden="true"/>{category.label}</span>
+    <a className="news-line-title" href={article.url} target="_blank" rel="noreferrer" title={article.title} onClick={markRead}>
+      <strong>{article.title}</strong>{chip && <em>{chip}</em>}
+    </a>
+    <span className="news-line-meta"><i aria-hidden="true"/>{category.label} · {article.sourceName}{clock && ` · ${clock}`}{chip && <b> · {chip}</b>}</span>
+    <span className="news-line-source">{article.sourceName}{article.language !== 'ko' && <span className="news-language">{article.language.toUpperCase()}</span>}</span>
+    <time className="news-line-time" dateTime={article.publishedAt}>{clock || newsTime(article.publishedAt, true)}</time>
+    <button type="button" className="news-line-icon news-bookmark" aria-pressed={article.saved} disabled={news.pending.has(`${article.id}:saved`)} aria-label={`${article.title} 스크랩`} title={article.saved ? '스크랩 해제' : '스크랩'} onClick={() => news.setArticleState(article, 'saved', !article.saved)}>
+      <Bookmark size={17} fill={article.saved ? 'currentColor' : 'none'} aria-hidden="true"/>
     </button>
-    <div className="news-reading-details">
-      {rec?.workId && <Link className="text-button blue news-work-link" href={`/watch/?${new URLSearchParams({ work:rec.workId })}`} aria-label={`${rec.topicLabel} 작품 기록 보기`}>작품 기록 보기</Link>}
+    <button type="button" className="news-line-icon news-line-more" aria-expanded={open} aria-controls={detailId} aria-label={`${article.title} 자세히`} title="자세히" onClick={() => setOpen(value => !value)}>
+      <MoreHorizontal size={17} aria-hidden="true"/>
+    </button>
+    {open && <div id={detailId} className="news-line-detail">
+      {article.description && <p className="news-reading-description">{article.description}</p>}
+      {rec && <p className="news-recommendation">추천 · {rec.topicLabel}{recommendationKind ? ` · ${recommendationKind}` : ''}{rec.official ? ' · 공식 원문' : ''}{rec.preferredSource ? ' · 선호 출처' : ''}</p>}
+      <div className="news-row-actions">
+        <a href={article.url} target="_blank" rel="noreferrer" onClick={markRead}>원문 열기<ArrowUpRight size={13} aria-hidden="true"/></a>
+        {rec?.workId && <Link href={`/watch/?${new URLSearchParams({ work:rec.workId })}`} aria-label={`${rec.topicLabel} 작품 기록 보기`}>작품 기록 보기</Link>}
+        <button type="button" disabled={news.pending.has(`${article.id}:read`)} onClick={() => news.setArticleState(article, 'read', !article.read)}>{article.read ? '읽지 않음으로 표시' : '읽음으로 표시'}</button>
+        <button type="button" disabled={news.pending.has(`${article.id}:hidden`)} onClick={() => news.setArticleState(article, 'hidden', !article.hidden)}>{article.hidden ? '숨김 해제' : '기사 숨기기'}</button>
+        {rec && !rec.workId && <button type="button" disabled={savingPreferences} onClick={() => void onMute(rec.topicId, rec.topicLabel)}>이 주제 덜 보기</button>}
+        {sourceHost && <>
+          <button type="button" aria-pressed={sourceMode === 'more'} disabled={savingPreferences} onClick={() => void onSource(article, 'more')}>이 출처 더 보기</button>
+          <button type="button" aria-pressed={sourceMode === 'less'} disabled={savingPreferences} onClick={() => void onSource(article, 'less')}>이 출처 덜 보기</button>
+        </>}
+      </div>
       {!!article.related?.length && <details className="news-related">
         <summary>같은 소식 {article.related.length}건 더 보기</summary>
         <ul>{article.related.map(item => <li key={item.id}><a href={item.url} target="_blank" rel="noreferrer">{item.sourceName} · {item.title}<ArrowUpRight size={13} aria-hidden="true"/></a></li>)}</ul>
       </details>}
-      <details className="news-row-options">
-        <summary aria-label={`${article.title} 기사 옵션`}>기사 옵션</summary>
-        <div className="news-row-actions">
-          <button type="button" disabled={news.pending.has(`${article.id}:read`)} onClick={() => news.setArticleState(article, 'read', !article.read)}>{article.read ? '읽지 않음으로 표시' : '읽음으로 표시'}</button>
-          <button type="button" disabled={news.pending.has(`${article.id}:hidden`)} onClick={() => news.setArticleState(article, 'hidden', !article.hidden)}>{article.hidden ? '숨김 해제' : '기사 숨기기'}</button>
-          {rec && !rec.workId && <button type="button" disabled={savingPreferences} onClick={() => void onMute(rec.topicId, rec.topicLabel)}>이 주제 덜 보기</button>}
-        </div>
-        {sourceHost && <div className="news-row-actions" role="group" aria-label={`${article.sourceName} 출처 선호`}>
-          <button type="button" aria-pressed={sourceMode === 'more'} disabled={savingPreferences} onClick={() => void onSource(article, 'more')}>이 출처 더 보기</button>
-          <button type="button" aria-pressed={sourceMode === 'less'} disabled={savingPreferences} onClick={() => void onSource(article, 'less')}>이 출처 덜 보기</button>
-        </div>}
-      </details>
-    </div>
+    </div>}
   </article>;
 }
 

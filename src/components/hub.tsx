@@ -283,7 +283,7 @@ export default function Hub({section}:{section:string}) {
             </button>
           </div>
         </section>:<>
-          {hobbyOf(section)&&!(section==='watch'&&watchTab==='webtoon')&&<HobbyTabs section={section}/>}
+          {section!=='watch'&&hobbyOf(section)&&<HobbyTabs section={section}/>}
           {section!=='news'&&section!=='hobbies'&&section!=='work'&&section!=='watch'&&!gameSection&&<div className="page-heading section-heading"><div><h1>{currentInfo?.title}</h1><p>{section==='music'&&entries('music').length&&today?musicSummary(entries('music'),today):currentInfo?.description}</p></div>{section==='music'&&<AlbumQuickAdd entries={entries('music')} onAdd={quickAdd}/>} {currentInfo?.kind&&!['audio','music','calendar','library'].includes(section)&&<button className="button primary" onClick={()=>setModal({kind:activeKind})}><Plus size={15}/>{kindLabels[activeKind]} 추가</button>}</div>}
           {section==='hobbies'?<HobbyLibrary entries={data.entries} favoriteIds={data.preferences.hobbyFavoriteIds} onFavorite={toggleHobbyFavorite} onOpen={openEntry} match={<HobbyMatch now={now} football={football}/>} setup={selectedSetup}/>:section==='football'?<FootballHub saved={savedFixtureIds} onSave={addFixture}/>:section==='watch'?
             <WatchHub key={sync.userId} entries={entries('watch')} type={watchTab} onTypeChange={changeWatchTab} onProgress={recordWatchProgress}

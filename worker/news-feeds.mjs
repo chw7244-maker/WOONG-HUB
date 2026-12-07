@@ -90,6 +90,12 @@ function syndicatedTitle(item,url,publisher){
   if(title.endsWith(suffix))return title.slice(0,-suffix.length).trim().slice(0,300);
   return publisher.section?'':title.slice(0,300);
 }
+/** Some Korean feeds write Seoul time but label it GMT, so their articles land up to nine hours ahead. A stamp that is in the future but makes sense nine hours earlier is read as Seoul time. */
+function koreanClock(published,now){
+  const slack=10*60000,offset=9*3600000,time=published.getTime();
+  return time>now.getTime()+slack&&time-offset<=now.getTime()+slack?new Date(time-offset):published;
+}
+
 export async function parseFeed(xml,feed,now=new Date()){
   if(typeof xml!=='string'||xml.length>1500000||/<!DOCTYPE|<!ENTITY/i.test(xml))throw new Error('invalid_feed');
   if(XMLValidator.validate(xml)!==true)throw new Error('invalid_xml');
@@ -103,7 +109,7 @@ export async function parseFeed(xml,feed,now=new Date()){
     const url=canonicalUrl(typeof item.link==='string'?item.link:atomLink(item.link),feed.website);
     const title=feed.publisher?syndicatedTitle(item,url,feed.publisher):plainText(item.title,300);
     const stamp=item.pubDate??item.published??item.updated??item['dc:date']??'';
-    const published=new Date(feed.localTime&&/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(stamp)?stamp.replace(' ','T')+'+09:00':stamp);
+    const published=koreanClock(new Date(feed.localTime&&/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(stamp)?stamp.replace(' ','T')+'+09:00':stamp),now);
     if(!title||!url||isVideoLink(url)||!Number.isFinite(published.getTime())||published>new Date(now.getTime()+24*3600000)||published<new Date(now.getTime()-90*86400000)||seen.has(url))continue;
     if(feed.appId){
       const articleUrl=new URL(url);

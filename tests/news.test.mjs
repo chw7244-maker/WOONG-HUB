@@ -25,6 +25,14 @@ test('RSS 제목·발행일·짧은 소개를 읽고 추적 링크를 정리한�
   const articles=await parseFeed(rss(item('a','제목 &amp; 테스트',now().toUTCString(),'https://publisher.test/a?utm_source=test&id=1#top')),feed);
   assert.equal(articles.length,1);assert.equal(articles[0].url,'https://publisher.test/a?id=1');assert.equal(articles[0].description,'테스트 전용 소개 본문');assert.equal(articles[0].id.length,64);assert.deepEqual(articles[0].categories,['korean-audio']);
 });
+test('서울 시각을 GMT로 적은 미래 발행일은 9시간 앞당긴다',async()=>{
+  const base=new Date('2026-12-07T12:44:00Z');
+  const wrong=new Date('2026-12-07T20:20:00Z').toUTCString(), future=new Date('2026-12-08T03:00:00Z').toUTCString();
+  const [shifted]=await parseFeed(rss(item('kst','시각 테스트',wrong)),feed,base);
+  assert.equal(shifted.publishedAt,'2026-12-07T11:20:00.000Z');
+  const [kept]=await parseFeed(rss(item('far','먼 미래 테스트',future)),feed,base);
+  assert.equal(kept.publishedAt,'2026-12-08T03:00:00.000Z');
+});
 test('Atom, 상대 링크, 중복 URL을 처리한다',async()=>{
   const xml=`<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Atom 테스트</title><link rel="alternate" href="/atom"/><updated>${now().toISOString()}</updated><summary>짧은 소개</summary></entry></feed>`;
   assert.equal((await parseFeed(xml,feed))[0].url,'https://audioplanet.kr/atom');

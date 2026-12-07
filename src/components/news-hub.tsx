@@ -113,7 +113,6 @@ export default function NewsHub({ games, documentRevision }: { games: Entry[]; d
     clearSearch();
     setDate('');
     setUnread(false);
-    selectView(view, 'all');
   }
 
   const conditions = [
@@ -122,6 +121,8 @@ export default function NewsHub({ games, documentRevision }: { games: Entry[]; d
     { id:'date', label:date ? `발행일 · ${date.replaceAll('-', '.')}` : '', clear:() => setDate('') },
     { id:'unread', label:applyUnread ? '안 읽은 기사만' : '', clear:() => setUnread(false) },
   ].filter(condition => condition.label);
+  // The topic capsule already shows the chosen 분야, so it gets no chip of its own.
+  const chips = conditions.filter(condition => condition.id !== 'category');
   const wideningLabel = query || date || applyUnread ? '같은 조건으로 전체 최신 보기'
     : category === 'all' ? '전체 최신 보기' : '이 분야의 전체 최신 보기';
   const feedView = view === 'interest' || view === 'all';
@@ -211,11 +212,11 @@ export default function NewsHub({ games, documentRevision }: { games: Entry[]; d
       {newsCategories.map(item => <button key={item.id} type="button" aria-pressed={category === item.id} className={category === item.id ? 'selected' : ''} style={{ '--news-color': categoryColors[item.id] } as CSSProperties} onClick={() => selectView(view, item.id)}><i aria-hidden="true"/>{item.label}</button>)}
     </nav>
 
-    {conditions.length > 0 && <div className="news-active-conditions" role="group" aria-label="적용한 뉴스 조건">
-      {conditions.map(condition => <button key={condition.id} type="button" className="news-condition" onClick={condition.clear} aria-label={`${condition.label} 해제`}>
+    {chips.length > 0 && <div className="news-active-conditions" role="group" aria-label="적용한 뉴스 조건">
+      {chips.map(condition => <button key={condition.id} type="button" className="news-condition" onClick={condition.clear} aria-label={`${condition.label} 해제`}>
         <span>{condition.label}</span><X size={14} aria-hidden="true"/>
       </button>)}
-      {conditions.length > 1 && <button type="button" className="text-button muted" onClick={clearConditions}>조건 초기화</button>}
+      {chips.length > 1 && <button type="button" className="text-button muted" onClick={clearConditions}>조건 초기화</button>}
     </div>}
 
     {(feedback || news.error || news.message) && <div className="news-notice" role="status">

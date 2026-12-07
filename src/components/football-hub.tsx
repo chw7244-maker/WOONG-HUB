@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ArrowUpRight, CalendarCheck, CalendarPlus, Goal, RefreshCw, Trophy } from 'lucide-react';
-import { clubFixturesUrl, clubName, fixtureCalendarHref, footballFreshness, matchup, matchStatusLabel, type Fixture, type FixtureSource, type FootballData, type FootballSource, type FootballView, type Standing } from '@/lib/football';
+import { clubFixturesUrl, clubName, withParticle, fixtureCalendarHref, footballFreshness, matchup, matchStatusLabel, type Fixture, type FixtureSource, type FootballData, type FootballSource, type FootballView, type Standing } from '@/lib/football';
 import { footballView, mergeFootballData, readFootballCache, writeFootballCache } from '@/lib/football-cache';
 import { crestTransform } from '@/lib/football-crest';
 
@@ -238,8 +238,8 @@ export default function FootballHub({ saved, onSave }: FixtureActions) {
           <div><dt>득실</dt><dd>{signed(city.goalDiff)}</dd></div>
         </dl>
         <dl className="football-race">
-          {leader && <div><dt>{city.rank === 1 ? `2위 ${leader.name}와` : `1위 ${leader.name}까지`}</dt><dd>{signed(gap(leader))}<small>점</small></dd></div>}
-          {edge && <div><dt>{city.rank <= 4 ? `5위 ${edge.name}와` : `4위 ${edge.name}까지`}</dt><dd>{signed(gap(edge))}<small>점</small></dd></div>}
+          {leader && <div><dt>{city.rank === 1 ? `2위 ${withParticle(clubName(leader.name), ['과', '와'])}` : `1위 ${clubName(leader.name)}까지`}</dt><dd>{signed(gap(leader))}<small>점</small></dd></div>}
+          {edge && <div><dt>{city.rank <= 4 ? `5위 ${withParticle(clubName(edge.name), ['과', '와'])}` : `4위 ${clubName(edge.name)}까지`}</dt><dd>{signed(gap(edge))}<small>점</small></dd></div>}
         </dl>
         {!!form.length && <div className="football-form"><span>최근 리그 {form.length}경기</span><ol>{form.map(match => <li key={match.id} data-result={match.result} title={match.label}><span className="sr-only">{match.label} </span>{match.result}</li>)}</ol></div>}
       </section>}
@@ -267,7 +267,7 @@ export default function FootballHub({ saved, onSave }: FixtureActions) {
         <table className="football-table"><caption>{data.season}/{String(data.season + 1).slice(-2)} 프리미어리그</caption>
           <thead><tr><th scope="col">순위</th><th scope="col">팀</th><th scope="col">경기</th><th scope="col" className="football-table-detail">승</th><th scope="col" className="football-table-detail">무</th><th scope="col" className="football-table-detail">패</th><th scope="col">득실</th><th scope="col">승점</th></tr></thead>
           <tbody>{data.standings.items.map(team => <tr key={team.teamId} className={team.city ? 'football-city-row' : undefined}>
-            <td>{team.rank}</td><th scope="row"><span className="football-team-cell"><Crest name={team.name}/>{team.city ? '맨체스터 시티' : team.name}</span></th><td>{team.matches}</td><td className="football-table-detail">{team.won}</td><td className="football-table-detail">{team.draw}</td><td className="football-table-detail">{team.lost}</td><td>{team.goalDiff > 0 ? `+${team.goalDiff}` : team.goalDiff}</td><td><strong>{team.points}</strong></td>
+            <td>{team.rank}</td><th scope="row"><span className="football-team-cell"><Crest name={team.name}/>{team.city ? '맨시티' : clubName(team.name)}</span></th><td>{team.matches}</td><td className="football-table-detail">{team.won}</td><td className="football-table-detail">{team.draw}</td><td className="football-table-detail">{team.lost}</td><td>{team.goalDiff > 0 ? `+${team.goalDiff}` : team.goalDiff}</td><td><strong>{team.points}</strong></td>
           </tr>)}</tbody>
         </table>
       </div>}

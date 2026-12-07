@@ -441,6 +441,72 @@
   }
   .hub-bottom-nav > :is(a, button) { min-height: 52px; border-radius: 999px; color: var(--menu-muted); }
   .hub-bottom-nav :is([aria-current], [data-active=true], [aria-expanded=true]) { background: var(--menu-selected); color: var(--menu-selected-ink); font-weight: 700; }
+  .hub-mobile-hobby {
+    position: relative;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .hub-mobile-hobby[aria-expanded=true]::after {
+    content: '';
+    position: absolute;
+    inset: auto 30% 2px;
+    height: 3px;
+    border-radius: 3px;
+    background: currentColor;
+  }
+  .hub-hobby-dim {
+    position: fixed;
+    inset: 0 0 calc(var(--hub-bottom-nav-height) - 16px);
+    background: rgb(23 49 37 / 12%);
+    pointer-events: none;
+  }
+  .hub-hobby-shortcuts {
+    position: absolute;
+    inset: auto -4px calc(100% + 8px);
+    padding: 8px;
+    border: 1px solid var(--menu-border);
+    border-radius: 19px;
+    background: var(--panel);
+    color: var(--menu-ink);
+    box-shadow: 0 7px 19px rgb(23 49 37 / 20%);
+  }
+  .hub-hobby-shortcut-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 0 5px 6px;
+    font-size: 13px;
+  }
+  .hub-hobby-shortcut-heading span { font-size: 11px; color: var(--menu-muted); }
+  .hub-hobby-shortcut-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; }
+  .hub-hobby-shortcut {
+    position: relative;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 3px;
+    min-height: 58px;
+    padding-bottom: 6px;
+    border-radius: 12px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .hub-hobby-shortcut svg { color: var(--menu-muted); }
+  .hub-bottom-nav .hub-hobby-shortcut[aria-current] { background: var(--menu-surface); color: var(--menu-ink); }
+  .hub-hobby-shortcut[aria-current]::after {
+    content: '';
+    position: absolute;
+    bottom: 5px;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .hub-bottom-nav .hub-hobby-shortcut[data-pointed=true] { background: var(--menu-selected); color: var(--menu-selected-ink); font-weight: 700; }
+  .hub-hobby-shortcut[data-pointed=true] svg { color: currentColor; }
 
   .journal-home .main-content { padding-bottom: calc(var(--hub-bottom-nav-height) + 16px); }
   .home-hero { gap: 14px; margin: 4px 0 16px; }

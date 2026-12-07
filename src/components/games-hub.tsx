@@ -92,12 +92,32 @@ export default function GamesHub({active,entries,goneIds,xboxGames,onAdd,onEdit,
   const [filters,setFilters]=useState<GameLibraryFilters>(defaultGameLibraryFilters);
   const [selectedId,setSelectedId]=useState<string|null>(null),[ratingId,setRatingId]=useState<string|null>(null);
   const [eagerCoverCount,setEagerCoverCount]=useState(12);
+  const addMenu=useRef<HTMLDetailsElement>(null);
   useEffect(()=>{
     const phone=window.matchMedia('(max-width: 760px)');
     const update=()=>setEagerCoverCount(phone.matches?4:12);
     update();
     phone.addEventListener('change',update);
     return()=>phone.removeEventListener('change',update);
+  },[]);
+  useEffect(()=>{
+    const phone=window.matchMedia('(max-width: 760px)');
+    function dismiss(event: PointerEvent | KeyboardEvent) {
+      const menu=addMenu.current;
+      if (!phone.matches || !menu?.open) return;
+      if (event instanceof KeyboardEvent) {
+        if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('[aria-modal="true"]')) return;
+        event.preventDefault();
+        menu.querySelector('summary')?.focus({preventScroll:true});
+      } else if (event.target instanceof Node && menu.contains(event.target)) return;
+      menu.open=false;
+    }
+    document.addEventListener('pointerdown',dismiss);
+    document.addEventListener('keydown',dismiss);
+    return ()=>{
+      document.removeEventListener('pointerdown',dismiss);
+      document.removeEventListener('keydown',dismiss);
+    };
   },[]);
   useEffect(()=>{if(!active){setSelectedId(null);setRatingId(null);}},[active]);
   const stats=gameStats(entries),selected=active?entries.find(e=>e.id===selectedId):undefined,rating=active?entries.find(e=>e.id===ratingId):undefined;
@@ -159,12 +179,26 @@ export default function GamesHub({active,entries,goneIds,xboxGames,onAdd,onEdit,
     <svg width="0" height="0" className="game-star-defs" aria-hidden="true"><defs><linearGradient id="game-star-half" x1="0" x2="1" y1="0" y2="0"><stop offset="50%" className="game-star-stop"/><stop offset="50%" stopColor="transparent"/></linearGradient></defs></svg>
     <header className="my-games-header">
       <h1>게임 보관함</h1>
-      <button type="button" className="my-games-add" aria-haspopup="dialog" onClick={event=>{
+      <button type="button" className="my-games-add my-games-add-desktop" aria-haspopup="dialog" onClick={event=>{
         event.currentTarget.focus({preventScroll:true});
         onAdd();
       }}><Plus size={17} aria-hidden="true"/>게임 추가</button>
-      <div className="my-games-navigation">{navigation}<details className="my-games-quick-add">
-        <summary>Steam 빠른 추가</summary>{quickAdd}
+      <div className="my-games-navigation">{navigation}<details ref={addMenu} className="my-games-quick-add">
+        <summary><span className="my-games-quick-add-desktop">Steam 빠른 추가</span>
+          <span className="my-games-add my-games-add-mobile"><Plus size={17} aria-hidden="true"/>게임 추가</span>
+        </summary>
+        <div className="my-games-add-panel">
+          <button type="button" className="my-games-manual-add" aria-haspopup="dialog" onClick={()=>{
+            const menu=addMenu.current;
+            if (menu) {
+              menu.open=false;
+              menu.querySelector('summary')?.focus({preventScroll:true});
+            }
+            onAdd();
+          }}>게임 직접 추가<ChevronRight size={16} aria-hidden="true"/></button>
+          <strong className="my-games-steam-add-heading">Steam 빠른 추가</strong>
+          {quickAdd}
+        </div>
       </details></div>
       <div className="my-games-tools">
         <label className="game-search"><Search size={16} aria-hidden="true"/>

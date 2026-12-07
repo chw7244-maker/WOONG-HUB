@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { ArrowUpRight, Bell, BriefcaseBusiness, CalendarDays, ChevronDown, Ellipsis, House, Layers3, Newspaper, PanelLeft, Settings2, StickyNote, type LucideIcon } from 'lucide-react';
 import Dialog from './dialog';
 import { hobbyOf, hobbyPages } from './hobby-library';
@@ -14,7 +15,7 @@ const sharedPages = [
 const libraryPage = { id: 'library', label: '기록', icon: StickyNote };
 const newsPage = { id: 'news', label: '뉴스', icon: Newspaper };
 const desktopPages = [sharedPages[0], sharedPages[1], newsPage, libraryPage];
-const desktopHobbies = (['watch', 'games', 'music', 'audio', 'football'] as const).map(id => hobbyPages[id]);
+const hobbyShortcuts = (['watch', 'games', 'music', 'audio', 'football'] as const).map(id => hobbyPages[id]);
 const mobilePages = [...sharedPages, newsPage];
 const utilityPages = [
   { id: 'work', label: '업무', icon: BriefcaseBusiness },
@@ -84,12 +85,123 @@ function DesktopRail({ section }: { section: string }) {
             <Layers3 size={16} aria-hidden="true"/><span className="hub-rail-label" aria-hidden="true">취미</span>
             {expanded && <ChevronDown size={15} aria-hidden="true"/>}
           </Link>}
-          <div className="hub-rail-hobby-links" role="group" aria-label="취미">{desktopHobbies.map(pageLink)}</div>
+          <div className="hub-rail-hobby-links" role="group" aria-label="취미">{hobbyShortcuts.map(pageLink)}</div>
         </div>
         <div className="hub-rail-utility">{utilityPages.map(pageLink)}</div>
       </nav>
     </div>
   </div>;
+}
+
+type HobbyPress = { pointerId: number; x: number; y: number; timer: number; opened: boolean };
+
+function MobileHobbyLink({ section }: { section: string }) {
+  const router = useRouter();
+  const activeHobby = hobbyOf(section);
+  const press = useRef<HobbyPress | null>(null);
+  const skipClick = useRef(false);
+  const panel = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [pointed, setPointed] = useState<string>();
+
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 761px)');
+    function cancelPress() {
+      if (!press.current) return;
+      window.clearTimeout(press.current.timer);
+      press.current = null;
+      skipClick.current = true;
+      setPointed(undefined);
+      setOpen(false);
+    }
+    function cancelOnEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape' && press.current?.opened) cancelPress();
+    }
+    window.addEventListener('pagehide', cancelPress);
+    window.addEventListener('blur', cancelPress);
+    document.addEventListener('visibilitychange', cancelPress);
+    document.addEventListener('keydown', cancelOnEscape);
+    desktop.addEventListener('change', cancelPress);
+    return () => {
+      window.clearTimeout(press.current?.timer);
+      press.current = null;
+      window.removeEventListener('pagehide', cancelPress);
+      window.removeEventListener('blur', cancelPress);
+      document.removeEventListener('visibilitychange', cancelPress);
+      document.removeEventListener('keydown', cancelOnEscape);
+      desktop.removeEventListener('change', cancelPress);
+    };
+  }, []);
+
+  function shortcutAt(x: number, y: number) {
+    const target = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-hobby-shortcut]');
+    return target && panel.current?.contains(target) ? target.dataset.hobbyShortcut : undefined;
+  }
+
+  function start(event: ReactPointerEvent<HTMLAnchorElement>) {
+    if (press.current || !event.isPrimary || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    skipClick.current = false;
+    const { pointerId, clientX, clientY } = event;
+    press.current = {
+      pointerId, x: clientX, y: clientY, opened: false,
+      timer: window.setTimeout(() => {
+        if (press.current?.pointerId !== pointerId) return;
+        press.current.opened = true;
+        skipClick.current = true;
+        setOpen(true);
+      }, 450),
+    };
+    event.currentTarget.setPointerCapture(pointerId);
+  }
+
+  function finish(event: ReactPointerEvent<HTMLAnchorElement>, released: boolean) {
+    const current = press.current;
+    if (current?.pointerId !== event.pointerId) return;
+    window.clearTimeout(current.timer);
+    press.current = null;
+    if (!released || current.opened) skipClick.current = true;
+    setOpen(false);
+    setPointed(undefined);
+    const destination = released && current.opened ? shortcutAt(event.clientX, event.clientY) : undefined;
+    if (destination) router.push(pageHref(destination));
+  }
+
+  const hovered = hobbyShortcuts.find(hobby => hobby.id === pointed);
+  return <>
+    <Link className="hub-mobile-hobby" href="/hobbies/" draggable={false}
+      aria-current={section === 'hobbies' ? 'page' : activeHobby ? 'location' : undefined}
+      aria-expanded={open} aria-controls={open ? 'hub-hobby-shortcuts' : undefined}
+      onContextMenu={event => event.preventDefault()}
+      onClick={event => {
+        if (event.detail !== 0 && skipClick.current) event.preventDefault();
+        skipClick.current = false;
+      }}
+      onPointerDown={start}
+      onPointerMove={event => {
+        const current = press.current;
+        if (current?.pointerId !== event.pointerId) return;
+        if (current.opened) setPointed(shortcutAt(event.clientX, event.clientY));
+        else if (Math.hypot(event.clientX - current.x, event.clientY - current.y) > 10) finish(event, false);
+      }}
+      onPointerUp={event => finish(event, true)}
+      onPointerCancel={event => finish(event, false)}
+      onLostPointerCapture={event => finish(event, false)}>
+      <Layers3 size={20} aria-hidden="true"/><span>취미</span>
+    </Link>
+    {open && <>
+      <div className="hub-hobby-dim" aria-hidden="true"/>
+      <div ref={panel} id="hub-hobby-shortcuts" className="hub-hobby-shortcuts" role="group" aria-label="취미 빠른 이동">
+        <div className="hub-hobby-shortcut-heading"><strong>{hovered?.label ?? '취미 빠른 이동'}</strong><span>{hovered ? '손을 떼면 이동' : '위로 밀어 선택'}</span></div>
+        <div className="hub-hobby-shortcut-row">
+          {hobbyShortcuts.map(({id, label, icon: Icon}) => <span key={id} className="hub-hobby-shortcut"
+            data-hobby-shortcut={id} data-pointed={pointed === id || undefined}
+            aria-current={section === id ? 'page' : activeHobby === id ? 'location' : undefined}>
+            <Icon size={18} aria-hidden="true"/>{label}
+          </span>)}
+        </div>
+      </div>
+    </>}
+  </>;
 }
 
 export default function HubNavigation({
@@ -122,7 +234,7 @@ export default function HubNavigation({
     </header>
     <DesktopRail section={section}/>
     <nav className="hub-bottom-nav" aria-label="모바일 주 메뉴">
-      {mobilePages.map(({ id, label, icon: Icon }) => (
+      {mobilePages.map(({ id, label, icon: Icon }) => id === 'hobbies' ? <MobileHobbyLink key={`hobbies-${section}`} section={section}/> : (
         <Link key={id} href={pageHref(id)} aria-current={active === id ? section === id ? 'page' : 'location' : undefined}><Icon size={20} aria-hidden="true"/><span>{label}</span></Link>
       ))}
       <button type="button" className="hub-more-trigger" aria-haspopup="dialog" aria-expanded={more}

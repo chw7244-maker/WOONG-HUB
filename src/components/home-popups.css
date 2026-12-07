@@ -527,3 +527,19 @@
   .home-weather-city-list { max-height: min(230px,34dvh); }
   .home-weather-days { font-size: 12px; }
 }
+
+/* Work add/edit popup follows the dialog field look (mockup A, 2026-12-07): pressed fields, no divider lines, pill buttons. */
+:is(.watch-popup-local, .home-work-popup, .work-popup-fixed) .dialog-heading { border-color: transparent; }
+:is(.watch-popup-local, .home-work-popup, .work-popup-fixed) .dialog-heading > button,
+.home-work-popup .dialog-heading .icon-button { border-color: transparent; border-radius: 999px; background: var(--panel); box-shadow: var(--raise); }
+.watch-popup-local .watch-popup-form .dialog-footer { border-color: transparent; }
+.watch-popup-local .watch-popup-form :is(input:not([type=checkbox], [type=radio]), textarea, select) { border-color: transparent; border-radius: 14px; background-color: var(--panel-soft); box-shadow: var(--press); }
+.watch-popup-local .watch-popup-form :is(input, textarea, select):focus { outline: none; box-shadow: var(--press), 0 0 0 2px var(--accent); }
+.watch-popup-local .watch-popup-form .button { border-radius: 999px; }
+.watch-popup-local .watch-popup-form .button.secondary { border-color: transparent; background: var(--panel); box-shadow: var(--raise); }
+.work-popup-fixed :is(.watch-segments, .watch-state-options) { border-color: transparent; border-radius: 999px; background: var(--panel-soft); box-shadow: var(--press); padding: 4px; }
+.work-popup-fixed :is(.watch-segments, .watch-state-options) button { border-radius: 999px; }
+.work-popup-fixed :is(.watch-segments, .watch-state-options) button[aria-pressed=true] { border-color: transparent; background: var(--panel); box-shadow: var(--raise); }
+.home-work-poster, .watch-popup-search-space { border-color: transparent; border-radius: 20px; background: var(--panel-soft); box-shadow: var(--press); }
+.home-work-search { border-color: transparent; border-radius: 14px; background: var(--panel-soft); box-shadow: var(--press); }
+.home-work-search select { border-right-color: transparent; }

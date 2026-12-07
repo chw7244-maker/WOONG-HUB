@@ -1,5 +1,9 @@
 # 검증 기록
 
+## 게임 제목 꼬리표 · 2026-12-07
+
+- 운영 게임 제목 중 ‘A Plague Tale: Innocence - Windows 10’, ‘Sekiro™ … - GOTY Edition’ 같은 제목이 목록에서 깔끔하게 보이도록 표시용 제목을 따로 만듭니다. Enhanced·Complete Edition처럼 판본을 뜻하는 말은 남깁니다. 게임 테스트 10/10 통과.
+
 ## 축구 팀 한글 이름 · 2026-12-07
 
 - 운영 피드에 나온 팀 이름 35가지(FC Arsenal, Brentford F.C., Brighton and Hove Albion, RC Lens 등)가 모두 한글 이름으로 바뀌는 것을 확인했습니다. ‘2위 아스널과’처럼 받침에 맞는 조사도 붙습니다. `pnpm check` 통과, 취미 테스트 22/22 통과. 클라우드에서는 축구 피드를 받을 수 없어 화면 확인은 배포 후 운영에서 합니다.

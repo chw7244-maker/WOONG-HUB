@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {emptyGame,gameStats,playTime,steamAppId,steamImageUrl,validateGame} from '../src/lib/games.ts';
+import {emptyGame,gameDisplayTitle,gameStats,playTime,steamAppId,steamImageUrl,validateGame} from '../src/lib/games.ts';
 import {initial,validateData} from '../src/lib/store.ts';
 import {mergeData} from '../src/lib/merge.ts';
 import {handleSteam,steamMetadata} from '../worker/steam.mjs';
@@ -82,4 +82,13 @@ test('실제 DB에서 게임 상세의 계정 분리·오프라인 복구·기�
   assert.equal((await (await api('bob')).json()).data.entries.length,0);
   const invalid=structuredClone(data);invalid.entries[0].game.rating=6;assert.equal((await api('alice',{method:'PUT',body:JSON.stringify({data:invalid,expectedRevision:1,mutationId:'invalid-game'})})).status,400);
   assert.deepEqual((await (await api('alice')).json()).data,data);
+});
+
+test('목록 제목은 상표 기호와 플랫폼 꼬리표를 떼고 보여준다',()=>{
+  assert.equal(gameDisplayTitle('A Plague Tale: Innocence - Windows 10'),'A Plague Tale: Innocence');
+  assert.equal(gameDisplayTitle('Sekiro™: Shadows Die Twice - GOTY Edition'),'Sekiro: Shadows Die Twice');
+  assert.equal(gameDisplayTitle('Horizon Zero Dawn™ Complete Edition'),'Horizon Zero Dawn Complete Edition');
+  assert.equal(gameDisplayTitle('Microsoft Flight Simulator for Windows 10'),'Microsoft Flight Simulator');
+  assert.equal(gameDisplayTitle('The Witcher 2: Assassins of Kings Enhanced Edition'),'The Witcher 2: Assassins of Kings Enhanced Edition');
+  assert.equal(gameDisplayTitle('Xbox'),'Xbox');
 });

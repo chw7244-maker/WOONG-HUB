@@ -108,3 +108,15 @@ export function groupGames(entries:Entry[],by:GameGroupBy):{label:string;entries
 export function averageRating(entries:Entry[]){const rated=entries.map(ratingOf).filter((r):r is number=>r!==null);return rated.length?rated.reduce((s,r)=>s+r,0)/rated.length:null;}
 /** "다음에 할 게임": planned games, the most recently added first. */
 export const plannedGames=(entries:Entry[])=>entries.filter(e=>e.status==='플레이 예정').sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+
+/** Store titles carry trademark signs and platform tags ("™", " - Windows 10", "GOTY Edition"); lists show the plain name. The stored title is kept for search and editing. */
+export function gameDisplayTitle(title: string) {
+  const plain = title
+    .replace(/[™®©]/g, '')
+    .replace(/\s*[-–—:]?\s*(?:\(|\[)?(?:for\s+)?(?:windows(?:\s*10|\s*11)?|pc|xbox(?:\s+series\s+x\|s|\s+one)?)(?:\s+edition)?(?:\)|\])?\s*$/i, '')
+    .replace(/\s*[-–—:]\s*(?:goty|game of the year)\s+edition\s*$/i, '')
+    .replace(/\s+(?:goty|game of the year)\s+edition\s*$/i, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  return plain || title;
+}

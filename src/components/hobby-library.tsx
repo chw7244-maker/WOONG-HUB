@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useMemo, useState, type ReactNode } from 'react';
 import { BookOpen, Clapperboard, Gamepad2, Goal, Headphones, LayoutGrid, Music2, Star } from 'lucide-react';
+import { gameDisplayTitle } from '@/lib/games';
 import { hobbyCards, type HobbyView } from '@/lib/hobby-library';
 import type { Entry } from '@/lib/store';
 import { isReadingType, isScreenType } from '@/lib/watch';
@@ -97,7 +98,7 @@ function HobbyCoverCard({ card, favorite, onFavorite, onOpen }: {
       <Icon size={38} strokeWidth={1.4}/>
       {image && image !== failedImage && <img src={image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailedImage(image)}/>}
     </span>
-    <span className="hobby-cover-copy"><small>{card.source}</small><strong>{entry.title}</strong>{card.status && <span>{card.status}</span>}</span>
+    <span className="hobby-cover-copy"><small>{card.source}</small><strong>{entry.kind === 'games' ? gameDisplayTitle(entry.title) : entry.title}</strong>{card.status && <span>{card.status}</span>}</span>
   </>;
   return <li className="hobby-cover-card">
     {card.href ? <Link className="hobby-cover-action" href={card.href}>{contents}</Link>

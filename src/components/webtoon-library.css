@@ -896,3 +896,7 @@
 
 /* Dialogs opened from a slide sit above it. */
 .modal-backdrop.work-over-slide { z-index: 120; }
+
+/* Non-webtoon slides keep every cover in the same 2:3 frame, whatever size the source image is. */
+.webtoon-slideshow:not(.work-slideshow-webtoon) .webtoon-slide-cover .watch-cover { width: 100%; aspect-ratio: 2 / 3; overflow: hidden; border-radius: 11px; box-shadow: 0 14px 24px #05140a80; }
+.webtoon-slideshow:not(.work-slideshow-webtoon) .webtoon-slide-cover .watch-cover img { width: 100%; height: 100%; max-width: none; max-height: none; object-fit: cover; border-radius: 0; box-shadow: none; }

@@ -9,7 +9,7 @@ import AudioHub, { AudioEntryModal } from './audio-hub';
 import { GameEntryModal } from './games-hub';
 import GamePlatforms from './game-platforms';
 import MusicHub, { MusicEntryModal } from './music-hub';
-import { AlbumQuickAdd, WatchQuickAdd } from './quick-add';
+import { AlbumQuickAdd } from './quick-add';
 import LibraryHub from './library-hub';
 import LocalMusic from './local-music';
 import SpotifyAccount from './spotify-account';
@@ -31,7 +31,7 @@ import { useHubSync } from './sync-provider';
 import { CloudStorageSettings, SyncIndicator, SyncNotice } from './sync-status';
 import { type Entry, type HubData, type Kind, type WorkType, validateData, todayKST, koreanDate, safeUrl, mediaWidgets, mediaWidgetVisible, newWidgets } from '@/lib/store';
 import { initialWorkView, revealWorkRecord, workDraftKey } from '@/lib/work-records';
-import { advanceWatch, isWatchEntry, recordBookPage, restoreWatchProgress, watchTypeFilter, type WatchDetails, type WatchEntry, type WatchType } from '@/lib/watch';
+import { isReadingType, isWatchEntry, restoreWatchProgress, watchStatusLabels, watchTypeFilter, type WatchDetails, type WatchEntry, type WatchStatus, type WatchType } from '@/lib/watch';
 import HobbyLibrary, { HobbyTabs, hobbyOf } from './hobby-library';
 import FootballHub, { HobbyMatch, useFootball } from './football-hub';
 import { saveFixture, savedFixtureEvents, type Fixture } from '@/lib/football';
@@ -143,24 +143,27 @@ export default function Hub({section}:{section:string}) {
     if(section==='work')setWorkView(view=>revealWorkRecord(view,entry));
     return true;
   }
-  function recordWatchProgress(entry:WatchEntry,page?:number){
+  /** Moves a work to another state from its card, with an undo in the notice. */
+  function changeWatchStatus(entry:WatchEntry,status:WatchStatus){
     const current=data.entries.find(item=>item.id===entry.id);
-    if(!current||!isWatchEntry(current)||current.watch.type!==entry.watch.type||current.watch.status==='completed')return;
-    if(current.watch.type==='movie'){
-      const watched:WatchEntry={...current,watch:{...current.watch,status:'completed',updatedAt:new Date().toISOString()}};
-      save(watched,{message:'감상 완료로 기록했어요.',undo:{id:current.id,before:current.watch,advanced:watched.watch}});
-      return;
-    }
-    const advanced=page===undefined?advanceWatch(current):recordBookPage(current,page);
-    if(advanced!==current)save(advanced,{message:`${advanced.watch.progress}${current.watch.type==='book'?'쪽':'화'}까지 기록했어요.`,undo:{id:current.id,before:current.watch,advanced:advanced.watch}});
+    if(!current||!isWatchEntry(current)||current.watch.status===status)return;
+    const next:WatchEntry={...current,watch:{...current.watch,status,updatedAt:new Date().toISOString()}};
+    const label=watchStatusLabels(current.watch.type)[status];
+    const message=status==='completed'?`${isReadingType(current.watch.type)?'읽기 완료':'감상 완료'}로 기록했어요.`:`${label}(으)로 옮겼어요.`;
+    save(next,{message,undo:{id:current.id,before:current.watch,advanced:next.watch}});
+  }
+  function rateWatch(entry:WatchEntry,rating:number){
+    const current=data.entries.find(item=>item.id===entry.id);
+    if(!current||!isWatchEntry(current))return;
+    quickSave({...current,watch:{...current.watch,rating,updatedAt:new Date().toISOString()}},`별점 ${rating.toFixed(1)}점을 남겼어요.`);
   }
   function undoWatchProgress(){
     if(!toast?.undo)return;
     const {id,before,advanced}=toast.undo;
     const current=data.entries.find(entry=>entry.id===id);
     const restored=current&&isWatchEntry(current)?restoreWatchProgress(current,before,advanced):null;
-    if(restored)save(restored,{message:'이전 진행도로 되돌렸어요.'});
-    else notify('작품 기록이 바뀌어 진행도를 되돌릴 수 없어요.');
+    if(restored)save(restored,{message:'이전 상태로 되돌렸어요.'});
+    else notify('작품 기록이 바뀌어 되돌릴 수 없어요.');
   }
   /** A change made in place (a game's stars, memo line or status), saved at once with an undo in the notice. */
   function quickSave(next:Entry,message:string){
@@ -271,7 +274,7 @@ export default function Hub({section}:{section:string}) {
               {visible('todos')&&<HomeTasks today={today} entries={data.entries} onEdit={openEntry} onToggle={toggle} onAdd={addTodo}/>}
             </div>}
             {visible('watch')&&<HomeWorks entries={entries('watch')} onAdd={()=>setModal({kind:'watch'})}
-              onEdit={openEntry} onDelete={setDeleteEntry} onSave={save} onProgress={recordWatchProgress}/>}
+              onEdit={openEntry} onDelete={setDeleteEntry} onSave={save} onStatus={changeWatchStatus}/>}
             {visible('calendar')&&<HomeUpcoming today={today} events={homeEvents} loading={calendar.loading}/>}
           </div>
           <aside className="today-sidebar" aria-label="축구와 뉴스">
@@ -287,8 +290,7 @@ export default function Hub({section}:{section:string}) {
           {section!=='watch'&&hobbyOf(section)&&<HobbyTabs section={section}/>}
           {section!=='news'&&section!=='hobbies'&&section!=='work'&&section!=='watch'&&!gameSection&&<div className="page-heading section-heading"><div><h1>{currentInfo?.title}</h1><p>{section==='music'&&entries('music').length&&today?musicSummary(entries('music'),today):currentInfo?.description}</p></div>{section==='music'&&<AlbumQuickAdd entries={entries('music')} onAdd={quickAdd}/>} {currentInfo?.kind&&!['audio','music','calendar','library'].includes(section)&&<button className="button primary" onClick={()=>setModal({kind:activeKind})}><Plus size={15}/>{kindLabels[activeKind]} 추가</button>}</div>}
           {section==='hobbies'?<HobbyLibrary entries={data.entries} favoriteIds={data.preferences.hobbyFavoriteIds} onFavorite={toggleHobbyFavorite} onOpen={openEntry} match={<HobbyMatch now={now} football={football}/>} setup={selectedSetup}/>:section==='football'?<FootballHub saved={savedFixtureIds} onSave={addFixture}/>:section==='watch'?
-            <WatchHub key={sync.userId} entries={entries('watch')} type={watchTab} onTypeChange={changeWatchTab} onProgress={recordWatchProgress}
-              quickAdd={<WatchQuickAdd entries={entries('watch')} onAdd={quickAdd}/>}
+            <WatchHub key={sync.userId} entries={entries('watch')} type={watchTab} onTypeChange={changeWatchTab} onStatus={changeWatchStatus} onRate={rateWatch}
               onAdd={watchType=>setModal({kind:'watch',watchType})} onEdit={openEntry} onDelete={setDeleteEntry} onSave={save}
               onSaveCovers={(list,message)=>bulkSave(list,message,true)}/>
           :section==='settings'?<div className="settings-grid settings-sections">

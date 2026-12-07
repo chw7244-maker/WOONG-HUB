@@ -7,7 +7,8 @@ import { watchCoverUrl, watchPosterUrl, watchTypes, type WatchCatalogItem, type 
 import Dialog from './dialog';
 
 type CoverType = Exclude<WatchType, 'webtoon'>;
-type Candidate = { title: string; info: string; image: string; apply: (entry: WatchEntry) => WatchEntry };
+type Candidate = { title: string; info: string; image: string; author?: string; apply: (entry: WatchEntry) => WatchEntry };
+type AuthorMatch = 'same' | 'different' | undefined;
 type ResultRow = { entry: WatchEntry; items: Candidate[]; selected: number | null; error?: string };
 const batchSize = 10;
 const candidateLimit = 6;
@@ -39,9 +40,9 @@ async function fetchJson(url: string, signal: AbortSignal) {
   return { ok: response.ok, result };
 }
 
-async function bookCandidates(entry: WatchEntry, signal: AbortSignal): Promise<Candidate[]> {
-  const isbn = bookIsbnKey(entry.watch.isbn);
-  const params = new URLSearchParams({ q: entry.watch.isbn && isbn ? entry.watch.isbn : entry.title, field: isbn ? 'isbn' : 'title' });
+async function bookCandidates(entry: WatchEntry, signal: AbortSignal, query?: string): Promise<Candidate[]> {
+  const isbn = query ? undefined : bookIsbnKey(entry.watch.isbn);
+  const params = new URLSearchParams({ q: query || (entry.watch.isbn && isbn ? entry.watch.isbn : entry.title), field: isbn ? 'isbn' : 'title' });
   const { ok, result } = await fetchJson(`/api/watch/books?${params}`, signal);
   if (!ok) throw new Error(result?.error ?? 'lookup_failed');
   const items = (result.items as ReadingCandidate[]).filter(item => !isbn || bookIsbnKey(item.isbn) === isbn).slice(0, candidateLimit);
@@ -58,7 +59,7 @@ async function bookCandidates(entry: WatchEntry, signal: AbortSignal): Promise<C
     if (signal.aborted) return [];
     if (!cover || candidates.some(candidate => candidate.image === cover.url)) continue;
     const chosen = cover;
-    candidates.push({ title: item.title, image: chosen.url,
+    candidates.push({ title: item.title, image: chosen.url, author: item.author,
       info: [item.author, item.publisher, item.edition, item.isbn && `ISBN ${item.isbn}`, chosen.source === daumBookCoverSource ? '다음 책' : '국립중앙도서관'].filter(Boolean).join(' · '),
       apply: current => ({ ...current, watch: { ...current.watch, readingCoverUrl: chosen.url, readingCoverSource: chosen.source,
         readingCoverHidden: undefined, updatedAt: new Date().toISOString() } }) });
@@ -66,23 +67,23 @@ async function bookCandidates(entry: WatchEntry, signal: AbortSignal): Promise<C
   return candidates;
 }
 
-async function novelCandidates(entry: WatchEntry, signal: AbortSignal): Promise<Candidate[]> {
-  const params = new URLSearchParams({ q: entry.title.slice(0, 100), type: 'novel' });
+async function novelCandidates(entry: WatchEntry, signal: AbortSignal, query?: string): Promise<Candidate[]> {
+  const params = new URLSearchParams({ q: (query || entry.title).slice(0, 100), type: 'novel' });
   const { ok, result } = await fetchJson(`/api/watch/reading?${params}`, signal);
   if (!ok) throw new Error(result?.error ?? 'lookup_failed');
   const candidates: Candidate[] = [];
   for (const item of (result.items as ReadingCandidate[]).slice(0, candidateLimit)) {
     const image = normalizeReadingCoverUrl(item.thumbnail);
     if (!image || candidates.some(candidate => candidate.image === image)) continue;
-    candidates.push({ title: item.title, image, info: [item.author, item.platform].filter(Boolean).join(' · '),
+    candidates.push({ title: item.title, image, author: item.author, info: [item.author, item.platform].filter(Boolean).join(' · '),
       apply: current => ({ ...current, watch: { ...current.watch, readingCoverUrl: image, readingCoverSource: undefined,
         readingCoverHidden: undefined, updatedAt: new Date().toISOString() } }) });
   }
   return candidates;
 }
 
-async function screenCandidates(type: 'movie' | 'tv', entry: WatchEntry, signal: AbortSignal): Promise<Candidate[]> {
-  const params = new URLSearchParams({ q: entry.title.slice(0, 100), type });
+async function screenCandidates(type: 'movie' | 'tv', entry: WatchEntry, signal: AbortSignal, query?: string): Promise<Candidate[]> {
+  const params = new URLSearchParams({ q: (query || entry.title).slice(0, 100), type });
   const { ok, result } = await fetchJson(`/api/watch/search?${params}`, signal);
   if (!ok) throw new Error(result?.error ?? 'lookup_failed');
   return (result.items as WatchCatalogItem[]).filter(item => item.posterPath).slice(0, candidateLimit).map(item => ({
@@ -90,18 +91,27 @@ async function screenCandidates(type: 'movie' | 'tv', entry: WatchEntry, signal:
     apply: current => ({ ...current, watch: { ...current.watch, catalog: item, updatedAt: new Date().toISOString() } }) }));
 }
 
-function candidatesFor(type: CoverType, entry: WatchEntry, signal: AbortSignal) {
-  if (type === 'book') return bookCandidates(entry, signal);
-  if (type === 'novel') return novelCandidates(entry, signal);
-  return screenCandidates(type, entry, signal);
+function candidatesFor(type: CoverType, entry: WatchEntry, signal: AbortSignal, query?: string) {
+  if (type === 'book') return bookCandidates(entry, signal, query);
+  if (type === 'novel') return novelCandidates(entry, signal, query);
+  return screenCandidates(type, entry, signal, query);
 }
 
 const titleKey = (value: string) => value.normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '');
+const peopleKeys = (value?: string) => (value ?? '').normalize('NFKC').toLowerCase().split(/[,·;/|]|\s+(?:지음|저|글|그림|옮김|역)\b/)
+  .map(part => part.replace(/\(.*?\)|지음|옮김|[\s\p{P}\p{S}]/gu, '')).filter(part => part.length > 1);
 
-/** Picks a candidate only when it is surely the same work: a book with a matching ISBN, or an exactly matching title. */
-function preselected(type: CoverType, entry: WatchEntry, items: Candidate[]) {
-  if (type === 'book' && bookIsbnKey(entry.watch.isbn) && items.length) return 0;
-  const index = items.findIndex(item => titleKey(item.title) === titleKey(entry.title));
+/** Whether a candidate is by the same author as the saved work. Unknown when either side has no author. */
+export function authorMatch(entry: WatchEntry, item: Candidate): AuthorMatch {
+  const mine = peopleKeys(entry.watch.author), theirs = peopleKeys(item.author);
+  if (!mine.length || !theirs.length) return undefined;
+  return mine.some(name => theirs.some(other => other.includes(name) || name.includes(other))) ? 'same' : 'different';
+}
+
+/** Picks a candidate only when it is surely the same work: a book with a matching ISBN, or an exactly matching title by the same author. */
+function preselected(type: CoverType, entry: WatchEntry, items: Candidate[], searched = false) {
+  if (type === 'book' && !searched && bookIsbnKey(entry.watch.isbn) && items.length) return 0;
+  const index = items.findIndex(item => titleKey(item.title) === titleKey(entry.title) && authorMatch(entry, item) !== 'different');
   return index >= 0 ? index : null;
 }
 
@@ -120,15 +130,18 @@ function CandidateImage({ src }: { src: string }) {
     ? <BookOpen size={18}/> : <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)}/>}</span>;
 }
 
-export default function WorkCovers({ type, entries, onClose, onSave }: {
+export default function WorkCovers({ type, entries, initialId, onClose, onSave }: {
   type: CoverType;
   entries: WatchEntry[];
+  initialId?: string;
   onClose: () => void;
   onSave: (entries: WatchEntry[], message: string) => boolean;
 }) {
   const label = watchTypes[type];
   const [works] = useState(() => entries.filter(entry => entry.watch.type === type));
-  const [selectedId, setSelectedId] = useState('');
+  const [selectedId, setSelectedId] = useState(() => initialId && entries.some(entry => entry.id === initialId) ? initialId : '');
+  const [query, setQuery] = useState('');
+  const [sameAuthorOnly, setSameAuthorOnly] = useState(true);
   const [rows, setRows] = useState<ResultRow[]>([]);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -155,18 +168,20 @@ export default function WorkCovers({ type, entries, onClose, onSave }: {
   const remaining = queue.length - rows.length;
   const selectedCount = rows.filter(row => row.selected !== null).length;
 
-  async function lookup() {
+  async function lookup(search?: string, restart = false) {
     if (request.current || (!selectedId && checking)) return;
     const controller = new AbortController();
     request.current = controller;
     setBusy(true);
     setMessage('');
     try {
-      for (const entry of queue.slice(rows.length, rows.length + batchSize)) {
+      if (restart) setRows([]);
+      const done = restart ? 0 : rows.length;
+      for (const entry of queue.slice(done, done + batchSize)) {
         let row: ResultRow;
         try {
-          const items = await candidatesFor(type, entry, controller.signal);
-          row = { entry, items, selected: preselected(type, entry, items) };
+          const items = await candidatesFor(type, entry, controller.signal, search?.trim() || undefined);
+          row = { entry, items, selected: preselected(type, entry, items, Boolean(search?.trim())) };
         } catch (error) {
           if (controller.signal.aborted) return;
           row = { entry, items: [], selected: null, error: lookupError(type, error) };
@@ -202,7 +217,7 @@ export default function WorkCovers({ type, entries, onClose, onSave }: {
     else setMessage('표지를 저장하지 못했어요. 다시 시도해주세요.');
   }
 
-  return <Dialog title={`${label} 표지 찾기`} onClose={onClose} className="webtoon-cover-dialog" focusField={false}>
+  return <Dialog title={`${label} 표지 찾기`} onClose={onClose} className="webtoon-cover-dialog" backdropClassName="work-over-slide" focusField={false}>
     <div className="webtoon-cover-content">
       {works.length ? <>
         <p className="watch-feedback">{sources[type]}</p>
@@ -210,6 +225,7 @@ export default function WorkCovers({ type, entries, onClose, onSave }: {
         <label className="webtoon-cover-selection">표지를 찾을 {label}
           <select value={selectedId} disabled={busy} onChange={event => {
             setSelectedId(event.target.value);
+            setQuery('');
             setRows([]);
             setMessage('');
           }}>
@@ -223,7 +239,20 @@ export default function WorkCovers({ type, entries, onClose, onSave }: {
           </select>
         </label>
       </> : <p className="watch-feedback">작품을 등록하면 표지를 찾을 수 있어요.</p>}
-      {queue.length > 0 && (selectedId || !checking) && <div className="webtoon-cover-toolbar">
+      {selectedWork && <div className="work-cover-current">
+        <CandidateImage src={watchCoverUrl(selectedWork.watch, selectedWork)}/>
+        <span><strong>{selectedWork.title}</strong><small>{[selectedWork.watch.author, selectedWork.watch.publisher || selectedWork.watch.readingPlatform, selectedWork.watch.catalog?.year, '지금 표지'].filter(Boolean).join(' · ')}</small></span>
+      </div>}
+      {selectedWork && <form className="work-cover-query" onSubmit={event => { event.preventDefault(); void lookup(query.trim() || undefined, true); }}>
+        <label><span className="webtoon-visually-hidden">검색어</span>
+          <input type="search" value={query} maxLength={100} disabled={busy} placeholder={[selectedWork.title, selectedWork.watch.author].filter(Boolean).join(' ')}
+            onChange={event => setQuery(event.target.value)}/></label>
+        <button type="submit" className="button primary" disabled={busy}><Search size={15} aria-hidden="true"/>{rows.length ? '다시 찾기' : '찾기'}</button>
+      </form>}
+      {rows.some(row => row.items.some(item => authorMatch(row.entry, item))) && <label className="work-cover-filter">
+        <input type="checkbox" checked={sameAuthorOnly} onChange={event => setSameAuthorOnly(event.target.checked)}/>저자가 같은 후보만 보기
+      </label>}
+      {queue.length > 0 && !selectedWork && !checking && <div className="webtoon-cover-toolbar">
         <span role="status">{rows.length} / {queue.length}{unit(type)} 조회</span>
         {remaining > 0 && <button className="button secondary" type="button" disabled={busy} onClick={() => void lookup()}>
           <Search size={15} aria-hidden="true"/>{busy ? '조회 중' : rows.length ? '남은 작품 조회' : '표지 찾기'}
@@ -233,12 +262,18 @@ export default function WorkCovers({ type, entries, onClose, onSave }: {
       {rows.map(({ entry, items, selected, error }) => <fieldset key={entry.id} className="webtoon-cover-row">
         <legend>{entry.title}</legend>
         {items.length > 0 ? <div className="webtoon-cover-options">
-          {items.map((item, index) => <label key={item.image} className="webtoon-cover-option">
-            <input type="radio" name={`work-cover-${entry.id}`} checked={selected === index} onChange={() => choose(entry.id, index)}/>
-            <CandidateImage src={item.image}/>
-            <span className="webtoon-option-title"><strong>{item.title}</strong><small>{item.info}</small></span>
-          </label>)}
+          {items.map((item, index) => {
+            const match = authorMatch(entry, item);
+            if (sameAuthorOnly && match === 'different' && selected !== index) return null;
+            return <label key={item.image} className="webtoon-cover-option" data-match={match}>
+              <input type="radio" name={`work-cover-${entry.id}`} checked={selected === index} onChange={() => choose(entry.id, index)}/>
+              <CandidateImage src={item.image}/>
+              <span className="webtoon-option-title">{match && <em className="work-cover-match">{match === 'same' ? '저자 일치' : '저자 다름'}</em>}
+                <strong>{item.title}</strong><small>{item.info}</small></span>
+            </label>;
+          })}
         </div> : null}
+        {sameAuthorOnly && items.length > 0 && items.every(item => authorMatch(entry, item) === 'different') && <p className="watch-feedback">저자가 같은 후보가 없어요. 검색어를 고쳐 다시 찾거나, 위 체크를 끄고 다른 후보를 확인해 주세요.</p>}
         {items.length > 0 && selected === null && <p className="watch-feedback">{type === 'book' && !bookIsbnKey(entry.watch.isbn)
           ? 'ISBN이 없어 같은 책인지 알 수 없어요. 제목과 저자를 확인하고 맞는 표지만 골라주세요.'
           : '제목이 똑같은 후보가 없어요. 같은 작품인지 확인하고 골라주세요.'}</p>}

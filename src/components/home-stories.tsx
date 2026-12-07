@@ -5,7 +5,7 @@ import { BookOpen, ChevronRight, Plus } from 'lucide-react';
 import { useState, useSyncExternalStore, type ComponentProps } from 'react';
 import { clubName, matchStatusLabel, type Fixture } from '@/lib/football';
 import { safeUrl, type Entry } from '@/lib/store';
-import { isWatchEntry, watchCoverUrl, watchStatusLabels, watchTypes, type WatchType } from '@/lib/watch';
+import { isWatchEntry, watchCoverUrl, watchStatusLabels, watchTypeOrder, watchTypes, type WatchType } from '@/lib/watch';
 import { Crest, FixtureAction, type useFootball } from './football-hub';
 import { useNews } from './use-news';
 import { WatchDetails } from './watch-hub';
@@ -20,7 +20,7 @@ export function useHomeDesktop() {
   return useSyncExternalStore(subscribeDesktop, () => window.matchMedia(desktopQuery).matches, () => false);
 }
 
-const homeWorkTypes: readonly WatchType[] = ['webtoon', 'book', 'movie', 'tv', 'novel'];
+const homeWorkTypes = watchTypeOrder;
 
 function WorkCover({ src }: { src: string }) {
   const [failed, setFailed] = useState(false);
@@ -30,9 +30,9 @@ function WorkCover({ src }: { src: string }) {
   </div>;
 }
 
-type WorkDetailsActions = Pick<ComponentProps<typeof WatchDetails>, 'onEdit' | 'onDelete' | 'onSave' | 'onProgress'>;
+type WorkDetailsActions = Pick<ComponentProps<typeof WatchDetails>, 'onEdit' | 'onDelete' | 'onSave' | 'onStatus'>;
 
-export function HomeWorks({ entries, onAdd, onEdit, onDelete, onSave, onProgress }: WorkDetailsActions & {
+export function HomeWorks({ entries, onAdd, onEdit, onDelete, onSave, onStatus }: WorkDetailsActions & {
   entries: Entry[]; onAdd: () => void;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -74,7 +74,7 @@ export function HomeWorks({ entries, onAdd, onEdit, onDelete, onSave, onProgress
         </Link>)}
       </nav>
     </div>
-    {selected && <WatchDetails entry={selected} onClose={() => setSelectedId(null)} onProgress={onProgress} onSave={onSave}
+    {selected && <WatchDetails entry={selected} onClose={() => setSelectedId(null)} onStatus={onStatus} onSave={onSave}
       onEdit={entry => { setSelectedId(null); onEdit(entry); }} onDelete={entry => { setSelectedId(null); onDelete(entry); }}/>}
   </section>;
 }

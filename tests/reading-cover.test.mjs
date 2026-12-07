@@ -42,7 +42,7 @@ test('new reading covers are stored on save and served without contacting their 
   for (const source of [bookCover, novelCover]) {
     const response = await handleReadingCover(request(source), env, never, never);
     assert.equal(response.status, 200);
-    assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
+    assert.equal(response.headers.get('Cache-Control'), 'private, max-age=604800, stale-while-revalidate=2592000');
     assert.equal(response.headers.get('Content-Type'), 'image/gif');
     assert.deepEqual(new Uint8Array(await response.arrayBuffer()), gif);
   }

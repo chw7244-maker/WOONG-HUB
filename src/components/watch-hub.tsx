@@ -37,9 +37,6 @@ export function NaverCoverCredit() {
   return <p className="watch-feedback">표지 출처 <a href="https://comic.naver.com/" target="_blank" rel="noreferrer">네이버웹툰</a></p>;
 }
 
-const watchGroups = ['watching', 'planned', 'completed'] as const;
-const shelfLimit = 20;
-const phoneShelfLimit = 10;
 
 function Cover({ type, title, image, onError, placeholder }: { type: WatchType; title: string; image: string; onError?: () => void; placeholder?: ReactNode }) {
   const [failed, setFailed] = useState(false);
@@ -68,20 +65,6 @@ function watchMeta(watch: WatchEntry['watch']) {
     || (watch.season ? `시즌 ${watch.season}` : watch.catalog?.year)].filter(Boolean).join(' · ');
 }
 
-function WatchTile({ entry, onOpen }: { entry: WatchEntry; onOpen: () => void }) {
-  const { watch } = entry;
-  const summary = watch.status === 'completed' && watch.rating !== undefined
-    ? `별점 ${watch.rating} / 5`
-    : watch.progress || (watch.type === 'book' && watch.progress !== undefined) ? progressLabel(watch)
-      : watch.weekday !== undefined ? `${watchDays[watch.weekday]}요일 연재`
-      : isReadingType(watch.type) && watch.plannedDate ? `${koreanDate(watch.plannedDate)} 읽을 예정` : '';
-  return <button type="button" className="watch-tile" aria-haspopup="dialog" onClick={onOpen}>
-    <WatchCover entry={entry}/>
-    <strong>{entry.title}</strong>
-    <span>{watchMeta(watch)}</span>
-    {summary && <span className="watch-tile-summary">{summary}</span>}
-  </button>;
-}
 
 function WatchTypeLink({ type, onNavigate, children, label }: {
   type: WatchType; onNavigate: (type: WatchType) => void; children: ReactNode; label?: string;
@@ -120,53 +103,6 @@ function WatchOverviewShelf({ type, count, items, onOpen, onNavigate }: {
   </section>;
 }
 
-function WatchShelf({ title, items, onOpen, onMore }: {
-  title: string; items: WatchEntry[]; onOpen: (id: string) => void; onMore: () => void;
-}) {
-  const rail = useRef<HTMLUListElement>(null);
-  const [scroll, setScroll] = useState({ previous: false, next: false });
-
-  useEffect(() => {
-    const element = rail.current;
-    if (!element) return;
-    const update = () => {
-      const previous = element.scrollLeft > 1;
-      const next = element.scrollLeft + element.clientWidth < element.scrollWidth - 1;
-      setScroll(current => current.previous === previous && current.next === next ? current : { previous, next });
-    };
-    const resize = new ResizeObserver(update);
-    resize.observe(element);
-    update();
-    element.addEventListener('scroll', update, { passive: true });
-    return () => { resize.disconnect(); element.removeEventListener('scroll', update); };
-  }, [items.length]);
-
-  function move(direction: -1 | 1) {
-    if (rail.current) rail.current.scrollBy({ left: direction * rail.current.clientWidth,
-      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
-  }
-
-  return <section className="watch-shelf" aria-label={title}>
-    <header className="watch-shelf-heading">
-      <h2>{title} <span>{items.length}</span></h2>
-      {(scroll.previous || scroll.next) && <div className="watch-shelf-controls">
-        <span>좌우로 넘겨보기</span>
-        <button className="icon-button" type="button" aria-label={`${title} 이전 작품`} disabled={!scroll.previous} onClick={() => move(-1)}><ChevronLeft size={16}/></button>
-        <button className="icon-button" type="button" aria-label={`${title} 다음 작품`} disabled={!scroll.next} onClick={() => move(1)}><ChevronRight size={16}/></button>
-      </div>}
-    </header>
-    <ul className="watch-rail" ref={rail}>
-      {items.slice(0, shelfLimit).map((entry, index) => <li key={entry.id} className={index >= phoneShelfLimit ? 'watch-rail-desktop' : undefined}>
-        <WatchTile entry={entry} onOpen={() => onOpen(entry.id)}/>
-      </li>)}
-      {items.length > phoneShelfLimit && <li className={items.length <= shelfLimit ? 'watch-rail-mobile' : undefined}>
-        <button type="button" className="watch-tile-more" aria-haspopup="dialog" aria-label={`${title} 전체 작품 보기`} onClick={onMore}>
-          <strong>더 보기</strong><span>전체 작품 보기</span>
-        </button>
-      </li>}
-    </ul>
-  </section>;
-}
 
 function ProgressAction({ entry, onProgress }: { entry: WatchEntry; onProgress: RecordProgress }) {
   const { watch } = entry;
@@ -249,90 +185,61 @@ export default function WatchHub({ entries, type, onTypeChange, onAdd, onEdit, o
   const [query, setQuery] = useState('');
   const [linkedId, setLinkedId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [expanded, setExpanded] = useState<WatchStatus | null>(null);
   useEffect(() => { setLinkedId(new URLSearchParams(window.location.search).get('work')); }, []);
   const collection = entries.filter(isWatchEntry).sort((a, b) => Date.parse(b.watch.updatedAt) - Date.parse(a.watch.updatedAt));
-  if (type === 'webtoon') {
-    const webtoons = collection.filter(item => item.watch.type === 'webtoon');
-    return <WebtoonLibrary entries={webtoons} onBack={() => onTypeChange('all')} onAdd={() => onAdd('webtoon')} onEdit={onEdit} onSaveCovers={onSaveCovers}
+  if (type !== 'all') {
+    const works = collection.filter(item => item.watch.type === type);
+    const label = watchTypes[type];
+    return <WebtoonLibrary type={type} entries={works} onBack={() => onTypeChange('all')} onAdd={() => onAdd(type)} onEdit={onEdit}
+      onDelete={type === 'webtoon' ? undefined : onDelete} onSaveCovers={onSaveCovers} onProgress={onProgress}
+      actions={isScreenType(type) ? <details className="watch-quick-add"><summary className="button secondary">바로 추가</summary>{quickAdd}</details> : undefined}
       cover={entry => <WatchCover entry={entry}
-        placeholder={<span className="webtoon-cover-empty"><strong>웹툰</strong>표지 없음</span>}/>}>
-      {webtoons.some(item => item.watch.webtoonCover?.source === 'kmas' || item.watch.webtoonCatalog) && <KmasCredit/>}
-      {webtoons.some(item => item.watch.webtoonCover?.source === 'naver') && <NaverCoverCredit/>}
+        placeholder={type === 'webtoon' ? <span className="webtoon-cover-empty"><strong>웹툰</strong>표지 없음</span>
+          : <span className="work-cover-empty"><strong>{entry.title}</strong><small>{label} · 표지 없음</small></span>}/>}>
+      {works.some(item => item.watch.catalog) && <TmdbCredit/>}
+      {works.some(item => item.watch.webtoonCover?.source === 'kmas' || item.watch.webtoonCatalog) && <KmasCredit/>}
+      {works.some(item => item.watch.webtoonCover?.source === 'naver') && <NaverCoverCredit/>}
+      {type === 'book' && works.some(item => item.watch.readingCoverSource === daumBookCoverSource) && <BookCoverCredit source={daumBookCoverSource}/>}
+      {type === 'book' && works.some(item => item.watch.readingCoverSource === nationalLibraryCoverSource) && <BookCoverCredit source={nationalLibraryCoverSource}/>}
     </WebtoonLibrary>;
   }
 
   const linked = linkedId ? collection.find(entry => entry.id === linkedId) : undefined;
   const selected = selectedId ? collection.find(entry => entry.id === selectedId) : undefined;
   const terms = searchTerms(query);
-  const matches = collection.filter(item => (type === 'all' || item.watch.type === type) &&
+  const matches = collection.filter(item =>
     matchesSearch([item.title, item.detail, watchTypes[item.watch.type], item.watch.webtoonCatalog?.platform ?? '', item.watch.webtoonCatalog?.creator ?? '',
       item.watch.author ?? '', item.watch.readingPlatform ?? '', item.watch.publisher ?? '', item.watch.isbn ?? '', item.watch.edition ?? ''], terms));
-  const overview = type === 'all';
-  const reading = isReadingType(type);
-  const recentReading = reading && !terms.length ? matches.find(entry => entry.watch.status === 'watching') : undefined;
-  const statusLabels = watchStatusLabels(type);
-  const shelfTitle = (group: WatchStatus) => type !== 'all' && !reading && group === 'completed' ? '감상 완료' : statusLabels[group];
 
   function openAction(action: (entry: Entry) => void, entry: Entry) {
     setSelectedId(null);
-    setExpanded(null);
     action(entry);
   }
 
-  const searchField = <label className="watch-library-search"><Search size={16} aria-hidden="true"/><input type="search" aria-label={type === 'book' ? '내 서재 검색' : '내 작품 검색'} placeholder={type === 'book' ? '내 서재 검색' : '내 작품 검색'} value={query} onChange={event => setQuery(event.target.value)}/></label>;
-
-  return <div className={overview ? "watch-hub watch-hub-overview" : "watch-hub"}>
+  return <div className="watch-hub watch-hub-overview">
     <header className="watch-heading">
       <p>취미 / 작품</p>
       <h1>작품 보관함</h1>
-      {overview && <p className="watch-overview-intro">종류별로 둘러보고, 찾는 제목은 바로 검색해 보세요.</p>}
+      <p className="watch-overview-intro">종류별로 둘러보고, 찾는 제목은 바로 검색해 보세요.</p>
       <div className="watch-heading-actions">
-        {(type === 'all' || isScreenType(type)) && <details className="watch-quick-add"><summary className="button secondary">바로 추가</summary>{quickAdd}</details>}
-        <button type="button" className="button primary watch-add" aria-haspopup="dialog" onClick={() => onAdd(type === 'all' ? 'movie' : type)}><Plus size={16} aria-hidden="true"/>{type === 'book' ? '도서 찾기' : reading ? `${watchTypes[type]} 추가` : '작품 추가'}</button>
+        <details className="watch-quick-add"><summary className="button secondary">바로 추가</summary>{quickAdd}</details>
+        <button type="button" className="button primary watch-add" aria-haspopup="dialog" onClick={() => onAdd('movie')}><Plus size={16} aria-hidden="true"/>작품 추가</button>
       </div>
-      {overview && searchField}
-      {overview ? <nav className="watch-overview-types" aria-label="작품 종류">
+      <label className="watch-library-search"><Search size={16} aria-hidden="true"/><input type="search" aria-label="내 작품 검색" placeholder="내 작품 검색" value={query} onChange={event => setQuery(event.target.value)}/></label>
+      <nav className="watch-overview-types" aria-label="작품 종류">
         {overviewTypes.map(value => <WatchTypeLink key={value} type={value} onNavigate={onTypeChange}>{watchTypes[value]}</WatchTypeLink>)}
-      </nav> : <div className="watch-segments watch-type-filter" role="group" aria-label="작품 종류">
-        <button type="button" aria-pressed={false} onClick={() => onTypeChange('all')}>전체</button>
-        {types.map(value => <button key={value} type="button" aria-pressed={type === value} onClick={() => onTypeChange(value)}>{watchTypes[value]}</button>)}
-      </div>}
-      {!overview && searchField}
+      </nav>
     </header>
-    {type === 'book' && <h2 className="watch-library-title">내 서재</h2>}
     {linked && <button type="button" className="watch-news-link" aria-haspopup="dialog" onClick={() => setSelectedId(linked.id)}><span>뉴스에서 연 작품</span><strong>{linked.title}</strong><ChevronRight size={16} aria-hidden="true"/></button>}
     {linkedId && !linked && <p className="watch-feedback" role="status">연결된 작품 기록을 찾을 수 없어요.</p>}
-    {recentReading && <section className="watch-reading panel" aria-labelledby="watch-reading-title">
-      <div className="watch-reading-copy">
-        <h2 id="watch-reading-title">이어서 읽기</h2>
-        <button type="button" aria-haspopup="dialog" onClick={() => setSelectedId(recentReading.id)}>{recentReading.title}</button>
-        <p>{progressLabel(recentReading.watch)}</p>
-      </div>
-      <ProgressAction entry={recentReading} onProgress={onProgress}/>
-    </section>}
-    {!overview && matches.length === 0 && <section className="watch-empty panel">
-      {reading ? <BookOpen size={28} aria-hidden="true"/> : <Clapperboard size={28} aria-hidden="true"/>}
-      <h2>{terms.length ? '조건에 맞는 작품이 없어요' : reading ? `읽고 싶은 ${watchTypes[type]}부터 모아보세요` : collection.length ? '이 탭에 등록된 작품이 없어요' : '보고 싶은 작품부터 모아보세요'}</h2>
-      {!terms.length && reading && <p>제목을 등록하고 {type === 'novel' ? '읽은 회차' : '읽은 쪽수'}를 기록해보세요.</p>}
-      {!collection.length && !reading && <p>작품을 저장하고 감상과 독서 기록을 남겨보세요.</p>}
-    </section>}
-    {overview ? <div className="watch-overview-shelves">
+    <div className="watch-overview-shelves">
       {overviewTypes.map(value => <WatchOverviewShelf key={value} type={value}
         count={collection.filter(entry => entry.watch.type === value).length}
         items={matches.filter(entry => entry.watch.type === value)} onOpen={setSelectedId} onNavigate={onTypeChange}/>)}
-    </div> : watchGroups.map(group => {
-      const items = matches.filter(item => item.watch.status === group);
-      return items.length > 0 && <WatchShelf key={`${type}:${query}:${group}`} title={shelfTitle(group)} items={items} onOpen={setSelectedId} onMore={() => setExpanded(group)}/>;
-    })}
+    </div>
     {collection.some(item => item.watch.catalog) && <TmdbCredit/>}
     {collection.some(item => item.watch.webtoonCover?.source === 'kmas' || item.watch.webtoonCatalog) && <KmasCredit/>}
     {collection.some(item => item.watch.webtoonCover?.source === 'naver') && <NaverCoverCredit/>}
-    {expanded && <Dialog title={`${shelfTitle(expanded)} 작품`} className="watch-all-dialog" onClose={() => setExpanded(null)} focusField={false}>
-      <ul className="watch-all-grid">
-        {matches.filter(item => item.watch.status === expanded).map(entry => <li key={entry.id}><WatchTile entry={entry} onOpen={() => setSelectedId(entry.id)}/></li>)}
-      </ul>
-    </Dialog>}
     {selected && <WatchDetails key={selected.id} entry={selected} onClose={() => setSelectedId(null)}
       onEdit={entry => openAction(onEdit, entry)} onDelete={entry => openAction(onDelete, entry)} onSave={onSave} onProgress={onProgress}/>}
   </div>;

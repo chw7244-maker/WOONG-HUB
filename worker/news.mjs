@@ -82,7 +82,8 @@ export async function collectNews(env,lease,{fetcher=fetch,now=new Date(),feeds}
       statements.push(env.DB.prepare(
         "INSERT INTO news_articles (id,title,url,source_name,source_url,description,published_at,first_seen_at,last_seen_at,categories,language) "+
         "SELECT value->>'id',value->>'title',value->>'url',value->>'sourceName',value->>'sourceUrl',value->>'description',value->>'publishedAt',?,?,value->'categories',value->>'language' "+
-        "FROM json_each(?) WHERE true ON CONFLICT(url) DO UPDATE SET title=excluded.title,description=excluded.description,last_seen_at=excluded.last_seen_at,"+
+        "FROM json_each(?) WHERE true ON CONFLICT(url) DO UPDATE SET title=excluded.title,"+
+        "published_at=CASE WHEN news_articles.published_at>excluded.last_seen_at THEN excluded.published_at ELSE news_articles.published_at END,description=excluded.description,last_seen_at=excluded.last_seen_at,"+
         "language=excluded.language,"+
         "categories=(SELECT json_group_array(value) FROM (SELECT value FROM json_each(news_articles.categories) UNION SELECT value FROM json_each(excluded.categories)))"
       ).bind(checkedAt,checkedAt,JSON.stringify(articles.slice(offset,offset+30))));

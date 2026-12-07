@@ -40,13 +40,14 @@ export function WebtoonCandidateImage({ cover, saved = false, onAvailability }: 
   </span>;
 }
 
-export default function WebtoonCovers({ entries, onClose, onSave }: {
+export default function WebtoonCovers({ entries, initialId, onClose, onSave }: {
+  initialId?: string;
   entries: WatchEntry[];
   onClose: () => void;
   onSave: (entries: WatchEntry[], message: string) => boolean;
 }) {
   const [webtoons] = useState(() => entries.filter(entry => entry.watch.type === 'webtoon'));
-  const [selectedId, setSelectedId] = useState('');
+  const [selectedId, setSelectedId] = useState(() => initialId && entries.some(entry => entry.id === initialId && entry.watch.type === 'webtoon') ? initialId : '');
   const [rows, setRows] = useState<ResultRow[]>([]);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -175,7 +176,7 @@ export default function WebtoonCovers({ entries, onClose, onSave }: {
     else setMessage('표지를 저장하지 못했어요. 다시 시도해주세요.');
   }
 
-  return <Dialog title="웹툰 표지 찾기" onClose={onClose} className="webtoon-cover-dialog" focusField={false}>
+  return <Dialog title="웹툰 표지 찾기" onClose={onClose} className="webtoon-cover-dialog" backdropClassName="work-over-slide" focusField={false}>
     <div className="webtoon-cover-content">
       {webtoons.length ? <>
         <p className="watch-feedback"><a href={sourceUrl} target="_blank" rel="noreferrer">만화규장각</a>과 네이버웹툰에서 표지를 찾아요. 네이버웹툰 작품은 제목만으로 공식 표지를 찾을 수 있어요.</p>

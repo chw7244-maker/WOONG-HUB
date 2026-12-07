@@ -248,7 +248,7 @@
 .today-work-types {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-areas: "title title" "reading viewing" "webtoon movie" "book tv" "novel .";
+  grid-template-areas: "title title" "reading viewing" "webtoon movie" "novel tv" "book .";
   align-items: start;
   gap: 5px 12px;
   padding: 12px;

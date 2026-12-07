@@ -193,3 +193,42 @@ export function koreanWeekday(now: Date) {
   const day = new Intl.DateTimeFormat('en', { timeZone: 'Asia/Seoul', weekday: 'short' }).format(now);
   return ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(day);
 }
+
+/** The order the works pages, the works home and the home widget all list the kinds of works in. */
+export const watchTypeOrder: readonly WatchType[] = ['webtoon', 'novel', 'book', 'movie', 'tv'];
+/** Counts books in 권 and every other kind of work in 편. */
+export const watchCountUnit = (type: WatchType | 'all') => type === 'book' ? '권' : '편';
+
+/** Splits bracketed labels such as [독점] or [개정판] off a title, so they can show as badges. The stored title is left as it is. */
+export function splitTitleTags(title: string) {
+  const tags: string[] = [];
+  const name = title.replace(/\s*\[([^\]\[]{1,20})\]/g, (_, tag: string) => { if (tag.trim()) tags.push(tag.trim()); return ' '; })
+    .replace(/\s+/g, ' ').trim();
+  return name ? { name, tags } : { name: title, tags: [] };
+}
+
+export const watchSortOrders = { rating: '별점 높은 순', added: '최근 추가순', updated: '최근 기록순', title: '제목순' } as const;
+export type WatchSortOrder = keyof typeof watchSortOrders;
+export const isWatchSortOrder = (value: unknown): value is WatchSortOrder => typeof value === 'string' && Object.hasOwn(watchSortOrders, value);
+
+export function sortWatchEntries(entries: WatchEntry[], order: WatchSortOrder) {
+  const time = (value: string | undefined) => Date.parse(value ?? '') || 0;
+  const byTitle = (a: WatchEntry, b: WatchEntry) => splitTitleTags(a.title).name.localeCompare(splitTitleTags(b.title).name, 'ko');
+  return [...entries].sort((a, b) => order === 'title' ? byTitle(a, b)
+    : order === 'added' ? time(b.createdAt) - time(a.createdAt)
+    : order === 'updated' ? time(b.watch.updatedAt) - time(a.watch.updatedAt)
+    : (b.watch.rating ?? -1) - (a.watch.rating ?? -1));
+}
+
+/** The summary at the top of a works page: works added this year (Korean time), the average of the rated ones and how many sit in each state. */
+export function watchSummary(entries: WatchEntry[], now = new Date()) {
+  const year = new Date(now.getTime() + 9 * 3600000).getUTCFullYear();
+  const rated = entries.flatMap(entry => entry.watch.rating === undefined ? [] : [entry.watch.rating]);
+  const count = (status: WatchStatus) => entries.filter(entry => entry.watch.status === status).length;
+  return {
+    thisYear: entries.filter(entry => new Date(Date.parse(entry.createdAt) + 9 * 3600000).getUTCFullYear() === year).length,
+    average: rated.length ? Math.round(rated.reduce((sum, value) => sum + value, 0) / rated.length * 10) / 10 : undefined,
+    planned: count('planned'), watching: count('watching'), completed: count('completed'),
+    coverless: entries.filter(entry => !watchCoverUrl(entry.watch, entry)).length,
+  };
+}

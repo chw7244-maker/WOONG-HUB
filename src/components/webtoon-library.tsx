@@ -1,52 +1,60 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { ArrowUpRight, Check, ChevronDown, ChevronLeft, ChevronRight, Image, Plus, Search, Star, Trash2, X } from 'lucide-react';
+import { ArrowUpRight, Check, ChevronDown, ChevronLeft, ChevronRight, Image, LayoutGrid, List, MoreHorizontal, Plus, Search, Share2, Star, Trash2, X } from 'lucide-react';
 import { koreanDate, safeUrl } from '@/lib/store';
 import { matchesSearch, searchTerms } from '@/lib/search';
-import { isReadingType, maxWatchProgress, watchRatingSteps, watchStatusLabels, watchStatuses, watchTypes, type WatchEntry, type WatchStatus, type WatchType } from '@/lib/watch';
+import { isReadingType, isWatchSortOrder, sortWatchEntries, splitTitleTags, watchCountUnit, watchRatingSteps, watchSortOrders, watchStatusLabels, watchStatuses, watchSummary, watchTypes, type WatchEntry, type WatchSortOrder, type WatchStatus, type WatchType } from '@/lib/watch';
 import { webtoonEntryPlatform } from '@/lib/webtoon';
 import Dialog from './dialog';
 import WebtoonCovers from './webtoon-covers';
 import WorkCovers from './work-covers';
+import WorkShareCard from './work-share-card';
 
-const orderLabel = '별점 높은 순';
 const ratingLabel = (rating: number | undefined) => rating === undefined ? '미평가' : `★ ${rating.toFixed(1)}`;
 const statusFilters = ['all', 'planned', 'watching', 'completed'] as const;
 type StatusFilter = typeof statusFilters[number];
+type View = 'grid' | 'list';
 type CoverRenderer = (entry: WatchEntry) => ReactNode;
-type RecordProgress = (entry: WatchEntry, page?: number) => void;
 const subject = { webtoon: '웹툰이', book: '도서가', novel: '웹소설이', movie: '영화가', tv: '드라마가' } as const;
-const searchPlaceholder = { webtoon: '내 웹툰 제목 검색', book: '내 서재 검색 (제목·저자·ISBN)', novel: '내 웹소설 검색 (제목·작가·플랫폼)', movie: '내 영화 제목 검색', tv: '내 드라마 제목 검색' } as const;
-const addLabel = { webtoon: '작품 추가', book: '도서 찾기', novel: '웹소설 추가', movie: '작품 추가', tv: '작품 추가' } as const;
+const searchPlaceholder = { webtoon: '내 웹툰 검색 (제목·작가)', book: '내 도서 검색 (제목·저자·ISBN)', novel: '내 웹소설 검색 (제목·작가)', movie: '내 영화 검색 (제목·연도)', tv: '내 드라마 검색 (제목·연도)' } as const;
+const sortKey = 'woong-hub:watch-sort';
+const viewKey = 'woong-hub:watch-view';
 
 function statusLabelsFor(type: WatchType): Record<StatusFilter, string> {
   if (isReadingType(type)) return { all: '전체', ...watchStatusLabels(type) };
   return { all: '전체', ...watchStatuses, completed: '감상 완료' };
 }
 
-/** The webtoon layout keeps its original look; every other type adds counts, progress and a titled placeholder. */
-const unifiedType = (type: WatchType) => type !== 'webtoon';
-
 function tileSummary(entry: WatchEntry, labels: Record<StatusFilter, string>) {
   const { watch } = entry;
-  if (!unifiedType(watch.type)) return `${ratingLabel(watch.rating)} · ${labels[watch.status]}`;
-  const planned = watch.status === 'planned';
-  const rating = watch.rating === undefined ? planned ? '' : '미평가' : ratingLabel(watch.rating);
-  const status = planned && watch.plannedDate ? `${koreanDate(watch.plannedDate)} 예정` : labels[watch.status];
-  const progress = !watch.progress || watch.status === 'completed' ? ''
-    : watch.type === 'novel' ? `${watch.progress}화`
-    : watch.type === 'tv' ? `${watch.season ? `S${watch.season} · ` : ''}${watch.progress}화` : '';
-  return [rating, status, progress].filter(Boolean).join(' · ');
+  const status = watch.status === 'planned' && watch.plannedDate ? `${koreanDate(watch.plannedDate)} 예정` : labels[watch.status];
+  return `${ratingLabel(watch.rating)} · ${status}`;
 }
 
-function pagePercent(entry: WatchEntry) {
+function creditLine(entry: WatchEntry) {
   const { watch } = entry;
-  if (watch.type !== 'book' || !watch.totalPages || watch.progress === undefined) return;
-  return Math.max(0, Math.min(100, Math.round(watch.progress / watch.totalPages * 100)));
+  if (watch.type === 'webtoon') return [watch.webtoonCatalog?.creator, watch.webtoonCatalog?.platform || webtoonEntryPlatform(entry)].filter(Boolean).join(' · ');
+  if (isReadingType(watch.type)) return [watch.author, watch.readingPlatform || watch.publisher].filter(Boolean).join(' · ');
+  return watch.catalog?.year ? `${watch.catalog.year}년` : '';
 }
 
-export default function WebtoonLibrary({ type = 'webtoon', entries, cover, onBack, onAdd, onEdit, onDelete, onSaveCovers, onProgress, actions, children }: {
+function TitleTags({ tags }: { tags: string[] }) {
+  return tags.length ? <span className="work-title-tags">{tags.map(tag => <i key={tag}>{tag}</i>)}</span> : null;
+}
+
+/** Remembers a choice on this device only, so the sort order and view stay as they were left. */
+function useDeviceChoice<T extends string>(key: string, fallback: T, valid: (value: unknown) => value is T) {
+  const [value, setValue] = useState<T>(fallback);
+  useEffect(() => {
+    const saved = window.localStorage.getItem(key);
+    if (valid(saved)) setValue(saved);
+  }, [key, valid]);
+  return [value, (next: T) => { setValue(next); try { window.localStorage.setItem(key, next); } catch { /* private mode */ } }] as const;
+}
+const isView = (value: unknown): value is View => value === 'grid' || value === 'list';
+
+export default function WebtoonLibrary({ type = 'webtoon', entries, cover, onBack, onAdd, onEdit, onDelete, onSaveCovers, onStatus, onRate, others, children }: {
   type?: WatchType;
   entries: WatchEntry[];
   cover: CoverRenderer;
@@ -55,31 +63,36 @@ export default function WebtoonLibrary({ type = 'webtoon', entries, cover, onBac
   onEdit: (entry: WatchEntry) => void;
   onDelete?: (entry: WatchEntry) => void;
   onSaveCovers: (entries: WatchEntry[], message: string) => boolean;
-  onProgress?: RecordProgress;
-  actions?: ReactNode;
+  onStatus?: (entry: WatchEntry, status: WatchStatus) => void;
+  onRate?: (entry: WatchEntry, rating: number) => void;
+  others?: ReactNode;
   children: ReactNode;
 }) {
   const label = watchTypes[type];
-  const unified = unifiedType(type);
+  const unit = watchCountUnit(type);
   const statusLabels = statusLabelsFor(type);
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState<StatusFilter>('all');
   const [rating, setRating] = useState('all');
-  const [coversOpen, setCoversOpen] = useState(false);
+  const [order, setOrder] = useDeviceChoice<WatchSortOrder>(sortKey, 'rating', isWatchSortOrder);
+  const [view, setView] = useDeviceChoice<View>(viewKey, 'grid', isView);
+  const [covers, setCovers] = useState<{ id?: string } | null>(null);
+  const [sharing, setSharing] = useState<WatchEntry | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const search = useRef<HTMLInputElement>(null);
+  const more = useRef<HTMLDetailsElement>(null);
   const terms = searchTerms(query);
   const searched = entries.filter(entry => {
     const { watch } = entry;
-    const fields = unified ? [entry.title, watch.author ?? '', watch.readingPlatform ?? '', watch.publisher ?? '', watch.isbn ?? '', watch.edition ?? '', watch.catalog?.year ?? '']
-      : [entry.title];
+    const fields = [entry.title, watch.author ?? '', watch.readingPlatform ?? '', watch.publisher ?? '', watch.isbn ?? '', watch.edition ?? '',
+      watch.catalog?.year ?? '', watch.webtoonCatalog?.creator ?? '', watch.webtoonCatalog?.platform ?? ''];
     return matchesSearch(fields, terms) && (rating === 'all' || (rating === 'unrated' ? watch.rating === undefined : watch.rating === Number(rating)));
   });
-  const visible = searched.filter(entry => status === 'all' || entry.watch.status === status)
-    .sort((a, b) => (b.watch.rating ?? -1) - (a.watch.rating ?? -1));
+  const visible = sortWatchEntries(searched.filter(entry => status === 'all' || entry.watch.status === status), order);
   const selectedIndex = visible.findIndex(entry => entry.id === selectedId);
-  const continuing = isReadingType(type) && !terms.length ? entries.find(entry => entry.watch.status === 'watching') : undefined;
+  const unfiltered = status === 'all' && rating === 'all' && !terms.length;
+  const summary = watchSummary(entries);
 
   useEffect(() => {
     if (selectedId === null || selectedIndex >= 0) return;
@@ -100,6 +113,27 @@ export default function WebtoonLibrary({ type = 'webtoon', entries, cover, onBac
     setSelectedId(entry.id);
   }
 
+  function openCovers(id?: string) {
+    if (more.current) more.current.open = false;
+    setCovers({ id });
+  }
+
+  function changeStatus(entry: WatchEntry, next: WatchStatus) {
+    // Keep the open work in the list, so the slide stays on it after its state changes.
+    if (status !== 'all' && status !== next) setStatus('all');
+    onStatus?.(entry, next);
+  }
+
+  const sortMenu = <div className="work-sort-options" role="group" aria-label="정렬">
+    {(Object.keys(watchSortOrders) as WatchSortOrder[]).map(value => <button key={value} type="button" aria-pressed={order === value}
+      onClick={event => { setOrder(value); event.currentTarget.closest('details')?.removeAttribute('open'); }}>
+      {watchSortOrders[value]}{order === value && <Check size={14} aria-hidden="true"/>}</button>)}
+  </div>;
+  const viewToggle = <div className="work-view-toggle" role="group" aria-label="보기 방식">
+    <button type="button" aria-pressed={view === 'grid'} aria-label="표지로 보기" onClick={() => setView('grid')}><LayoutGrid size={16} aria-hidden="true"/></button>
+    <button type="button" aria-pressed={view === 'list'} aria-label="목록으로 보기" onClick={() => setView('list')}><List size={16} aria-hidden="true"/></button>
+  </div>;
+
   return <section className={`webtoon-library work-library-${type}`} aria-labelledby="webtoon-library-title">
     <header className="webtoon-library-heading">
       <button type="button" className="webtoon-library-back" onClick={onBack}>
@@ -112,75 +146,94 @@ export default function WebtoonLibrary({ type = 'webtoon', entries, cover, onBac
           value={query} onChange={event => setQuery(event.target.value)}/>
       </label>
       <div className="webtoon-library-actions">
-        {actions}
-        <button type="button" className="webtoon-library-find-cover" aria-haspopup="dialog" aria-label={unified ? '표지 찾기' : undefined} onClick={event => {
+        <button type="button" className="webtoon-library-find-cover" aria-haspopup="dialog" onClick={event => {
           event.currentTarget.focus({ preventScroll: true });
-          setCoversOpen(true);
+          openCovers();
         }}><Image size={16} aria-hidden="true"/><span>표지 찾기</span></button>
+        <details ref={more} className="work-more">
+          <summary aria-label="더 보기"><MoreHorizontal size={20} aria-hidden="true"/></summary>
+          <div className="work-more-menu">
+            <button type="button" aria-haspopup="dialog" onClick={() => openCovers()}><Image size={16} aria-hidden="true"/>표지 찾기</button>
+            <p>정렬</p>
+            {sortMenu}
+            <p>보기</p>
+            {viewToggle}
+          </div>
+        </details>
         <button type="button" className="webtoon-library-add" aria-haspopup="dialog" onClick={event => {
           event.currentTarget.focus({ preventScroll: true });
           onAdd();
-        }}><Plus size={16} aria-hidden="true"/>{addLabel[type]}</button>
+        }}><Plus size={16} aria-hidden="true"/>작품 추가</button>
       </div>
     </header>
 
-    {continuing && <ContinueReading entry={continuing} cover={cover} onOpen={button => open(continuing, button)} onProgress={onProgress}/>}
+    {entries.length > 0 && <div className="work-stats" aria-label={`${label} 요약`}>
+      <div><span>올해 기록한 {label}</span><strong>{summary.thisYear}<small>{unit}</small></strong></div>
+      <div><span>평균 별점</span><strong>{summary.average === undefined ? '—' : `★ ${summary.average.toFixed(1)}`}</strong></div>
+      <div><span>{statusLabels.watching} · {statusLabels.planned} · 완료</span><strong>{summary.watching} · {summary.planned} · {summary.completed}</strong>
+        <span className="work-stats-bar" aria-hidden="true">
+          <i style={{ flexGrow: summary.watching }}/><i style={{ flexGrow: summary.planned }}/><i style={{ flexGrow: summary.completed }}/>
+        </span></div>
+      <button type="button" aria-haspopup="dialog" onClick={() => openCovers()}><span>표지 없는 {label}</span>
+        <strong>{summary.coverless}<small>{unit}</small></strong>{summary.coverless > 0 && <em>표지 찾기 <ChevronRight size={12} aria-hidden="true"/></em>}</button>
+    </div>}
 
     <div className="webtoon-library-controls">
       <div className="webtoon-status-filter" role="group" aria-label={isReadingType(type) ? '독서 상태' : '감상 상태'}>
         {statusFilters.map(value => <button key={value} type="button" aria-pressed={status === value}
-          onClick={() => setStatus(value)}>{statusLabels[value]}{unified && <span className="work-status-count">
-            {value === 'all' ? searched.length : searched.filter(entry => entry.watch.status === value).length}</span>}</button>)}
+          onClick={() => setStatus(value)}>{statusLabels[value]}<span className="work-status-count">
+            {value === 'all' ? searched.length : searched.filter(entry => entry.watch.status === value).length}</span></button>)}
       </div>
-      <p className="webtoon-library-count">{orderLabel}<span role="status">{visible.length}편</span></p>
+      <p className="webtoon-library-count">{watchSortOrders[order]}<span role="status">{visible.length}{unit}</span></p>
+      <div className="library-tools">
+        <details className="work-sort">
+          <summary><span aria-hidden="true">⇅</span>{watchSortOrders[order]}<ChevronDown size={14} aria-hidden="true"/></summary>
+          {sortMenu}
+        </details>
+        {viewToggle}
+      </div>
       <WebtoonRatingFilter value={rating} onChange={setRating}/>
     </div>
 
-    {visible.length ? <ul className="webtoon-library-grid">
+    {visible.length ? view === 'grid' ? <ul className="webtoon-library-grid">
       {visible.map(entry => {
-        const percent = entry.watch.status === 'watching' ? pagePercent(entry) : undefined;
+        const { name, tags } = splitTitleTags(entry.title);
         return <li key={entry.id}>
-          <button type="button" className="webtoon-library-tile" aria-haspopup="dialog"
+          <button type="button" className="webtoon-library-tile" aria-haspopup="dialog" aria-label={entry.title}
             onClick={event => open(entry, event.currentTarget)}>
-            {percent === undefined ? cover(entry) : <span className="work-cover-frame">{cover(entry)}
-              <span className="work-cover-progress" aria-hidden="true"><i style={{ width: `${percent}%` }}/></span></span>}
-            <strong>{entry.title}</strong>
+            {cover(entry)}
+            <strong>{name}</strong>
             <span>{tileSummary(entry, statusLabels)}</span>
+            <TitleTags tags={tags}/>
+          </button>
+        </li>;
+      })}
+      {unfiltered && <li><button type="button" className="work-add-tile" aria-haspopup="dialog" onClick={onAdd}>
+        <span aria-hidden="true"><Plus size={20}/></span>{label} 추가</button></li>}
+    </ul> : <ul className="work-list">
+      {visible.map(entry => {
+        const { name, tags } = splitTitleTags(entry.title);
+        const credit = creditLine(entry);
+        return <li key={entry.id}>
+          <button type="button" aria-haspopup="dialog" aria-label={entry.title} onClick={event => open(entry, event.currentTarget)}>
+            {cover(entry)}
+            <span className="work-list-title"><strong>{name}</strong>{credit && <small>{credit}</small>}<TitleTags tags={tags}/></span>
+            <span className="work-list-status">{statusLabels[entry.watch.status]}</span>
+            <span className="work-list-rating">{ratingLabel(entry.watch.rating)}</span>
+            <span className="work-list-date">{koreanDate(entry.createdAt.slice(0, 10))} 추가</span>
           </button>
         </li>;
       })}
     </ul> : <p className="webtoon-library-empty" role="status">{entries.length ? `조건에 맞는 ${subject[type]} 없어요.` : `보관함에 저장한 ${subject[type]} 없어요.`}</p>}
-    {children}
-    {coversOpen && (type === 'webtoon'
-      ? <WebtoonCovers entries={entries} onClose={() => setCoversOpen(false)} onSave={onSaveCovers}/>
-      : <WorkCovers type={type} entries={entries} onClose={() => setCoversOpen(false)} onSave={onSaveCovers}/>)}
-    {selectedIndex >= 0 && <WebtoonSlide type={type} items={visible} index={selectedIndex} cover={cover} statusLabels={statusLabels}
+    <div className="work-sources">{children}</div>
+    {others}
+    {covers && (type === 'webtoon'
+      ? <WebtoonCovers entries={entries} initialId={covers.id} onClose={() => setCovers(null)} onSave={onSaveCovers}/>
+      : <WorkCovers type={type} entries={entries} initialId={covers.id} onClose={() => setCovers(null)} onSave={onSaveCovers}/>)}
+    {selectedIndex >= 0 && <WebtoonSlide type={type} items={visible} index={selectedIndex} cover={cover} statusLabels={statusLabels} order={order}
       onSelect={index => setSelectedId(visible[index].id)} onClose={() => setSelectedId(null)} onEdit={onEdit}
-      onDelete={onDelete} onProgress={onProgress}/>}
-  </section>;
-}
-
-function ContinueReading({ entry, cover, onOpen, onProgress }: {
-  entry: WatchEntry; cover: CoverRenderer; onOpen: (button: HTMLButtonElement) => void; onProgress?: RecordProgress;
-}) {
-  const { watch } = entry;
-  const percent = pagePercent(entry);
-  const novel = watch.type === 'novel';
-  const meta = novel ? [watch.progress ? `${watch.progress}화까지` : '', watch.readingPlatform].filter(Boolean).join(' · ')
-    : watch.progress === undefined ? watch.author ?? '' : watch.totalPages ? `${watch.progress} / ${watch.totalPages}쪽 · ${percent}%` : `${watch.progress}쪽까지 읽음`;
-  return <section className="work-continue" aria-labelledby="work-continue-title">
-    <button type="button" className="work-continue-cover" aria-haspopup="dialog" aria-label={`${entry.title} 상세 보기`}
-      onClick={event => onOpen(event.currentTarget)}>{cover(entry)}</button>
-    <div className="work-continue-copy">
-      <small id="work-continue-title">이어서 읽기</small>
-      <strong>{entry.title}</strong>
-      {meta && <span>{meta}</span>}
-      {percent !== undefined && <span className="work-continue-bar" aria-hidden="true"><i style={{ width: `${percent}%` }}/></span>}
-    </div>
-    {novel && onProgress && (watch.progress ?? 0) < maxWatchProgress
-      ? <button type="button" className="work-continue-action" onClick={() => onProgress(entry)} aria-label={`${entry.title} +1화 기록`}>+1화 기록</button>
-      : <button type="button" className="work-continue-action" aria-haspopup="dialog" onClick={event => onOpen(event.currentTarget)}>
-        {novel ? '상세 보기' : '쪽수 기록'}</button>}
+      onDelete={onDelete} onStatus={onStatus && changeStatus} onRate={onRate} onCover={entry => openCovers(entry.id)} onShare={setSharing}/>}
+    {sharing && <WorkShareCard entry={entries.find(entry => entry.id === sharing.id) ?? sharing} cover={cover(sharing)} onClose={() => setSharing(null)}/>}
   </section>;
 }
 
@@ -269,70 +322,51 @@ function slideMetadata(type: WatchType, entry: WatchEntry): [string, string][] {
   if (type === 'webtoon') return [['작가', watch.webtoonCatalog?.creator || '미등록'],
     ['플랫폼', watch.webtoonCatalog?.platform || webtoonEntryPlatform(entry) || '미등록']];
   const rows: [string, string | undefined][] = type === 'book' ? [['저자', watch.author], ['출판사', watch.publisher], ['ISBN', watch.isbn], ['판본', watch.edition]]
-    : type === 'novel' ? [['작가', watch.author], ['플랫폼', watch.readingPlatform || watch.publisher], ['읽은 회차', watch.progress ? `${watch.progress}화` : undefined]]
-    : type === 'tv' ? [['시즌', watch.season ? `시즌 ${watch.season}` : undefined], ['본 회차', watch.progress ? `${watch.progress}화` : undefined]]
+    : type === 'novel' ? [['작가', watch.author], ['플랫폼', watch.readingPlatform || watch.publisher]]
+    : type === 'tv' ? [['공개 연도', watch.catalog?.year], ['시즌', watch.season ? `시즌 ${watch.season}` : undefined]]
     : [['공개 연도', watch.catalog?.year]];
   if (watch.plannedDate && watch.status === 'planned') rows.push([isReadingType(type) ? '읽을 날짜' : '예정일', koreanDate(watch.plannedDate)]);
   return rows.filter((row): row is [string, string] => Boolean(row[1]));
 }
 
-function SlideProgress({ entry, onProgress }: { entry: WatchEntry; onProgress: RecordProgress }) {
-  const { watch } = entry;
-  if (watch.status === 'completed') return null;
-  if (watch.type === 'book') {
-    const percent = pagePercent(entry);
-    return <form className="work-slide-progress" onSubmit={event => {
-      event.preventDefault();
-      onProgress(entry, Number(new FormData(event.currentTarget).get('page')));
-    }}>
-      <div><span>읽은 쪽수</span><strong>{watch.progress === undefined ? '아직 기록 없음'
-        : watch.totalPages ? `${watch.progress} / ${watch.totalPages}쪽` : `${watch.progress}쪽`}</strong></div>
-      {percent !== undefined && <span className="work-slide-bar" aria-hidden="true"><i style={{ width: `${percent}%` }}/></span>}
-      <div className="work-slide-progress-row">
-        <input key={`${entry.id}:${watch.progress}`} name="page" type="number" inputMode="numeric" min={0} aria-label="읽은 쪽수"
-          max={watch.totalPages ?? maxWatchProgress} defaultValue={watch.progress} required/>
-        <button type="submit">쪽수 기록</button>
-      </div>
-    </form>;
-  }
-  if (watch.type === 'movie') return <div className="work-slide-progress">
-    <div><span>감상 기록</span><strong>{watch.plannedDate ? `${koreanDate(watch.plannedDate)}에 볼 예정` : watchStatuses[watch.status]}</strong></div>
-    <div className="work-slide-progress-row"><button type="button" onClick={() => onProgress(entry)} aria-label={`${entry.title} 감상 완료`}>
-      <Check size={15} aria-hidden="true"/>감상 완료</button></div>
-  </div>;
-  const current = watch.progress ?? 0;
-  if (current >= maxWatchProgress || watch.type === 'webtoon') return null;
-  const next = current + 1;
-  return <div className="work-slide-progress">
-    <div><span>{watch.type === 'novel' ? '이어서 읽기' : '다음 회차'}</span>
-      <strong>{watch.type === 'novel' ? current ? `${current}화까지 읽음` : '아직 기록 없음' : `${watch.season ? `시즌 ${watch.season} · ` : ''}${next}화`}</strong></div>
-    <div className="work-slide-progress-row">
-      <button type="button" onClick={() => onProgress(entry)} aria-label={`${entry.title} ${watch.type === 'novel' ? '+1화 기록' : `${next}화 기록`}`}>
-        {watch.type === 'novel' ? '+1화 기록' : `${next}화 봤어요`}</button>
-    </div>
+function RatePrompt({ title, onRate, onLater }: { title: string; onRate: (rating: number) => void; onLater: () => void }) {
+  const [hover, setHover] = useState(0);
+  return <div className="work-rate-prompt" role="group" aria-label={`${title} 별점 남기기`}>
+    <span>별점 남기기</span>
+    <span className="work-rate-stars" onPointerLeave={() => setHover(0)}>
+      {[1, 2, 3, 4, 5].map(value => <button key={value} type="button" aria-label={`${value}점`} data-on={value <= hover || undefined}
+        onPointerEnter={() => setHover(value)} onFocus={() => setHover(value)} onBlur={() => setHover(0)}
+        onClick={() => onRate(value)}><Star size={22} aria-hidden="true"/></button>)}
+    </span>
+    <button type="button" className="work-rate-later" onClick={onLater}>나중에</button>
   </div>;
 }
 
-function WebtoonSlide({ type, items, index, cover, statusLabels, onSelect, onClose, onEdit, onDelete, onProgress }: {
+function WebtoonSlide({ type, items, index, cover, statusLabels, order, onSelect, onClose, onEdit, onDelete, onStatus, onRate, onCover, onShare }: {
   type: WatchType;
   items: WatchEntry[];
   index: number;
   cover: CoverRenderer;
   statusLabels: Record<StatusFilter, string>;
+  order: WatchSortOrder;
   onSelect: (index: number) => void;
   onClose: () => void;
   onEdit: (entry: WatchEntry) => void;
   onDelete?: (entry: WatchEntry) => void;
-  onProgress?: RecordProgress;
+  onStatus?: (entry: WatchEntry, status: WatchStatus) => void;
+  onRate?: (entry: WatchEntry, rating: number) => void;
+  onCover: (entry: WatchEntry) => void;
+  onShare: (entry: WatchEntry) => void;
 }) {
   const touch = useRef<{ id: number; x: number; y: number } | null>(null);
+  const [asking, setAsking] = useState<string | null>(null);
   const entry = items[index];
   const { watch } = entry;
   const label = watchTypes[type];
-  const unified = unifiedType(type);
-  const href = unified ? safeUrl(entry.url) : '';
+  const href = safeUrl(entry.url);
   const first = Math.max(0, index - 2);
   const nearby = items.slice(first, index + 3);
+  const { name, tags } = splitTitleTags(entry.title);
 
   function move(direction: -1 | 1) {
     const next = index + direction;
@@ -349,7 +383,7 @@ function WebtoonSlide({ type, items, index, cover, statusLabels, onSelect, onClo
     }}>
     <header className="webtoon-slide-heading">
       <button type="button" onClick={onClose}><ChevronLeft size={17} aria-hidden="true"/>{label} 목록</button>
-      <span>{orderLabel}</span>
+      <span>{watchSortOrders[order]}</span>
     </header>
     <div className="webtoon-slide-panel">
       <section className="webtoon-slide-gallery" aria-label="표지 넘기기">
@@ -382,22 +416,36 @@ function WebtoonSlide({ type, items, index, cover, statusLabels, onSelect, onClo
       <section className="webtoon-slide-info" aria-labelledby="webtoon-slide-title">
         <span className="webtoon-slide-kind">{label}</span>
         <div className="webtoon-slide-title-row">
-          <h2 id="webtoon-slide-title">{entry.title}</h2>
+          <h2 id="webtoon-slide-title" aria-label={entry.title}>{name}</h2>
           <button type="button" aria-haspopup="dialog" onClick={event => {
             event.currentTarget.focus({ preventScroll: true });
             onEdit(entry);
           }}>수정</button>
         </div>
+        <TitleTags tags={tags}/>
         <p className="webtoon-slide-rating">{ratingLabel(watch.rating)} · {statusLabels[watch.status]}</p>
         <dl className="webtoon-slide-metadata">
           {slideMetadata(type, entry).map(([term, value]) => <div key={term}><dt>{term}</dt><dd>{value}</dd></div>)}
         </dl>
-        {unified && onProgress && <SlideProgress entry={entry} onProgress={onProgress}/>}
-        {unified && <div className="work-slide-links">
-          {type === 'book' && <button type="button" aria-haspopup="dialog" onClick={() => onEdit(entry)}>표지 찾기·교체</button>}
-          {href && <a href={href} target="_blank" rel="noreferrer">작품 열기<ArrowUpRight size={13} aria-hidden="true"/></a>}
-          {onDelete && <button type="button" aria-haspopup="dialog" onClick={() => onDelete(entry)}><Trash2 size={13} aria-hidden="true"/>삭제</button>}
+        {onStatus && <div className="work-slide-status">
+          <p>{isReadingType(type) ? '읽기 상태' : '감상 상태'}</p>
+          <div role="group" aria-label={isReadingType(type) ? '읽기 상태' : '감상 상태'}>
+            {(['planned', 'watching', 'completed'] as const).map(value => <button key={value} type="button" aria-pressed={watch.status === value}
+              onClick={() => {
+                if (watch.status === value) return;
+                onStatus(entry, value);
+                setAsking(value === 'completed' && watch.rating === undefined && onRate ? entry.id : null);
+              }}>{statusLabels[value]}</button>)}
+          </div>
         </div>}
+        {asking === entry.id && onRate && watch.rating === undefined && <RatePrompt title={entry.title}
+          onRate={value => { onRate(entry, value); setAsking(null); }} onLater={() => setAsking(null)}/>}
+        <div className="work-slide-links">
+          {href && <a href={href} target="_blank" rel="noreferrer">작품 열기<ArrowUpRight size={13} aria-hidden="true"/></a>}
+          <button type="button" aria-haspopup="dialog" onClick={() => onCover(entry)}><Image size={13} aria-hidden="true"/>표지 찾기·교체</button>
+          {watch.status === 'completed' && <button type="button" aria-haspopup="dialog" onClick={() => onShare(entry)}><Share2 size={13} aria-hidden="true"/>감상 카드</button>}
+          {onDelete && <button type="button" aria-haspopup="dialog" onClick={() => onDelete(entry)}><Trash2 size={13} aria-hidden="true"/>삭제</button>}
+        </div>
         <div className="webtoon-slide-note"><h3>내 메모</h3><p>{entry.detail || '아직 남긴 메모가 없어요.'}</p></div>
         <p className="webtoon-slide-swipe-hint">좌우로 밀어서 표지 넘기기</p>
       </section>

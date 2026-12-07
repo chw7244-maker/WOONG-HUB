@@ -195,6 +195,14 @@ export default function WorkCovers({ type, entries, initialId, onClose, onSave }
     }
   }
 
+  // Opening the finder for one work searches right away.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current || !selectedWork || selectedId !== initialId) return;
+    opened.current = true;
+    void lookup();
+  });
+
   function choose(id: string, selected: number | null) {
     setRows(current => current.map(row => row.entry.id === id ? { ...row, selected } : row));
   }
@@ -245,7 +253,7 @@ export default function WorkCovers({ type, entries, initialId, onClose, onSave }
       </div>}
       {selectedWork && <form className="work-cover-query" onSubmit={event => { event.preventDefault(); void lookup(query.trim() || undefined, true); }}>
         <label><span className="webtoon-visually-hidden">검색어</span>
-          <input type="search" value={query} maxLength={100} disabled={busy} placeholder={[selectedWork.title, selectedWork.watch.author].filter(Boolean).join(' ')}
+          <input type="search" value={query} maxLength={100} disabled={busy} placeholder={selectedWork.title}
             onChange={event => setQuery(event.target.value)}/></label>
         <button type="submit" className="button primary" disabled={busy}><Search size={15} aria-hidden="true"/>{rows.length ? '다시 찾기' : '찾기'}</button>
       </form>}

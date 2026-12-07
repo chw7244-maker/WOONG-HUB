@@ -850,6 +850,7 @@
 .work-cover-query label { flex: 1; min-width: 0; }
 .work-cover-query input { width: 100%; min-height: 44px; padding: 0 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--input); color: var(--text); font: inherit; }
 .work-cover-query .button { flex: none; min-height: 44px; }
+.work-cover-filter input { width: auto; margin: 0; accent-color: var(--accent-strong); }
 .work-cover-filter { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; font-weight: 600; }
 .work-cover-match { justify-self: start; margin-bottom: 2px; padding: 1px 7px; border-radius: 999px; background: #24584b; color: #fff; font-size: 10.5px; font-style: normal; font-weight: 800; }
 .webtoon-cover-option[data-match=different] { opacity: .55; }

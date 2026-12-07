@@ -370,3 +370,13 @@ test('MET daily amounts aggregate only complete KST days without borrowing six-h
     ['2026-12-04',null,0],['2026-12-05',null,null],
   ]);
 });
+
+test('영화 감상 완료 되돌리기는 이전 상태와 수정 시각을 복원한다', () => {
+  const movie = { ...watch, watch: { type: 'movie', status: 'planned', plannedDate: '2026-12-20', updatedAt: new Date(day).toISOString() } };
+  const watched = { ...movie, watch: { ...movie.watch, status: 'completed', updatedAt: new Date(day + 1000).toISOString() } };
+  const restored = restoreWatchProgress(watched, movie.watch, watched.watch);
+  assert.equal(restored.watch.status, 'planned');
+  assert.equal(restored.watch.updatedAt, movie.watch.updatedAt);
+  assert.equal(restored.watch.plannedDate, '2026-12-20');
+  assert.equal(restoreWatchProgress({ ...watched, watch: { ...watched.watch, updatedAt: new Date(day + 2000).toISOString() } }, movie.watch, watched.watch), null);
+});

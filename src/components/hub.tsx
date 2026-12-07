@@ -147,7 +147,8 @@ export default function Hub({section}:{section:string}) {
     const current=data.entries.find(item=>item.id===entry.id);
     if(!current||!isWatchEntry(current)||current.watch.type!==entry.watch.type||current.watch.status==='completed')return;
     if(current.watch.type==='movie'){
-      save({...current,watch:{...current.watch,status:'completed',updatedAt:new Date().toISOString()}});
+      const watched:WatchEntry={...current,watch:{...current.watch,status:'completed',updatedAt:new Date().toISOString()}};
+      save(watched,{message:'감상 완료로 기록했어요.',undo:{id:current.id,before:current.watch,advanced:watched.watch}});
       return;
     }
     const advanced=page===undefined?advanceWatch(current):recordBookPage(current,page);

@@ -59,7 +59,7 @@ async function bookCandidates(entry: WatchEntry, signal: AbortSignal): Promise<C
     if (!cover || candidates.some(candidate => candidate.image === cover.url)) continue;
     const chosen = cover;
     candidates.push({ title: item.title, image: chosen.url,
-      info: [item.author, item.publisher, item.edition, chosen.source === daumBookCoverSource ? '다음 책' : '국립중앙도서관'].filter(Boolean).join(' · '),
+      info: [item.author, item.publisher, item.edition, item.isbn && `ISBN ${item.isbn}`, chosen.source === daumBookCoverSource ? '다음 책' : '국립중앙도서관'].filter(Boolean).join(' · '),
       apply: current => ({ ...current, watch: { ...current.watch, readingCoverUrl: chosen.url, readingCoverSource: chosen.source,
         readingCoverHidden: undefined, updatedAt: new Date().toISOString() } }) });
   }
@@ -94,6 +94,15 @@ function candidatesFor(type: CoverType, entry: WatchEntry, signal: AbortSignal) 
   if (type === 'book') return bookCandidates(entry, signal);
   if (type === 'novel') return novelCandidates(entry, signal);
   return screenCandidates(type, entry, signal);
+}
+
+const titleKey = (value: string) => value.normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '');
+
+/** Picks a candidate only when it is surely the same work: a book with a matching ISBN, or an exactly matching title. */
+function preselected(type: CoverType, entry: WatchEntry, items: Candidate[]) {
+  if (type === 'book' && bookIsbnKey(entry.watch.isbn) && items.length) return 0;
+  const index = items.findIndex(item => titleKey(item.title) === titleKey(entry.title));
+  return index >= 0 ? index : null;
 }
 
 function lookupError(type: CoverType, error: unknown) {
@@ -157,7 +166,7 @@ export default function WorkCovers({ type, entries, onClose, onSave }: {
         let row: ResultRow;
         try {
           const items = await candidatesFor(type, entry, controller.signal);
-          row = { entry, items, selected: items.length ? 0 : null };
+          row = { entry, items, selected: preselected(type, entry, items) };
         } catch (error) {
           if (controller.signal.aborted) return;
           row = { entry, items: [], selected: null, error: lookupError(type, error) };
@@ -229,7 +238,11 @@ export default function WorkCovers({ type, entries, onClose, onSave }: {
             <CandidateImage src={item.image}/>
             <span className="webtoon-option-title"><strong>{item.title}</strong><small>{item.info}</small></span>
           </label>)}
-        </div> : <p className="watch-feedback" role={error ? 'alert' : undefined}>{error ?? '표시할 수 있는 표지를 찾지 못했어요. 작품 수정에서 제목을 확인해보세요.'}</p>}
+        </div> : null}
+        {items.length > 0 && selected === null && <p className="watch-feedback">{type === 'book' && !bookIsbnKey(entry.watch.isbn)
+          ? 'ISBN이 없어 같은 책인지 알 수 없어요. 제목과 저자를 확인하고 맞는 표지만 골라주세요.'
+          : '제목이 똑같은 후보가 없어요. 같은 작품인지 확인하고 골라주세요.'}</p>}
+        {!items.length && <p className="watch-feedback" role={error ? 'alert' : undefined}>{error ?? '표시할 수 있는 표지를 찾지 못했어요. 작품 수정에서 제목을 확인해보세요.'}</p>}
         {selected !== null && <button type="button" className="text-button muted" onClick={() => choose(entry.id, null)}>이 작품 건너뛰기</button>}
       </fieldset>)}
     </div>

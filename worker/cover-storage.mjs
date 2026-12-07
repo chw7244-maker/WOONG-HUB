@@ -1,6 +1,9 @@
 const imageTypes = new Set(['image/jpeg', 'image/png', 'image/gif', 'image/webp']);
 const maxBytes = 2 * 1024 * 1024;
 export const coverHeaders = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', Vary: 'Cookie' };
+// A saved cover never changes for its key (user + source), so the browser may keep it for a week
+// and quietly refresh it after that. Errors and redirects keep coverHeaders (no-store).
+export const savedCoverHeaders = { ...coverHeaders, 'Cache-Control': 'private, max-age=604800, stale-while-revalidate=2592000' };
 
 export async function coverKey(namespace, user, source) {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([user, source])));
@@ -13,7 +16,7 @@ export async function storedCover(bucket, key) {
   if (stored && imageTypes.has(type)) return coverResponse(stored.body, type);
 }
 
-export const coverResponse = (body, type) => new Response(body, { headers: { ...coverHeaders, 'Content-Type': type } });
+export const coverResponse = (body, type) => new Response(body, { headers: { ...savedCoverHeaders, 'Content-Type': type } });
 
 function imageType(bytes) {
   const ascii = (start, end) => String.fromCharCode(...bytes.subarray(start, end));

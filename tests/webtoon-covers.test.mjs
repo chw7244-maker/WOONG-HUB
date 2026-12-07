@@ -284,7 +284,7 @@ test('an imported cover stays available without the provider and is isolated by 
   const unavailable = () => assert.fail('must not depend on the provider or document for a stored image');
   const saved = await handleWebtoonCover(coverRequest('owner'), bucket, unavailable, unavailable);
   assert.equal(saved.headers.get('Content-Type'), 'image/gif');
-  assert.equal(saved.headers.get('Cache-Control'), 'private, no-store');
+  assert.equal(saved.headers.get('Cache-Control'), 'private, max-age=604800, stale-while-revalidate=2592000');
   assert.deepEqual(new Uint8Array(await saved.arrayBuffer()), gif);
   assert.equal((await handleWebtoonCover(coverRequest('visitor'), bucket, async () => [], unavailable)).status, 404);
   assert.equal((await handleWebtoonCover(coverRequest(), bucket, unavailable, unavailable)).status, 401);

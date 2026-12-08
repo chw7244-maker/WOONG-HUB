@@ -151,3 +151,15 @@
   .news-line + .news-line::before { left: 10px; right: 6px; }
   .news-line-detail { grid-column: 2 / -1; }
 }
+
+/* 분야 캡슐: 칸이 좁으면(브리핑 카드 옆) 오른쪽이 잘리지 않고 다음 줄로 넘어감 */
+.app-shell:not(.journal-home) .main-content .news-hub .news-topics-nav { flex-wrap: wrap; overflow: visible; row-gap: 2px; border-radius: 24px; }
+@media (max-width: 760px) {
+  /* 모바일은 원래처럼 한 줄로 밀어 보기 */
+  .app-shell:not(.journal-home) .main-content .news-hub .news-topics-nav { flex-wrap: nowrap; overflow-x: auto; border-radius: 999px; }
+}
+@media (min-width: 761px) {
+  /* 칸이 좁으면 검색·필터 줄이 겹치지 않고 아래 줄로 내려감 */
+  .app-shell:not(.journal-home) .main-content .news-hub .news-controls { flex-wrap: wrap; row-gap: 10px; }
+  .app-shell:not(.journal-home) .main-content .news-hub .news-filters { flex: 1 1 260px; max-width: 440px; }
+}

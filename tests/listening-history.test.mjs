@@ -63,3 +63,19 @@ test('cover lookup only accepts Spotify track ids',async()=>{
   const res=await handleApi(new Request('https://hub.example/api/music/history/cover?track=../x',{headers:{'oai-authenticated-user-id':'owner'}}),{});
   assert.equal(res.status,400);
 });
+
+test('mixes keep only songs with a Spotify id, at most 25, and around-today songs from past years',async()=>{
+  const {listeningMixes,mixTrackLimit}=await import('../src/lib/listening-history.ts');
+  const many=[];
+  for(let y=2021;y<=2025;y++)for(let d=1;d<=15;d++){const id=String(y*100+d).padStart(22,'A');many.push(row(`${y}-12-${String(d).padStart(2,'0')}T03:00:00Z`,`노래 ${y}-${d}`,'가수',180000,id));}
+  many.push(row('2026-12-07T03:00:00Z','올해 노래','가수',180000,'B'.repeat(22)));
+  many.push({...row('2023-12-08T04:00:00Z','아이디 없음','가수'),spotify_track_uri:null});
+  const s=validateSummary(summarize(playsFromExport(many),'2026-12-08T00:00:00Z'));
+  const mixes=listeningMixes(s,'2026-12-08','2026');
+  const around=mixes.find(m=>m.key==='around');
+  assert.ok(around.tracks.length<=mixTrackLimit);
+  assert.ok(around.tracks.every(t=>s.tracks[t.index][2]&&s.tracks[t.index][0]!=='올해 노래'));
+  assert.match(around.tracks[0].note,/12월 8일$/);
+  assert.equal(around.title,'12월 이맘때 듣던 노래');
+  assert.ok(mixes.every(m=>m.tracks.length<=mixTrackLimit));
+});

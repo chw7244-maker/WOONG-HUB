@@ -1,11 +1,13 @@
 /* Page titles are left out of sight on every tab (2026-12-08): the side and bottom navigation already say where you are.
    The headings stay in the page for screen readers, so they are clipped rather than removed.
-   The works tab keeps its text: the title inside its dark search card and the type name next to its search are part of those cards. */
+   The works tab keeps the title and guide text inside its dark search card. On a type page (웹툰, 도서…) the big type name goes,
+   and the ‹ 작품 보관함 link takes its place on the search row. */
 .app-shell .main-content :is(
   .page-heading.section-heading h1,
   .page-heading.section-heading > div > p,
   .work-heading h1,
-  .today-date h1
+  .today-date h1,
+  .webtoon-library-heading > h1
 ) {
   position: absolute;
   width: 1px;
@@ -14,6 +16,10 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+.app-shell .main-content .webtoon-library .webtoon-library-heading { grid-template-areas: 'back search actions'; }
+@media (max-width: 760px) {
+  .app-shell .main-content .webtoon-library .webtoon-library-heading { grid-template-areas: 'back actions' 'search search'; }
 }
 /* A heading row with nothing left to show (설정, 기록, 축구, 취미) takes no room. */
 .app-shell .main-content .page-heading.section-heading:not(:has(button, a, details)) { display: none; }

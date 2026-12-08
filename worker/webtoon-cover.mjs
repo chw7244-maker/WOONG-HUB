@@ -1,5 +1,5 @@
 import { webtoonCoverFromUrl } from '../src/lib/webtoon.ts';
-import { coverHeaders, coverKey, coverResponse, saveImage, storedCover } from './cover-storage.mjs';
+import { coverHeaders, coverKey, coverResponse, saveImage, saveSmallCover, storedCover } from './cover-storage.mjs';
 
 const imageKey = (user, source) => coverKey(webtoonCoverFromUrl(source).source, user, source);
 const coverSources = entries => new Set(entries.filter(entry => entry.kind === 'watch' && entry.watch?.type === 'webtoon')
@@ -20,14 +20,16 @@ export async function handleWebtoonCover(request, bucket, readEntries, fetcher =
   const fail = status => new Response(null, { status, headers: coverHeaders });
   const user = request.headers.get('oai-authenticated-user-id');
   if (!user || user.length > 200) return fail(401);
-  if (request.method !== 'GET') return fail(405);
+  if (!['GET', 'PUT'].includes(request.method)) return fail(405);
+  const params = new URL(request.url).searchParams;
   let source;
   try {
-    source = webtoonCoverFromUrl(new URL(request.url).searchParams.get('src')).imageUrl;
+    source = webtoonCoverFromUrl(params.get('src')).imageUrl;
   } catch { return fail(400); }
   try {
     const key = bucket ? await imageKey(user, source) : '';
-    const stored = await storedCover(bucket, key);
+    if (request.method === 'PUT') return await saveSmallCover(request, bucket, key);
+    const stored = await storedCover(bucket, key, params.get('full') === '1');
     if (stored) return stored;
     if (!coverSources(await readEntries(user)).has(source)) return fail(404);
     if (!bucket) return new Response(null, { status: 307, headers: { ...coverHeaders, Location: source } });

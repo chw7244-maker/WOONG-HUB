@@ -1,9 +1,8 @@
 'use client';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { Clock3, Music2, Play, RefreshCw, Trash2, Upload } from 'lucide-react';
-import { peakHours, summaryFromFiles, validateSummary, type ListeningSummary, type SummaryTrack, type YearSummary } from '@/lib/listening-history';
-import type { LocalPlaylistTrack } from '@/lib/local-playlist';
-import SpotifyPlaylistCopy from './spotify-playlist-copy';
+import { Clock3, ListPlus, Music2, Play, RefreshCw, Trash2, Upload } from 'lucide-react';
+import { listeningMixes, peakHours, summaryFromFiles, validateSummary, type ListeningMix, type ListeningSummary, type SummaryTrack, type YearSummary } from '@/lib/listening-history';
+import MusicMixPlaylist from './music-mix-playlist';
 
 const days = ['월', '화', '수', '목', '금', '토', '일'];
 const number = new Intl.NumberFormat('ko-KR');
@@ -65,7 +64,7 @@ export default function MusicListening() {
   const [state, setState] = useState<'loading' | 'ready' | 'reading' | 'saving' | 'error'>('loading');
   const [message, setMessage] = useState('');
   const [picked, setPicked] = useState<string | null>(null);
-  const [playlist, setPlaylist] = useState<LocalPlaylistTrack[] | null>(null);
+  const [mix, setMix] = useState<ListeningMix | null>(null);
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -126,6 +125,8 @@ export default function MusicListening() {
   const maxHours = Math.max(...years.map(y => summary.years[y].hours), 1);
   const today = kstToday(), thisYear = Number(today.slice(0, 4));
   const memories = (summary.days[today.slice(5)] ?? []).filter(([y]) => y < thisYear).sort((a, b) => b[0] - a[0]).slice(0, 4);
+  const mixes = listeningMixes(summary, today, id);
+  const mixButton = (key: string) => { const m = mixes.find(x => x.key === key); return m && <button type="button" className="mx-ib" aria-label={`${m.title} 플레이리스트로 만들기`} title="플레이리스트로 만들기" onClick={() => setMix(m)}><ListPlus size={16} aria-hidden="true"/></button>; };
   const forgotten = summary.forgotten.map(([i, plays, peak, last]) => ({ track: summary.tracks[i], plays, peak, last }));
 
   return <div className="lx">
@@ -142,7 +143,7 @@ export default function MusicListening() {
         <div className="t"><strong>{name}</strong><span className="lx-bar"><i style={{ width: `${hours / maxArtist * 100}%` }}/></span></div>
         <span className="n">{hours}<small>시간</small></span></li>)}</ol>
     </section>
-    <section className="lx-glass lx-c4"><div className="lx-h"><h3>많이 들은 노래</h3><small>30초 넘게 들은 횟수</small></div>
+    <section className="lx-glass lx-c4"><div className="lx-h"><h3>많이 들은 노래</h3><div className="mx-hr"><small>30초 넘게 들은 횟수</small>{mixButton(id === 'all' ? 'all' : 'year')}</div></div>
       <ol className="lx-list">{year.topTracks.slice(0, 5).map(([i, plays], rank) => { const t = summary.tracks[i]; return <li key={i}>
         <span className="lx-rank">{rank + 1}</span><Cover track={t}/>
         <a className="t" href={trackUrl(t)} target="_blank" rel="noreferrer"><strong>{t[0]}</strong><small>{t[1]}</small></a>
@@ -165,25 +166,36 @@ export default function MusicListening() {
     </section>
 
     <h2 className="lx-sec"><b>3</b>추억 소환</h2>
-    <section className="lx-glass lx-c5"><div className="lx-h"><h3>N년 전 오늘</h3><small>{Number(today.slice(5, 7))}월 {Number(today.slice(8))}일</small></div>
+    <section className="lx-glass lx-c5"><div className="lx-h"><h3>N년 전 오늘</h3><div className="mx-hr"><small>{Number(today.slice(5, 7))}월 {Number(today.slice(8))}일</small>{mixButton('around')}</div></div>
       {memories.length ? <div className="lx-otd">{memories.map(([y, i]) => { const t = summary.tracks[i]; return <a key={y} href={trackUrl(t)} target="_blank" rel="noreferrer">
         <Cover track={t}/><div className="t"><b>{thisYear - y}년 전 · {y}</b><strong>{t[0]}</strong><small>{t[1]}</small></div><span className="lx-play"><Play size={14} fill="currentColor" aria-hidden="true"/></span></a>; })}</div>
         : <p className="lx-quiet">예전 오늘은 들은 노래가 없어요. 내일 다시 와 보세요.</p>}
     </section>
-    <section className="lx-glass lx-c7"><div className="lx-h"><h3>잊고 지낸 노래</h3><small>자주 들었지만 1년 넘게 안 들은 곡</small></div>
+    <section className="lx-glass lx-c7"><div className="lx-h"><h3>잊고 지낸 노래</h3><div className="mx-hr"><small>자주 들었지만 1년 넘게 안 들은 곡</small>{mixButton('forgotten')}</div></div>
       {forgotten.length ? <>
         <div className="lx-rail">{forgotten.map(({ track, plays, peak }) => <a key={track[0] + track[1]} href={trackUrl(track)} target="_blank" rel="noreferrer">
           <Cover track={track}/><strong>{cleanTitle(track[0])}</strong><small>{track[1]}<br/>{peak}년 · {plays}회 재생</small></a>)}</div>
-        <div className="lx-railfoot"><small>마지막으로 들은 지 1년이 넘은 {forgotten.length}곡</small>
-          <button type="button" className="lx-pill" onClick={() => setPlaylist(forgotten.map(({ track }) => ({ path: '', title: track[0], artist: track[1], album: '', seconds: 0 })))}><i/>플레이리스트로 만들기</button></div>
+        <div className="lx-railfoot"><small>마지막으로 들은 지 1년이 넘은 {forgotten.length}곡</small></div>
       </> : <p className="lx-quiet">아직 잊힌 노래가 없어요.</p>}
     </section>
+
+    {mixes.length > 0 && <>
+      <h2 className="lx-sec"><b>4</b>플레이리스트로 만들기</h2>
+      <section className="lx-glass"><div className="lx-h"><h3>결산으로 바로 만드는 플레이리스트</h3><small>기록에 곡 정보가 있어 검색 없이 바로 담겨요</small></div>
+        <div className="mx-grid">{mixes.map(m => <article key={m.key} className="mx-card">
+          <div className="mx-stack" aria-hidden="true">{[m.tracks[1], m.tracks[2], m.tracks[0]].map((t, n) => t && <img key={n} src={`/api/music/history/cover?track=${summary.tracks[t.index][2]}`} alt="" loading="lazy" referrerPolicy="no-referrer"/>)}</div>
+          <div className="mx-meta"><b>{m.kicker}</b><strong>{m.title}</strong><small>{m.sub}</small></div>
+          <button type="button" className="mx-go" onClick={() => setMix(m)}><i/>Spotify에 만들기</button>
+        </article>)}</div>
+        <p className="mx-note"><i/>Spotify 계정의 내 라이브러리에 비공개 플레이리스트로 만들어요. 한 번에 25곡까지 담을 수 있어요.</p>
+      </section>
+    </>}
 
     <footer className="lx-foot">
       <p>{summary.first.slice(0, 4)}년 {Number(summary.first.slice(5, 7))}월부터 {summary.last.slice(0, 4)}년 {Number(summary.last.slice(5, 7))}월 {Number(summary.last.slice(8))}일까지 스포티파이 재생 기록 기준 · 총 {number.format(Math.round(summary.all.hours))}시간, {number.format(summary.all.uniqueTracks)}곡. 30초 미만 재생은 횟수에서 뺐어요.</p>
       <div>{uploadButton('새 기록 올리기', RefreshCw)}<button type="button" className="lx-pill quiet" onClick={() => void remove()}><Trash2 size={15} aria-hidden="true"/>지우기</button></div>
       {message && <p className="lx-error" role="alert">{message}</p>}
     </footer>
-    {playlist && <SpotifyPlaylistCopy title="잊고 지낸 노래" tracks={playlist} onClose={() => setPlaylist(null)}/>}
+    {mix && <MusicMixPlaylist key={mix.key} mix={mix} summary={summary} onClose={() => setMix(null)}/>}
   </div>;
 }

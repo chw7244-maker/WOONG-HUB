@@ -8,6 +8,7 @@ import { hobbyCards, type HobbyView } from '@/lib/hobby-library';
 import type { Entry } from '@/lib/store';
 import { isReadingType, isScreenType } from '@/lib/watch';
 import { KmasCredit, NaverCoverCredit, TmdbCredit } from './watch-hub';
+import { shrinkSavedCover } from '@/lib/cover-shrink';
 
 export const hobbyPages = {
   hobbies: { id: 'hobbies', label: '전체', icon: LayoutGrid },
@@ -87,7 +88,8 @@ function HobbyCoverCard({ card, favorite, onFavorite, onOpen }: {
   const contents = <>
     <span className="hobby-cover-art" data-kind={entry.kind} aria-hidden="true">
       <Icon size={38} strokeWidth={1.4}/>
-      {image && image !== failedImage && <img src={image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailedImage(image)}/>}
+      {image && image !== failedImage && <img src={image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
+        onLoad={event => shrinkSavedCover(event.currentTarget, image)} onError={() => setFailedImage(image)}/>}
     </span>
     <span className="hobby-cover-copy"><small>{card.source}</small><strong>{entry.kind === 'games' ? gameDisplayTitle(entry.title) : entry.title}</strong>{card.status && <span>{card.status}</span>}</span>
   </>;

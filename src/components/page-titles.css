@@ -33,6 +33,12 @@
   .app-shell .main-content .news-hub { position: relative; padding-top: 0; }
   .app-shell .main-content .news-hub > .news-page-heading { position: absolute; top: 1px; right: 0; z-index: 2; margin: 0; }
   .app-shell .main-content .news-hub > .news-page-heading + .news-editorial-layout .news-controls { padding-right: 104px; }
+}
+@media (min-width: 801px) {
+  /* 브리핑 카드가 오른쪽 칸에 있으면 버튼을 왼쪽 칸 끝에 둬서 겹치지 않게 함 */
+  .app-shell .main-content .news-hub:has(> .news-editorial-layout > .briefing-panel) > .news-page-heading { right: calc(clamp(270px, 28%, 320px) + clamp(22px, 3vw, 38px)); }
+}
+@media (min-width: 761px) {
   .app-shell .main-content .news-page-heading .news-heading-actions { gap: 8px; }
   .app-shell .main-content .news-page-heading .news-heading-actions .button { width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; }
   .app-shell .main-content .news-page-heading .news-heading-actions .button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

@@ -12,6 +12,7 @@ import { existingWebtoon, naverWebtoonTitleId, webtoonMatchKey, type WebtoonCand
 import Dialog from './dialog';
 import { WebtoonCandidateImage } from './webtoon-covers';
 import WebtoonLibrary from './webtoon-library';
+import { shrinkSavedCover } from '@/lib/cover-shrink';
 
 const icons = { movie: Clapperboard, tv: Tv, webtoon: BookOpen, novel: Feather, book: BookMarked };
 const types = watchTypeOrder;
@@ -71,7 +72,7 @@ function Cover({ type, title, image, onError, placeholder }: { type: WatchType; 
   return <span className={`watch-cover watch-cover-${type}${showing && !loaded ? ' is-loading' : ''}`} aria-hidden="true">
     {showing
       ? <img ref={element => { if (element?.complete && element.naturalWidth) setLoaded(true); }} src={retry ? `${image}&retry=1` : image} alt=""
-        loading="lazy" referrerPolicy="no-referrer" onLoad={() => setLoaded(true)} onError={() => { setFailed(true); onError?.(); }}/>
+        loading="lazy" decoding="async" referrerPolicy="no-referrer" onLoad={event => { setLoaded(true); shrinkSavedCover(event.currentTarget, event.currentTarget.getAttribute('src') ?? ''); }} onError={() => { setFailed(true); onError?.(); }}/>
       : placeholder ?? <span className="watch-cover-placeholder"><Icon strokeWidth={1.25}/>{title && <strong>{title}</strong>}</span>}
   </span>;
 }

@@ -1,0 +1,21 @@
+/* Page titles are left out of sight on every tab (2026-12-08): the side and bottom navigation already say where you are.
+   The headings stay in the page for screen readers, so they are clipped rather than removed. */
+.app-shell .main-content :is(
+  .page-heading.section-heading h1,
+  .page-heading.section-heading > div > p,
+  .work-heading h1,
+  .today-date h1,
+  .watch-heading > h1,
+  .watch-heading > p,
+  .webtoon-library-heading > h1
+) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* With the title gone, a heading row only carries its + / ⋯ buttons: keep them on the right and the row short. */
+.app-shell .main-content .page-heading.section-heading { justify-content: flex-end; min-height: 0; margin-top: 0; margin-bottom: 12px; }

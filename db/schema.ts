@@ -122,3 +122,10 @@ export const footballSnapshots = sqliteTable('football_snapshots', {
   checkedAt: text('checked_at').notNull(),
   items: text('items').notNull(),
 });
+
+/** Summary of the owner's Spotify extended streaming history for the music tab's 결산 view. The raw export is never stored. */
+export const listeningSummaries = sqliteTable('listening_summaries', {
+  userId: text('user_id').primaryKey(),
+  summary: text('summary').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});

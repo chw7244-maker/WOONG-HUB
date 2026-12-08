@@ -863,17 +863,21 @@
   .webtoon-library-heading { grid-template-areas: 'back back' 'title actions' 'search search'; }
   .webtoon-library-actions .webtoon-library-find-cover, .webtoon-library-controls .library-tools { display: none; }
   .work-more { display: block; }
+  /* Like the other hobby tabs: a round + just left of ⋯ instead of a button floating over the list. */
   .webtoon-library-actions .webtoon-library-add {
-    position: fixed;
-    z-index: 40;
-    right: 18px;
-    bottom: calc(96px + env(safe-area-inset-bottom));
-    min-height: 52px;
-    padding-inline: 20px;
-    border-radius: 999px;
-    font-size: 15px;
-    box-shadow: 0 16px 30px -12px rgb(31 58 51 / 80%);
+    order: -1;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    min-width: 0;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+    border-radius: 50%;
+    box-shadow: 0 6px 16px rgb(31 58 51 / 35%), inset 0 1px 0 #ffffff40;
   }
+  .webtoon-library-actions .webtoon-library-add svg { width: 20px; height: 20px; }
+  .webtoon-library-actions .webtoon-library-add-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .webtoon-library-controls { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'status status' 'count rating'; }
   .work-stats { display: flex; gap: 8px; margin: 2px -16px 12px; padding: 2px 16px 4px; overflow-x: auto; scroll-padding-inline: 16px; scroll-snap-type: x mandatory; scrollbar-width: none; }
   .work-stats::-webkit-scrollbar { display: none; }

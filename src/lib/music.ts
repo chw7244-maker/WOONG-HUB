@@ -31,7 +31,8 @@ export function validateMusic(input:unknown):MusicDetails{
 }
 export function musicStats(entries:Entry[]){const albums=entries.filter(e=>e.kind==='music'&&e.music?.type!=='playlist'),rated=albums.filter(e=>e.music?.rating!=null);return {count:albums.length,collection:albums.filter(e=>e.status==='컬렉션').length,wishlist:albums.filter(e=>e.status==='위시리스트').length,rated:rated.length,average: rated.length?Math.round(rated.reduce((sum,e)=>sum+(e.music?.rating??0),0)/rated.length*10)/10:null};}
 /** The cover to show for an album or playlist: Spotify, then MusicBrainz, then the thumbnail saved from the PC music folder. */
-export function musicCoverUrl(music?:MusicDetails){return music?.spotify?.coverUrl||music?.catalog?.coverUrl||(music?.localCover?`/api/music/local/cover?id=${music.localCover}`:'');}
+/** Spotify's CDN is fast, so its covers load directly. Cover Art Archive pictures come through /api/music/cover, which keeps them in private storage. */
+export function musicCoverUrl(music?:MusicDetails){return music?.spotify?.coverUrl||(music?.catalog?.coverUrl?`/api/music/cover?id=${music.catalog.id}`:'')||(music?.localCover?`/api/music/local/cover?id=${music.localCover}`:'');}
 /** "앨범 14장 · 플레이리스트 3개 · 이번 달 감상 9번" for the music page heading. */
 export function musicSummary(entries:Entry[],today:string){
   const music=entries.filter(e=>e.kind==='music'),albums=music.filter(e=>e.music?.type!=='playlist').length,playlists=music.length-albums,month=today.slice(0,7);

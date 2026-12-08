@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from 'react';
 import { Download, Share2 } from 'lucide-react';
+import { fullCoverUrl } from '@/lib/cover-shrink';
 import { splitTitleTags, watchCoverUrl, watchStatusLabels, watchTypes, type WatchEntry } from '@/lib/watch';
 import Dialog from './dialog';
 
@@ -55,7 +56,7 @@ async function drawCard(entry: WatchEntry) {
   background.addColorStop(1, '#1d3a33');
   context.fillStyle = background;
   context.fillRect(0, 0, 1080, 1350);
-  const image = await loadImage(watchCoverUrl(entry.watch, entry));
+  const image = await loadImage(fullCoverUrl(watchCoverUrl(entry.watch, entry)));
   if (image) {
     try {
       const scale = Math.max(1080 / image.naturalWidth, 860 / image.naturalHeight);

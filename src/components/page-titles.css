@@ -1,7 +1,7 @@
 /* Page titles are left out of sight on every tab (2026-12-08): the side and bottom navigation already say where you are.
    The headings stay in the page for screen readers, so they are clipped rather than removed.
    The works tab keeps the title and guide text inside its dark search card. On a type page (웹툰, 도서…) the big type name goes,
-   and the ‹ 작품 보관함 link takes its place on the search row. */
+   and the ‹ 작품 전체 link takes its place on the search row. */
 .app-shell .main-content :is(
   .page-heading.section-heading h1,
   .page-heading.section-heading > div > p,

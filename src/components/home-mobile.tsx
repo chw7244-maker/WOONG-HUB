@@ -96,7 +96,7 @@ export function MobileWork({ entries, onEdit, onDelete, onSave, onStatus }: Work
   const work = entries.filter(isWatchEntry).filter(entry => entry.watch.status === 'planned')
     .sort((a, b) => Date.parse(b.watch.updatedAt) - Date.parse(a.watch.updatedAt))[0];
   if (!work) return <section className="home-card mobile-work" aria-label="작품">
-    <span className="mobile-work-copy"><small>작품</small><strong>예정된 작품이 없어요</strong><Link href="/watch/" className="home-card-link">작품 보관함<ChevronRight size={14} aria-hidden="true"/></Link></span>
+    <span className="mobile-work-copy"><small>작품</small><strong>예정된 작품이 없어요</strong><Link href="/watch/" className="home-card-link">전체 보기<ChevronRight size={14} aria-hidden="true"/></Link></span>
   </section>;
   return <section className="home-card mobile-work" aria-label="작품">
     <button type="button" className="mobile-work-open" aria-haspopup="dialog" onClick={() => setOpen(true)} aria-label={`${work.title} 자세히 보기`}>
@@ -105,7 +105,7 @@ export function MobileWork({ entries, onEdit, onDelete, onSave, onStatus }: Work
     <span className="mobile-work-copy">
       <small>{watchStatusLabels(work.watch.type).planned} · {watchTypes[work.watch.type]}</small>
       <button type="button" className="mobile-work-title" aria-haspopup="dialog" onClick={() => setOpen(true)}>{work.title}</button>
-      <Link href="/watch/" className="home-card-link">작품 보관함<ChevronRight size={14} aria-hidden="true"/></Link>
+      <Link href="/watch/" className="home-card-link">전체 보기<ChevronRight size={14} aria-hidden="true"/></Link>
     </span>
     {open && <WatchDetails entry={work} onClose={() => setOpen(false)} onStatus={onStatus} onSave={onSave}
       onEdit={entry => { setOpen(false); onEdit(entry); }} onDelete={entry => { setOpen(false); onDelete(entry); }}/>}

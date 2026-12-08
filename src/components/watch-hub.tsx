@@ -14,7 +14,7 @@ import { WebtoonCandidateImage } from './webtoon-covers';
 import WebtoonLibrary from './webtoon-library';
 
 const icons = { movie: Clapperboard, tv: Tv, webtoon: BookOpen, novel: Feather, book: BookMarked };
-const types = Object.keys(watchTypes) as WatchType[];
+const types = watchTypeOrder;
 const statuses = Object.keys(watchStatuses) as WatchStatus[];
 const tmdbTitle = (type: 'movie' | 'tv', item: WatchCatalogItem) => `https://www.themoviedb.org/${type}/${item.id}?language=ko-KR`;
 type ChangeStatus = (entry: WatchEntry, status: WatchStatus) => void;
@@ -180,7 +180,7 @@ export function WatchDetails({ entry, onClose, onEdit, onDelete, onSave, onStatu
 /** A shelf for nearly empty lists: works planned in the other kinds, each opening its own list. */
 function OtherPlanned({ items, onNavigate }: { items: WatchEntry[]; onNavigate: (type: WatchType) => void }) {
   return <section className="work-other-planned" aria-labelledby="work-other-planned-title">
-    <h2 id="work-other-planned-title">다른 보관함의 볼 예정</h2>
+    <h2 id="work-other-planned-title">다른 종류의 볼 예정</h2>
     <ul>{items.map(entry => <li key={entry.id}>
       <WatchTypeLink type={entry.watch.type} onNavigate={onNavigate} label={`${entry.title}, ${watchTypes[entry.watch.type]} 보관함 열기`}>
         <WatchCover entry={entry}/>
@@ -199,7 +199,7 @@ export function HomeWatch({ entries, onEdit }: { entries: Entry[]; onEdit: (entr
     <span className="hub-continuation-icon" aria-hidden="true"><Icon size={17}/></span>
     <div className="hub-continuation-copy">
       <small>{recent ? `${watchTypes[recent.watch.type]} · ${watchStatusLabels(recent.watch.type)[recent.watch.status]}` : watchTypeOrder.map(type => watchTypes[type]).join(' · ')}</small>
-      {recent ? <button type="button" onClick={() => onEdit(recent)}>{recent.title}</button> : <Link href="/watch/">작품 보관함 열기</Link>}
+      {recent ? <button type="button" onClick={() => onEdit(recent)}>{recent.title}</button> : <Link href="/watch/">작품 전체 보기</Link>}
     </div>
     {href && <a className="icon-button" href={href} target="_blank" rel="noreferrer" aria-label={`${recent.title} 작품 링크 열기`}><ArrowUpRight size={16}/></a>}
   </div>;
@@ -245,11 +245,11 @@ export default function WatchHub({ entries, type, onTypeChange, onAdd, onEdit, o
 
   return <div className="watch-hub watch-hub-overview">
     <header className="watch-heading">
-      <p>취미 / 작품 보관함</p>
-      <h1>작품 보관함</h1>
+      <p>취미 / 작품</p>
+      <h1>작품</h1>
       <p className="watch-overview-intro">종류별로 둘러보고, 찾는 제목은 바로 검색해 보세요.</p>
       <div className="watch-heading-actions">
-        <button type="button" className="button primary watch-add" aria-haspopup="dialog" onClick={() => onAdd('movie')}><Plus size={16} aria-hidden="true"/>작품 추가</button>
+        <button type="button" className="button primary watch-add" aria-haspopup="dialog" onClick={() => onAdd('webtoon')}><Plus size={16} aria-hidden="true"/>작품 추가</button>
       </div>
       <label className="watch-library-search"><Search size={16} aria-hidden="true"/><input type="search" aria-label="내 작품 검색" placeholder="내 작품 검색" value={query} onChange={event => setQuery(event.target.value)}/></label>
       <nav className="watch-overview-types" aria-label="작품 종류">
@@ -269,7 +269,7 @@ export default function WatchHub({ entries, type, onTypeChange, onAdd, onEdit, o
   </div>;
 }
 
-export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose, onSave, homeAdd = false, popupStyle = false }: {
+export function WatchEntryModal({ entry, entries, defaultType = 'webtoon', onClose, onSave, homeAdd = false, popupStyle = false }: {
   entry?: Entry; entries: Entry[]; defaultType?: WatchType; homeAdd?: boolean; popupStyle?: boolean; onClose: () => void; onSave: (entry: Entry) => boolean;
 }) {
   const old = entry?.watch;
@@ -529,7 +529,7 @@ export function WatchEntryModal({ entry, entries, defaultType = 'movie', onClose
   const typePicker = (<fieldset className="watch-editor-group">
         <legend>{homeAdd || entry ? '작품 종류' : '어떤 작품을 추가할까요?'}</legend>
         <div className="watch-segments">
-          {(homeAdd ? (['movie','tv','webtoon','book','novel'] as const) : types).map(value => <button key={value} type="button" aria-pressed={type === value} onClick={() => {
+          {types.map(value => <button key={value} type="button" aria-pressed={type === value} onClick={() => {
             if (type === value) return;
             if (isScreenType(type) && catalog && url === tmdbTitle(type, catalog)) setUrl('');
             if (homeAdd) {

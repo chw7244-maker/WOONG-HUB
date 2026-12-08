@@ -137,7 +137,7 @@ export default function WebtoonLibrary({ type = 'webtoon', entries, cover, onBac
   return <section className={`webtoon-library work-library-${type}`} aria-labelledby="webtoon-library-title">
     <header className="webtoon-library-heading">
       <button type="button" className="webtoon-library-back" onClick={onBack}>
-        <ChevronLeft size={15} aria-hidden="true"/>작품 보관함
+        <ChevronLeft size={15} aria-hidden="true"/>작품 전체
       </button>
       <h1 id="webtoon-library-title">{label}</h1>
       <label className="watch-library-search">
@@ -163,7 +163,7 @@ export default function WebtoonLibrary({ type = 'webtoon', entries, cover, onBac
         <button type="button" className="webtoon-library-add" aria-haspopup="dialog" onClick={event => {
           event.currentTarget.focus({ preventScroll: true });
           onAdd();
-        }}><Plus size={16} aria-hidden="true"/>작품 추가</button>
+        }}><Plus size={16} aria-hidden="true"/><span className="webtoon-library-add-label">작품 추가</span></button>
       </div>
     </header>
 

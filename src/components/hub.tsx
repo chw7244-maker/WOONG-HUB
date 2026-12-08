@@ -46,7 +46,7 @@ const details: Record<string,{title:string;description:string;kind?:Kind}> = {
   spotify:{title:'Spotify 음악',description:'지금 듣는 음악부터 나의 플레이리스트까지.'},
   local:{title:'내 음원 라이브러리',description:'PC 음악 폴더의 곡 정보와 표지로 앨범 표지 벽을 만들어요.'},
   music:{title:'음악',description:'앨범, 플레이리스트와 감상 기록',kind:'music'},
-  watch:{title:'작품 보관함',description:'영화 · 드라마 · 웹툰 · 웹소설 · 도서'},
+  watch:{title:'작품',description:'웹툰 · 웹소설 · 도서 · 영화 · 드라마'},
   football:{title:'축구',description:'맨시티 경기 일정과 프리미어리그 순위표'},
   calendar:{title:'캘린더',description:'노션과 구글 일정, 나의 약속을 한곳에서.',kind:'event'},
   library:{title:'기록',description:'메모, 할 일과 북마크',kind:'note'},

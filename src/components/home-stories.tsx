@@ -46,7 +46,7 @@ export function HomeWorks({ entries, onAdd, onEdit, onDelete, onSave, onStatus }
     <div className="today-heading">
       <h2 id="today-works-title">작품</h2>
       <div className="today-heading-actions">
-        <Link href="/watch/" className="today-link">목록 보기 <ChevronRight size={13} aria-hidden="true"/></Link>
+        <Link href="/watch/" className="today-link">전체 보기 <ChevronRight size={13} aria-hidden="true"/></Link>
         <button className="today-button" type="button" onClick={event => { event.currentTarget.focus({preventScroll:true}); onAdd(); }} aria-haspopup="dialog">
           <Plus size={14} aria-hidden="true"/>추가
         </button>

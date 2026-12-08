@@ -29,7 +29,13 @@
 /* PC: the first card of every tab starts on the sidebar's top line, like 홈 and 일정. */
 @media (min-width: 761px) {
   .app-shell .hub-workspace .main-content { padding-top: 0; }
-  .app-shell .main-content .news-hub { padding-top: 0; }
+  /* 뉴스: 관심 설정 · 새 기사 확인 become round icon buttons at the right end of the 관심 뉴스 · 전체 최신 · 스크랩 row. */
+  .app-shell .main-content .news-hub { position: relative; padding-top: 0; }
+  .app-shell .main-content .news-hub > .news-page-heading { position: absolute; top: 1px; right: 0; z-index: 2; margin: 0; }
+  .app-shell .main-content .news-hub > .news-page-heading + .news-editorial-layout .news-controls { padding-right: 104px; }
+  .app-shell .main-content .news-page-heading .news-heading-actions { gap: 8px; }
+  .app-shell .main-content .news-page-heading .news-heading-actions .button { width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; }
+  .app-shell .main-content .news-page-heading .news-heading-actions .button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .app-shell .main-content .work-heading { padding-top: 0; }
   /* 오디오 · 게임: the + / ⋯ buttons sit at the right end of the first bar instead of on a row of their own. */
   .app-shell .main-content :is(.audio-hub, .games-hub) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; }

@@ -91,11 +91,12 @@
 .news-line.article-read .news-line-unread { background: none; box-shadow: none; }
 .news-line-category { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; color: var(--muted); font-size: 12px; font-weight: 700; white-space: nowrap; }
 .news-line-category i, .news-line-meta i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--news-color, var(--muted)); }
-.news-line-title { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--text); }
+/* The topic chip has a column of its own, so it lines up from row to row whatever the title's length. */
+.news-line-title { display: grid; grid-template-columns: minmax(0, 1fr) 132px; align-items: center; gap: 10px; min-width: 0; color: var(--text); }
 .news-line-title strong { overflow: hidden; font-size: 14.5px; font-weight: 650; letter-spacing: -.2px; text-overflow: ellipsis; white-space: nowrap; }
 .news-line-title:hover strong { color: var(--accent); }
 .news-line.article-read .news-line-title strong { color: var(--muted); font-weight: 450; }
-.news-line-title em { flex: none; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--news-accent) 12%, transparent); color: var(--news-accent); font-size: 11px; font-style: normal; font-weight: 700; }
+.news-line-title em { justify-self: start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--news-accent) 12%, transparent); color: var(--news-accent); font-size: 11px; font-style: normal; font-weight: 700; }
 .news-line-meta { display: none; }
 .news-line-source { display: flex; align-items: center; gap: 4px; min-width: 0; overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .news-line-time { color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; text-align: end; white-space: nowrap; }
@@ -141,7 +142,7 @@
     gap: 2px 10px; min-height: 64px; padding: 8px 2px 8px 10px;
   }
   .news-line-unread { grid-area: dot; align-self: start; margin-top: 9px; }
-  .news-line-title { grid-area: title; }
+  .news-line-title { grid-area: title; grid-template-columns: minmax(0, 1fr); }
   .news-line-title em, .news-line-category, .news-line-source, .news-line-time { display: none; }
   .news-line-meta { grid-area: meta; display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; color: var(--muted); font-size: 12px; white-space: nowrap; }
   .news-line-meta b { color: var(--news-accent); font-weight: 700; }

@@ -230,3 +230,53 @@ export async function summaryFromFiles(files: File[]): Promise<ListeningSummary>
   }
   return summarize(plays);
 }
+
+/** Spotify adds at most this many songs per playlist in one go (same cap as worker/spotify-data.mjs). */
+export const mixTrackLimit = 25;
+export type MixTrack = { index: number; note: string };
+export type ListeningMix = { key: string; kicker: string; title: string; name: string; sub: string; about: string; tracks: MixTrack[] };
+
+const monthDay = (d: Date) => `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일`;
+const withId = (summary: ListeningSummary, tracks: MixTrack[]) => tracks.filter(t => summary.tracks[t.index]?.[2]).slice(0, mixTrackLimit);
+
+/**
+ * Ready-made playlists from the summary: songs around this date in past years, a year's top songs,
+ * all-time top songs and forgotten songs. Only songs with a Spotify track id are kept, so they can be added without searching.
+ */
+export function listeningMixes(summary: ListeningSummary, today: string, yearId: string): ListeningMix[] {
+  const thisYear = Number(today.slice(0, 4));
+  const center = Date.UTC(2000, Number(today.slice(5, 7)) - 1, Number(today.slice(8, 10)));
+  const near: (MixTrack & { gap: number; year: number })[] = [];
+  const seen = new Set<number>();
+  for (let offset = -7; offset <= 7; offset++) {
+    const day = new Date(center + offset * 864e5);
+    const key = `${String(day.getUTCMonth() + 1).padStart(2, '0')}-${String(day.getUTCDate()).padStart(2, '0')}`;
+    for (const [year, index] of summary.days[key] ?? []) {
+      if (year >= thisYear || seen.has(index)) continue;
+      seen.add(index);
+      near.push({ index, gap: Math.abs(offset), year, note: `${year} · ${monthDay(day)}` });
+    }
+  }
+  near.sort((a, b) => a.gap - b.gap || b.year - a.year);
+  const aroundTracks = withId(summary, near);
+  const years = near.map(t => t.year);
+  const start = new Date(center - 7 * 864e5), end = new Date(center + 7 * 864e5);
+  const from = monthDay(start), to = start.getUTCMonth() === end.getUTCMonth() ? `${end.getUTCDate()}일` : monthDay(end);
+  const month = Number(today.slice(5, 7));
+  const yearKey = yearId === 'all' ? Object.keys(summary.years).at(-1)! : yearId;
+  const year = summary.years[yearKey];
+  const tops = (list: [number, number][]) => withId(summary, list.map(([index, plays]) => ({ index, note: `${plays}회` })));
+  const mixes: ListeningMix[] = [
+    { key: 'around', kicker: '이맘때', title: `${month}월 이맘때 듣던 노래`, name: `${month}월 이맘때`,
+      sub: years.length ? `${Math.min(...years)}–${Math.max(...years)}년 ${from}–${to} · ${aroundTracks.length}곡` : '',
+      about: `지난해들의 ${from}부터 ${to}까지, 하루 가장 많이 들은 노래를 모았어요.`, tracks: aroundTracks },
+    { key: 'year', kicker: `${yearKey}년`, title: `${yearKey} 많이 들은 노래`, name: `${yearKey} 많이 들은 노래`,
+      sub: `${yearKey}년에 가장 많이 들은 ${year?.topTracks.length ?? 0}곡`, about: `${yearKey}년에 30초 넘게 들은 횟수가 많은 순서예요.`, tracks: year ? tops(year.topTracks) : [] },
+    { key: 'all', kicker: '전체 기간', title: `${summary.first.slice(0, 4)}–${summary.last.slice(0, 4)} 가장 많이 들은 노래`, name: '가장 많이 들은 노래',
+      sub: `전체 기록에서 ${summary.all.topTracks.length}곡`, about: '전체 기록에서 30초 넘게 들은 횟수가 많은 순서예요.', tracks: tops(summary.all.topTracks) },
+    { key: 'forgotten', kicker: '다시 듣기', title: '잊고 지낸 노래', name: '잊고 지낸 노래',
+      sub: `1년 넘게 안 들은 ${summary.forgotten.length}곡`, about: '자주 들었지만 마지막으로 들은 지 1년이 넘은 노래예요.',
+      tracks: withId(summary, summary.forgotten.map(([index, plays, peak]) => ({ index, note: `${peak}년 · ${plays}회` }))) },
+  ];
+  return mixes.filter(mix => mix.tracks.length);
+}

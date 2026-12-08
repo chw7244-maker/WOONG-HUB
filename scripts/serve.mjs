@@ -3,10 +3,12 @@ import {readFile,stat,mkdir} from 'node:fs/promises';
 import path from 'node:path';
 import {createLocalDatabase,applyLocalMigrations} from './local-db.mjs';
 import {handleApi} from '../worker/api.mjs';
+import {createLocalBucket} from './local-bucket.mjs';
 const root=path.resolve('out');
 await mkdir('.sites-runtime',{recursive:true});
 const DB=createLocalDatabase('.sites-runtime/local.sqlite');
 await applyLocalMigrations(DB);
+const WEBTOON_COVERS=process.env.LOCAL_COVERS==='1'?createLocalBucket():undefined;
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png','.jpg':'image/jpeg','.ico':'image/x-icon','.woff2':'font/woff2','.txt':'text/plain; charset=utf-8'};
 const loopback=new Set(['127.0.0.1','::1','::ffff:127.0.0.1']);
 const server=http.createServer(async(req,res)=>{
@@ -22,7 +24,7 @@ const server=http.createServer(async(req,res)=>{
       const chunks=[];let length=0;
       for await(const chunk of req){length+=chunk.length;if(length>16*1024*1024){res.writeHead(413);res.end();return;}chunks.push(chunk);}
       const request=new Request(url,{method:req.method,headers,...(!['GET','HEAD'].includes(req.method)?{body:Buffer.concat(chunks)}:{})});
-      const result=await handleApi(request,{DB,NEWS_BRIEFING_CSV:process.env.NEWS_BRIEFING_CSV},{waitUntil:promise=>{promise.catch(()=>{});}});// Bytes as they are: images (covers, crests) must not go through a text decode.
+      const result=await handleApi(request,{DB,WEBTOON_COVERS,NEWS_BRIEFING_CSV:process.env.NEWS_BRIEFING_CSV},{waitUntil:promise=>{promise.catch(()=>{});}});// Bytes as they are: images (covers, crests) must not go through a text decode.
       let body=Buffer.from(await result.arrayBuffer());
       if(url.pathname==='/api/hub'){const value=JSON.parse(body.toString('utf8'));value.localPreview=true;body=Buffer.from(JSON.stringify(value));}
       res.writeHead(result.status,Object.fromEntries(result.headers));res.end(body);return;

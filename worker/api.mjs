@@ -20,6 +20,7 @@ import { hasNewDuplicateBook } from '../src/lib/watch.ts';
 import { archiveNewReadingCovers, handleReadingCover } from './reading-cover.mjs';
 import { handleWebtoonSearch } from './webtoon.mjs';
 import { archiveNewWebtoonCovers, handleWebtoonCover } from './webtoon-cover.mjs';
+import { handleMusicCover } from './music-cover.mjs';
 import { handleWeather, weatherForecast } from './weather.mjs';
 import { defaultWeatherCity } from '../src/lib/weather-cities.ts';
 
@@ -78,11 +79,12 @@ export async function handleApi(request, env, ctx, footballCrests) {
   if(path==='/api/watch/books')return handleBookSearch(request,env);
   if(path==='/api/watch/book-cover')return handleBookCoverLookup(request,env);
   if(path==='/api/watch/webtoons')return handleWebtoonSearch(request,env);
-  if(path==='/api/watch/webtoon-cover'||path==='/api/watch/reading-cover'){
+  if(path==='/api/watch/webtoon-cover'||path==='/api/watch/reading-cover'||path==='/api/music/cover'){
     const readEntries=async user=>{
       const document=await readDocument(env.DB,user);
       return document?JSON.parse(document.data).entries:[];
     };
+    if(path==='/api/music/cover')return handleMusicCover(request,env.WEBTOON_COVERS,readEntries);
     return path==='/api/watch/webtoon-cover'
       ? handleWebtoonCover(request,env.WEBTOON_COVERS,readEntries)
       : handleReadingCover(request,env,readEntries);

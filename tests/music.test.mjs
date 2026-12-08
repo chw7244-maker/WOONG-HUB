@@ -83,7 +83,7 @@ test('albums collected from the local library keep their saved cover, and the he
   const local = validateMusic({...emptyMusic(), type: 'album', localCover: id});
   assert.equal(local.localCover, id);
   assert.equal(musicCoverUrl(local), `/api/music/local/cover?id=${id}`);
-  assert.equal(musicCoverUrl({...local, catalog: {coverUrl: 'https://coverartarchive.org/release-group/x/front-250'}}), 'https://coverartarchive.org/release-group/x/front-250');
+  assert.equal(musicCoverUrl({...local, catalog: {id: 'x', coverUrl: 'https://coverartarchive.org/release-group/x/front-250'}}), '/api/music/cover?id=x');
   assert.equal(musicCoverUrl(emptyMusic()), '');
   for (const bad of ['../x', 'A'.repeat(32), 'a'.repeat(31), 5]) assert.throws(() => validateMusic({...emptyMusic(), localCover: bad}), /표지/);
   const entry = (music, kind = 'music') => ({id: crypto.randomUUID(), kind, title: 'x', detail: '', category: '', status: '컬렉션', url: '', date: '', done: false, createdAt: '2026-11-01T00:00:00.000Z', music});

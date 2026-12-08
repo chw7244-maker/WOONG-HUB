@@ -1,6 +1,6 @@
 import { normalizeReadingCoverUrl, readingCoverIdentity } from '../src/lib/reading.ts';
 import { isReadingType } from '../src/lib/watch.ts';
-import { coverHeaders, coverKey, coverResponse, saveImage, storedCover } from './cover-storage.mjs';
+import { coverHeaders, coverKey, coverResponse, saveImage, saveSmallCover, storedCover } from './cover-storage.mjs';
 import { findReadingCover } from './reading.mjs';
 
 function readingSource(entry) {
@@ -24,8 +24,9 @@ export async function handleReadingCover(request, env, readEntries, fetcher = fe
   const fail = status => new Response(null, { status, headers: coverHeaders });
   const user = request.headers.get('oai-authenticated-user-id');
   if (!user || user.length > 200) return fail(401);
-  if (request.method !== 'GET') return fail(405);
+  if (!['GET', 'PUT'].includes(request.method)) return fail(405);
   const params = new URL(request.url).searchParams;
+  const full = params.get('full') === '1';
   const source = normalizeReadingCoverUrl(params.get('src'));
   const id = params.get('id');
   if (!source && (!id || id.length > 200 || params.has('src'))) return fail(400);
@@ -37,7 +38,8 @@ export async function handleReadingCover(request, env, readEntries, fetcher = fe
       const identity = entry && readingCoverIdentity(entry.watch.type, entry.url, entry.watch.isbn);
       if (!identity || (params.has('work') && params.get('work') !== identity)) return fail(404);
       const key = bucket ? await coverKey('reading-work', user, identity) : '';
-      const stored = await storedCover(bucket, key);
+      if (request.method === 'PUT') return await saveSmallCover(request, bucket, key);
+      const stored = await storedCover(bucket, key, full);
       if (stored) return stored;
       const refreshed = await findReadingCover(entry, env, fetcher, request.signal);
       if (!refreshed) return fail(404);
@@ -46,7 +48,8 @@ export async function handleReadingCover(request, env, readEntries, fetcher = fe
       return image ? coverResponse(image.bytes, image.type) : fail(502);
     }
     const key = bucket ? await coverKey('reading', user, source) : '';
-    const stored = await storedCover(bucket, key);
+    if (request.method === 'PUT') return await saveSmallCover(request, bucket, key);
+    const stored = await storedCover(bucket, key, full);
     if (stored) return stored;
     const entry = (await readEntries(user)).find(entry => readingSource(entry) === source);
     if (!entry) return fail(404);

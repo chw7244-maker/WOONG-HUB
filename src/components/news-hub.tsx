@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { Fragment, useEffect, useState, type CSSProperties } from 'react';
-import { ArrowDownToLine, ArrowUpRight, Bookmark, ChevronDown, Globe2, MoreHorizontal, Newspaper, RefreshCw, Search, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpRight, Bookmark, ChevronDown, Globe2, MoreHorizontal, Newspaper, RefreshCw, Search, Settings2, X } from 'lucide-react';
 import { newsCategories, newsCategory, newsKinds, newsSourceHost, newsSourceLabel, newsSourcePreferenceLimit, newsTime, type FeedStatus, type NewsArticle, type NewsPreferences, type NewsSourceMode } from '@/lib/news';
 import type { Entry } from '@/lib/store';
 import { webtoonNewsEvents } from '@/lib/watch';
@@ -174,10 +174,10 @@ export default function NewsHub({ games, documentRevision }: { games: Entry[]; d
     <header className="page-heading section-heading news-page-heading">
       <h1>뉴스</h1>
       <div className="news-heading-actions">
-        <button type="button" className="button secondary news-preferences-trigger" disabled={!response || savingPreferences} onClick={() => response && setEditor(response.preferences)}>
-          <SlidersHorizontal size={16} aria-hidden="true"/><span>관심 설정</span>
+        <button type="button" className="button secondary news-preferences-trigger" title="관심 설정" disabled={!response || savingPreferences} onClick={() => response && setEditor(response.preferences)}>
+          <Settings2 size={16} aria-hidden="true"/><span>관심 설정</span>
         </button>
-        <button type="button" className="button secondary news-refresh" disabled={response?.sync.running} onClick={() => void news.refresh()}>
+        <button type="button" className="button secondary news-refresh" title={response?.sync.running ? '수집 중' : '새 기사 확인'} disabled={response?.sync.running} onClick={() => void news.refresh()}>
           <RefreshCw size={15} aria-hidden="true" className={response?.sync.running ? 'spinning' : ''}/><span>{response?.sync.running ? '수집 중' : '새 기사 확인'}</span>
         </button>
       </div>

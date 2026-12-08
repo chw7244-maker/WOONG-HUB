@@ -1,12 +1,12 @@
 /* Page titles are left out of sight on every tab (2026-12-08): the side and bottom navigation already say where you are.
-   The headings stay in the page for screen readers, so they are clipped rather than removed. */
+   The headings stay in the page for screen readers, so they are clipped rather than removed.
+   The works tab keeps the title and guide text inside its dark search card. On a type page (웹툰, 도서…) the big type name goes,
+   and the ‹ 작품 보관함 link takes its place on the search row. */
 .app-shell .main-content :is(
   .page-heading.section-heading h1,
   .page-heading.section-heading > div > p,
   .work-heading h1,
   .today-date h1,
-  .watch-heading > h1,
-  .watch-heading > p,
   .webtoon-library-heading > h1
 ) {
   position: absolute;
@@ -17,5 +17,29 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-/* With the title gone, a heading row only carries its + / ⋯ buttons: keep them on the right and the row short. */
+.app-shell .main-content .webtoon-library .webtoon-library-heading { grid-template-areas: 'back search actions'; }
+@media (max-width: 760px) {
+  .app-shell .main-content .webtoon-library .webtoon-library-heading { grid-template-areas: 'back actions' 'search search'; }
+}
+/* A heading row with nothing left to show (설정, 기록, 축구, 취미) takes no room. */
+.app-shell .main-content .page-heading.section-heading:not(:has(button, a, details)) { display: none; }
+/* A heading row that still carries + / ⋯ buttons keeps them on the right. */
 .app-shell .main-content .page-heading.section-heading { justify-content: flex-end; min-height: 0; margin-top: 0; margin-bottom: 12px; }
+
+/* PC: the first card of every tab starts on the sidebar's top line, like 홈 and 일정. */
+@media (min-width: 761px) {
+  .app-shell .hub-workspace .main-content { padding-top: 0; }
+  .app-shell .main-content .news-hub { padding-top: 0; }
+  .app-shell .main-content .work-heading { padding-top: 0; }
+  /* 오디오 · 게임: the + / ⋯ buttons sit at the right end of the first bar instead of on a row of their own. */
+  .app-shell .main-content :is(.audio-hub, .games-hub) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; }
+  .app-shell .main-content :is(.audio-hub, .games-hub) > * { grid-column: 1 / -1; min-width: 0; }
+  .app-shell .main-content :is(.audio-hub, .games-hub) > .page-heading.section-heading { grid-column: 2; grid-row: 1; align-self: start; margin: 4px 0 0; }
+  .app-shell .main-content :is(.audio-hub, .games-hub) > .page-heading.section-heading + * { grid-column: 1; grid-row: 1; }
+  /* 음악: the cover flow stays first; the buttons go to the right of the 앨범 · 플레이리스트 · 감상 기록 · 결산 bar. */
+  .app-shell .main-content .music-hub { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; }
+  .app-shell .main-content .music-hub > * { grid-column: 1 / -1; min-width: 0; }
+  .app-shell .main-content .music-hub > .music-hero { grid-row: 1; }
+  .app-shell .main-content .music-hub > .music-view-tabs { grid-column: 1; grid-row: 2; }
+  .app-shell .main-content .music-hub > .page-heading.section-heading { grid-column: 2; grid-row: 2; align-self: start; margin: 4px 0 0; }
+}

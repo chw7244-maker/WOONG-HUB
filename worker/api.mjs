@@ -8,6 +8,7 @@ import { handleXboxHistory } from './xbox.mjs';
 import { handleAlbums } from './music.mjs';
 import { handleMusicLocal } from './music-local.mjs';
 import { handleMusicPlaylist } from './music-playlist.mjs';
+import { handleListeningHistory } from './listening-history.mjs';
 import { handleSpotify } from './spotify.mjs';
 import { handleSpotifyAuth } from './spotify-auth.mjs';
 import { handleSpotifyData } from './spotify-data.mjs';
@@ -92,6 +93,7 @@ export async function handleApi(request, env, ctx, footballCrests) {
   if(path==='/api/games/xbox')return handleXboxHistory(request,env);
   if(path.startsWith('/api/steam/'))return handleSteamAccounts(request,env,ctx);
   if(path==='/api/music/albums')return handleAlbums(request,env,ctx);
+  if(path==='/api/music/history'||path==='/api/music/history/cover')return handleListeningHistory(request,env);
   if(path==='/api/music/local/playlist')return handleMusicPlaylist(request,env);
   if(path==='/api/music/local'||path.startsWith('/api/music/local/'))return handleMusicLocal(request,env);
   if(path==='/api/music/spotify')return handleSpotify(request,env,ctx);

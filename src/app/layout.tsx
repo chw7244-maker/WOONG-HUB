@@ -33,6 +33,8 @@ import '../components/news-list.css';
 import '../components/hobby-refresh.css';
 import '../components/calendar-refresh.css';
 import '../components/home-mobile.css';
+import '../components/music-listening.css';
+import '../components/page-titles.css';
 import { SyncProvider } from '@/components/sync-provider';
 import { SpotifyProvider } from '@/components/spotify-provider';
 import { SpotifyPlaybackProvider } from '@/components/spotify-playback';

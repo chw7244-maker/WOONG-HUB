@@ -7,7 +7,7 @@ import { searchEntries } from '../src/lib/search.ts';
 import { clubFixtures, handleFootball, leagueTable, premierLeagueSeason } from '../worker/football.mjs';
 import { handleWatchSearch } from '../worker/watch.mjs';
 import { handleWeather } from '../worker/weather.mjs';
-import { clubName, fixtureCalendarHref, footballSourceId, saveFixture, savedFixtureEvents, withParticle } from '../src/lib/football.ts';
+import { clubName, competitionName, fixtureCalendarHref, isLeagueMatch, footballSourceId, saveFixture, savedFixtureEvents, withParticle } from '../src/lib/football.ts';
 import { readFootballCache, writeFootballCache } from '../src/lib/football-cache.ts';
 import { dashboardDay, dashboardEvents, nextDashboardEvent } from '../src/lib/home-dashboard.ts';
 import { hobbyCards } from '../src/lib/hobby-library.ts';
@@ -304,6 +304,11 @@ test('축구 팀 이름은 표기가 달라도 한글 이름 하나로 보인다
   assert.equal(clubName('Unknown Town'), 'Unknown Town');
   assert.equal(withParticle('아스널', ['과', '와']), '아스널과');
   assert.equal(withParticle('첼시', ['과', '와']), '첼시와');
+  assert.equal(competitionName('Champions League'), '챔피언스리그');
+  assert.equal(competitionName('EFL Cup'), '리그컵');
+  assert.equal(competitionName('Club Friendly'), 'Club Friendly');
+  assert.equal(isLeagueMatch({ competition: 'Premier League' }), true);
+  assert.equal(isLeagueMatch({ competition: 'FA Cup' }), false);
 });
 
 test('담은 경기 백업과 기기 간 병합은 경기별 추가와 취소를 보존한다', () => {

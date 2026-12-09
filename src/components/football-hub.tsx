@@ -1,11 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowUpRight, CalendarCheck, CalendarPlus, ChevronLeft, ChevronRight, Goal, RefreshCw } from 'lucide-react';
 import { clubFixturesUrl, clubName, competitionName, isLeagueMatch, withParticle, fixtureCalendarHref, footballFreshness, matchup, matchStatusLabel, type Fixture, type FixtureSource, type FootballData, type FootballResult, type FootballSource, type FootballView, type Standing } from '@/lib/football';
 import { footballView, mergeFootballData, readFootballCache, writeFootballCache } from '@/lib/football-cache';
 import { crestTransform } from '@/lib/football-crest';
+import type { RecordLeague, RecordResult } from '@/lib/football-records';
+import { recordLeagues } from '@/lib/football-records';
+import { useRail } from './football-rail';
+import { MatchView, RailArrows, RecentResults, SquadRail, SquadView, useRecentResults, useSquad, useWarmMatches } from './football-records';
 
 const tableUrl = 'https://www.premierleague.com/en/tables/premier-league';
 const leagueSource = 'https://www.openligadb.de/';
@@ -191,7 +195,7 @@ export function HobbyMatch({ now, football }: { now: Date | null; football: Retu
   </Link>;
 }
 
-type Tab = 'overview' | 'schedule';
+type Tab = 'overview' | 'schedule' | 'match' | 'squad';
 type ScheduleFilter = 'all' | 'league' | 'cups';
 const shortDay = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric' });
 const weekday = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', weekday: 'short' });
@@ -284,31 +288,17 @@ function SeasonCard({ table, results, stale }: { table: Standing[]; results: Foo
 }
 
 function UpcomingRail({ matches, total, actions, onAll }: { matches: Fixture[]; total: number; actions: FixtureActions; onAll: () => void }) {
-  const rail = useRef<HTMLUListElement>(null);
-  const [edges, setEdges] = useState({ start: true, end: true });
-  const measure = () => {
-    const list = rail.current;
-    if (list) setEdges({ start: list.scrollLeft <= 2, end: list.scrollLeft + list.clientWidth >= list.scrollWidth - 2 });
-  };
-  useEffect(() => {
-    measure();
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
-  }, [matches.length]);
-  // Arrows move by about one screen of cards; touch and trackpads scroll the rail directly.
-  const move = (direction: number) => rail.current?.scrollBy({ left: direction * Math.max(180, rail.current.clientWidth - 180), behavior: 'smooth' });
+  // Arrows move by about one screen of cards; a mouse can also drag the rail, and touch and trackpads scroll it directly.
+  const { edges, move, railProps } = useRail<HTMLUListElement>(matches.length);
   return <section className="football-rail-section" aria-labelledby="football-rail-title">
     <div className="football-head">
       <h2 id="football-rail-title">다가오는 경기 <span className="football-count">{total}</span></h2>
       <div className="football-rail-tools">
-        {!(edges.start && edges.end) && <span className="football-rail-arrows">
-          <button type="button" aria-label="이전 경기" disabled={edges.start} onClick={() => move(-1)}><ChevronLeft size={17} aria-hidden="true"/></button>
-          <button type="button" aria-label="다음 경기" disabled={edges.end} onClick={() => move(1)}><ChevronRight size={17} aria-hidden="true"/></button>
-        </span>}
+        <RailArrows edges={edges} move={move} labels={['이전 경기', '다음 경기']}/>
         <button type="button" className="football-more" onClick={onAll}>전체 일정<ChevronRight size={15} aria-hidden="true"/></button>
       </div>
     </div>
-    {matches.length ? <ul className="football-rail" ref={rail} onScroll={measure} data-start={edges.start || undefined} data-end={edges.end || undefined}>
+    {matches.length ? <ul className="football-rail" {...railProps}>
       {matches.map(match => <li key={match.id} className="football-rail-card" data-cancelled={match.postponed === 'cancelled' || undefined}>
         <div className="football-rail-top"><span><b>{dotDay(match.kickOff)}</b> {weekday.format(new Date(match.kickOff))}</span><CalendarButton match={match} {...actions}/></div>
         <div className="football-rail-crests"><Crest name={match.home}/><span className="football-versus">vs</span><Crest name={match.away}/></div>
@@ -393,21 +383,31 @@ function Sources({ data, busy, onRefresh }: { data?: FootballData; busy: boolean
   const latest = times.length ? times.reduce((a, b) => Date.parse(a.checkedAt) > Date.parse(b.checkedAt) ? a : b) : undefined;
   return <div className="football-sources">
     <p>
-      <a href={clubFixturesUrl} target="_blank" rel="noreferrer">맨시티 공식 일정</a> · <a href={leagueSource} target="_blank" rel="noreferrer">OpenLigaDB</a> · <a href={tableUrl} target="_blank" rel="noreferrer">공식 순위표</a> · <a href={crestSourceUrl} target="_blank" rel="noreferrer">로고 football-logos.cc</a>
+      <a href={clubFixturesUrl} target="_blank" rel="noreferrer">맨시티 공식 일정</a> · <a href={leagueSource} target="_blank" rel="noreferrer">OpenLigaDB</a> · <a href={tableUrl} target="_blank" rel="noreferrer">공식 순위표</a> · <a href={crestSourceUrl} target="_blank" rel="noreferrer">로고 football-logos.cc</a> · <a href="https://www.espn.com/soccer/team/_/id/382" target="_blank" rel="noreferrer">경기 기록 ESPN</a>
       {latest && <span> · {times.some(source => source.stale) ? '마지막 조회' : '조회'} {checkedAt.format(new Date(latest.checkedAt))}</span>}
     </p>
     <button type="button" onClick={onRefresh} disabled={busy}><RefreshCw size={13} aria-hidden="true"/>{busy ? '조회 중' : '새로고침'}</button>
   </div>;
 }
 
+const hashFor = (tab: Tab, match?: { league: RecordLeague; id: string }, player?: string) =>
+  tab === 'schedule' ? '#fixtures' : tab === 'match' && match ? `#match-${match.league}-${match.id}` : tab === 'squad' ? `#squad${player ? `-${player}` : ''}` : '';
+
 export default function FootballHub({ saved, onSave }: FixtureActions) {
   const { data, busy, error, refresh } = useFootball('full');
+  const records = useRecentResults();
+  const squad = useSquad();
   const [tab, setTab] = useState<Tab>('overview');
+  const [match, setMatch] = useState<{ league: RecordLeague; id: string }>();
+  const [player, setPlayer] = useState<string>();
   const [tableOpen, setTableOpen] = useState(false);
   const [jump, setJump] = useState<string>();
   useEffect(() => {
     const hash = window.location.hash.slice(1);
+    const opened = /^match-([a-z._0-9]+)-(\d+)$/.exec(hash), squadHash = /^squad(?:-(\d+))?$/.exec(hash);
     if (hash === 'fixtures') setTab('schedule');
+    if (opened && recordLeagues.includes(opened[1] as RecordLeague)) { setMatch({ league: opened[1] as RecordLeague, id: opened[2] }); setTab('match'); }
+    if (squadHash) { setTab('squad'); setPlayer(squadHash[1]); }
     if (hash === 'standings') setTableOpen(true);
     if (hash === 'standings' || hash === 'results') setJump(hash);
   }, []);
@@ -418,30 +418,46 @@ export default function FootballHub({ saved, onSave }: FixtureActions) {
     requestAnimationFrame(() => document.getElementById(jump)?.scrollIntoView({ block: 'start' }));
     setJump(undefined);
   }, [jump, ready]);
-  const show = (next: Tab) => {
+  const go = (next: Tab, target?: { league: RecordLeague; id: string }, person?: string) => {
     setTab(next);
-    history.replaceState(null, '', next === 'schedule' ? '#fixtures' : window.location.pathname + window.location.search);
+    setMatch(target);
+    setPlayer(person);
+    history.replaceState(null, '', hashFor(next, target, person) || window.location.pathname + window.location.search);
     window.scrollTo({ top: 0 });
   };
+  const choosePlayer = (id?: string) => {
+    setPlayer(id);
+    history.replaceState(null, '', hashFor('squad', undefined, id));
+  };
   const actions = { saved, onSave };
-  const fixtures = (data?.fixtures?.items ?? []).filter(match => Date.parse(match.kickOff) >= Date.now() - 3 * 3_600_000);
-  const next = fixtures.find(match => match.postponed !== 'cancelled');
-  const later = fixtures.filter(match => match !== next);
+  const fixtures = (data?.fixtures?.items ?? []).filter(item => Date.parse(item.kickOff) >= Date.now() - 3 * 3_600_000);
+  const next = fixtures.find(item => item.postponed !== 'cancelled');
+  const later = fixtures.filter(item => item !== next);
   const table = data?.standings?.items ?? [];
   const results = data?.results?.items ?? [];
+  const recent: RecordResult[] = records.data?.items ?? [];
+  const players = squad.data?.items ?? [];
+  useWarmMatches(tab === 'overview' ? recent : undefined);
+  if (tab === 'match' && match) return <div className="football-hub">
+    <MatchView key={match.id} league={match.league} id={match.id} fallback={recent.find(item => item.id === match.id)} onBack={() => go('overview')}/>
+  </div>;
+  if (tab === 'squad') return <div className="football-hub">
+    <SquadView squad={players} selected={player} onSelect={choosePlayer} onBack={() => go('overview')} checkedAt={squad.data?.checkedAt}/>
+  </div>;
   return <div className="football-hub">
     {error && <p role="status" className="football-empty">최신 데이터를 불러오지 못했어요.{data && ' 마지막 조회 내용을 표시해요.'}</p>}
-    {tab === 'schedule' ? <Schedule matches={fixtures} actions={actions} onBack={() => show('overview')}/> : <>
+    {tab === 'schedule' ? <Schedule matches={fixtures} actions={actions} onBack={() => go('overview')}/> : <>
       <div className="football-top">
         <NextMatch match={next} busy={busy} loaded={!!data?.fixtures} actions={actions}/>
         <SeasonCard table={table} results={results} stale={!!data?.standings?.stale || error}/>
       </div>
-      <UpcomingRail matches={later.slice(0, 10)} total={later.length} actions={actions} onAll={() => show('schedule')}/>
+      <UpcomingRail matches={later.slice(0, 10)} total={later.length} actions={actions} onAll={() => go('schedule')}/>
       <div className="football-bottom">
         {table.length ? <StandingsCard table={table} season={data?.season ?? new Date().getFullYear()} expanded={tableOpen} onToggle={() => setTableOpen(open => !open)}/>
           : <section className="hub-summary-card football-standings" id="standings"><p className="football-empty">{busy ? '순위를 불러오는 중이에요.' : '순위를 불러오지 못했어요.'}</p></section>}
-        <ResultsCard results={results}/>
+        {recent.length ? <RecentResults results={recent} onOpen={item => go('match', { league: item.league, id: item.id })}/> : <ResultsCard results={results}/>}
       </div>
+      <SquadRail squad={players} onAll={() => go('squad')} onPlayer={item => go('squad', undefined, item.id)}/>
     </>}
     <Sources data={data} busy={busy} onRefresh={refresh}/>
   </div>;

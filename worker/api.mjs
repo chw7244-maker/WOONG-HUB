@@ -13,6 +13,7 @@ import { handleSpotify } from './spotify.mjs';
 import { handleSpotifyAuth } from './spotify-auth.mjs';
 import { handleSpotifyData } from './spotify-data.mjs';
 import { footballSnapshot, handleCrest, handleFootball } from './football.mjs';
+import { handleFootballImage, handleFootballRecords } from './football-espn.mjs';
 import { handleWatchSearch } from './watch.mjs';
 import { handleBookCoverLookup, handleReadingSearch } from './reading.mjs';
 import { handleBookSearch } from './books.mjs';
@@ -73,6 +74,8 @@ export async function handleApi(request, env, ctx, footballCrests) {
   if(path.startsWith('/api/news'))return handleNews(request,env,ctx);
   if(path==='/api/calendar'||path==='/api/calendar/sync')return handleCalendar(request,env);
   if(path==='/api/football')return handleFootball(request,ctx,{db:env.DB});
+  if(path==='/api/football/records')return handleFootballRecords(request,ctx,{db:env.DB});
+  if(path==='/api/football/image')return handleFootballImage(request,ctx,{bucket:env.WEBTOON_COVERS});
   if(path==='/api/football/crest')return handleCrest(request,ctx,{db:env.DB,bucket:env.WEBTOON_COVERS,footballCrests});
   if(path==='/api/watch/search')return handleWatchSearch(request,env);
   if(path==='/api/watch/reading')return handleReadingSearch(request,env);

@@ -36,6 +36,7 @@ import '../components/home-mobile.css';
 import '../components/music-listening.css';
 import '../components/page-titles.css';
 import '../components/football-tab.css';
+import '../components/football-records.css';
 import { SyncProvider } from '@/components/sync-provider';
 import { SpotifyProvider } from '@/components/spotify-provider';
 import { SpotifyPlaybackProvider } from '@/components/spotify-playback';

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, CalendarCheck, CalendarPlus, ChevronLeft, ChevronRight, Goal, RefreshCw } from 'lucide-react';
 import { clubFixturesUrl, clubName, competitionName, isLeagueMatch, withParticle, fixtureCalendarHref, footballFreshness, matchup, matchStatusLabel, type Fixture, type FixtureSource, type FootballData, type FootballResult, type FootballSource, type FootballView, type Standing } from '@/lib/football';
 import { footballView, mergeFootballData, readFootballCache, writeFootballCache } from '@/lib/football-cache';
@@ -284,12 +284,31 @@ function SeasonCard({ table, results, stale }: { table: Standing[]; results: Foo
 }
 
 function UpcomingRail({ matches, total, actions, onAll }: { matches: Fixture[]; total: number; actions: FixtureActions; onAll: () => void }) {
+  const rail = useRef<HTMLUListElement>(null);
+  const [edges, setEdges] = useState({ start: true, end: true });
+  const measure = () => {
+    const list = rail.current;
+    if (list) setEdges({ start: list.scrollLeft <= 2, end: list.scrollLeft + list.clientWidth >= list.scrollWidth - 2 });
+  };
+  useEffect(() => {
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [matches.length]);
+  // Arrows move by about one screen of cards; touch and trackpads scroll the rail directly.
+  const move = (direction: number) => rail.current?.scrollBy({ left: direction * Math.max(180, rail.current.clientWidth - 180), behavior: 'smooth' });
   return <section className="football-rail-section" aria-labelledby="football-rail-title">
     <div className="football-head">
       <h2 id="football-rail-title">다가오는 경기 <span className="football-count">{total}</span></h2>
-      <button type="button" className="football-more" onClick={onAll}>전체 일정<ChevronRight size={15} aria-hidden="true"/></button>
+      <div className="football-rail-tools">
+        {!(edges.start && edges.end) && <span className="football-rail-arrows">
+          <button type="button" aria-label="이전 경기" disabled={edges.start} onClick={() => move(-1)}><ChevronLeft size={17} aria-hidden="true"/></button>
+          <button type="button" aria-label="다음 경기" disabled={edges.end} onClick={() => move(1)}><ChevronRight size={17} aria-hidden="true"/></button>
+        </span>}
+        <button type="button" className="football-more" onClick={onAll}>전체 일정<ChevronRight size={15} aria-hidden="true"/></button>
+      </div>
     </div>
-    {matches.length ? <ul className="football-rail">
+    {matches.length ? <ul className="football-rail" ref={rail} onScroll={measure} data-start={edges.start || undefined} data-end={edges.end || undefined}>
       {matches.map(match => <li key={match.id} className="football-rail-card" data-cancelled={match.postponed === 'cancelled' || undefined}>
         <div className="football-rail-top"><span><b>{dotDay(match.kickOff)}</b> {weekday.format(new Date(match.kickOff))}</span><CalendarButton match={match} {...actions}/></div>
         <div className="football-rail-crests"><Crest name={match.home}/><span className="football-versus">vs</span><Crest name={match.away}/></div>

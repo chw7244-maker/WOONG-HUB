@@ -41,6 +41,15 @@ export const withParticle = (name: string, pair: [string, string]) => {
   const code = name.charCodeAt(name.length - 1) - 0xac00;
   return name + (code >= 0 && code <= 11171 && code % 28 ? pair[0] : pair[1]);
 };
+const koreanCompetitions: Record<string, string> = {
+  'premier league': '프리미어리그', 'champions league': '챔피언스리그', 'uefa champions league': '챔피언스리그',
+  'efl cup': '리그컵', 'carabao cup': '리그컵', 'league cup': '리그컵', 'fa cup': 'FA컵', 'emirates fa cup': 'FA컵',
+  'community shield': '커뮤니티 실드', 'fa community shield': '커뮤니티 실드', 'uefa super cup': 'UEFA 슈퍼컵',
+  'club world cup': '클럽 월드컵', 'fifa club world cup': '클럽 월드컵', 'europa league': '유로파리그', 'uefa europa league': '유로파리그',
+};
+/** "Champions League" → "챔피언스리그"; an unknown competition keeps its feed name. */
+export const competitionName = (name: string) => koreanCompetitions[name.trim().toLowerCase()] ?? name;
+export const isLeagueMatch = (match: Pick<Fixture, 'competition'>) => competitionName(match.competition) === '프리미어리그';
 export const matchup = (match: Pick<Fixture, 'home' | 'away'>) => `${clubName(match.home)} vs ${clubName(match.away)}`;
 export const matchStatusLabel = (status: MatchStatus) => status === 'cancelled' ? '경기 취소' : status === 'tentative' ? '시간 변경 가능' : '';
 

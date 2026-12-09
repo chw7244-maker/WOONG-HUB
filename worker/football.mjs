@@ -60,13 +60,18 @@ export function leagueTable(data) {
  * fetches it once and serves it from this site, so pages never contact those hosts and a dead address only means a badge.
  */
 export const crestKey = name => clean(name).toLowerCase().replace(/&/g, ' ').replace(/\b(?:a?f\.?c\.?|and)\b/g, ' ').replace(/[^a-z0-9]+/g, '');
-// Teams whose OpenLigaDB icon does not load (UEFA's image host does not answer) or is not a crest file.
+// Teams whose OpenLigaDB icon does not load (UEFA's image host does not answer), is not a crest file, or is missing.
 const crestOverrides = {
   manchestercity: 'https://upload.wikimedia.org/wikipedia/en/e/eb/Manchester_City_FC_badge.svg',
   chelsea: 'https://upload.wikimedia.org/wikipedia/en/c/cc/Chelsea_FC.svg',
   tottenhamhotspur: 'https://upload.wikimedia.org/wikipedia/en/b/b4/Tottenham_Hotspur.svg',
-  newcastleunited: 'https://upload.wikimedia.org/wikipedia/en/5/56/Newcastle_United_Logo.svg',
+  newcastleunited: 'https://upload.wikimedia.org/wikipedia/en/8/87/Newcastle_United_FC_2026_crest.svg',
   liverpool: 'https://upload.wikimedia.org/wikipedia/en/0/0c/Liverpool_FC.svg',
+  // Cup and European opponents are not in the Premier League table, so they have no OpenLigaDB icon.
+  barcelona: 'https://upload.wikimedia.org/wikipedia/en/4/47/FC_Barcelona_(crest).svg',
+  rclens: 'https://upload.wikimedia.org/wikipedia/en/c/cc/RC_Lens_logo.svg',
+  bradfordcity: 'https://upload.wikimedia.org/wikipedia/en/3/32/Bradford_City_AFC.png',
+  sportingcp: 'https://upload.wikimedia.org/wikipedia/en/9/95/Sporting_CP_crest.svg',
 };
 const crestHosts = new Set(['upload.wikimedia.org', 'mediadb.kicker.de']);
 const crestAliases = new Map([

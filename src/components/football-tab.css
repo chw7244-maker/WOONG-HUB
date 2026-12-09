@@ -73,10 +73,18 @@
 
 /* Upcoming rail */
 .football-rail-section .football-head { margin-bottom: 8px; padding-inline: 4px; }
-.football-rail { display: flex; gap: 12px; margin: 0; padding: 2px 2px 14px; overflow-x: auto; list-style: none; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain;
-  mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); }
+.football-rail { display: flex; gap: 12px; margin: -10px -12px -14px; padding: 10px 12px 26px; overflow-x: auto; list-style: none; scroll-snap-type: x mandatory; scroll-padding-inline: 12px; scrollbar-width: none; overscroll-behavior-x: contain; }
+/* Fade only the side that has more cards; the bottom padding keeps the card shadows inside the scroll box, so no edge line shows. */
+.football-rail:not([data-end]) { mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); }
+.football-rail:not([data-start]):not([data-end]) { mask-image: linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 48px), transparent); }
+.football-rail:not([data-start])[data-end] { mask-image: linear-gradient(90deg, transparent, #000 32px); }
+.football-rail-tools { display: flex; align-items: center; gap: 10px; }
+.football-rail-arrows { display: inline-flex; gap: 6px; }
+.football-rail-arrows button { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: var(--text); background: color-mix(in srgb, var(--panel) 70%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border) 85%, transparent), 0 2px 6px #38564b1c; }
+.football-rail-arrows button:hover:not(:disabled) { background: var(--panel); }
+.football-rail-arrows button:disabled { opacity: .35; }
 .football-rail::-webkit-scrollbar { display: none; }
-.football-rail-card { display: grid; flex: 0 0 168px; gap: 6px; padding: 12px 14px 14px; border: 1px solid color-mix(in srgb, var(--border) 60%, transparent); border-radius: 20px; background: var(--card-surface); box-shadow: var(--raise); scroll-snap-align: start; }
+.football-rail-card { display: grid; flex: 0 0 168px; align-content: start; gap: 6px; padding: 12px 14px 14px; border: 1px solid color-mix(in srgb, var(--border) 60%, transparent); border-radius: 20px; background: var(--card-surface); box-shadow: var(--raise); scroll-snap-align: start; }
 .football-rail-card[data-cancelled] { opacity: .55; }
 .football-rail-top { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 12px; }
 .football-rail-top b { color: var(--text); font-size: 14px; }
@@ -148,6 +156,7 @@
   .football-venue { display: none; }
   .football-rank-big b { font-size: 50px; }
   .football-rail { margin-inline: -16px; padding-inline: 16px; scroll-padding-inline: 16px; }
+  .football-rail-arrows { display: none; }
   .football-rail-card { flex-basis: 150px; }
   .football-head h2 { font-size: 15px; }
   .football-schedule-head h2 { order: 2; width: 100%; }

@@ -86,7 +86,7 @@ const crestHeaders = type => ({
   'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
 });
 
-const background = (ctx, task) => {
+export const background = (ctx, task) => {
   const safe = task.catch(() => {});
   if (ctx?.waitUntil) ctx.waitUntil(safe);
   return safe;
@@ -219,8 +219,8 @@ export function cityLeagueResults(matches) {
   }).sort((a, b) => Date.parse(b.kickOff) - Date.parse(a.kickOff)).slice(0, 5);
 }
 
-async function fetchText(fetcher, url, limit) {
-  const response = await fetcher(url, { redirect: 'manual', signal: AbortSignal.timeout(9000) });
+export async function fetchText(fetcher, url, limit, headers) {
+  const response = await fetcher(url, { redirect: 'manual', signal: AbortSignal.timeout(9000), headers });
   if (!response.ok || Number(response.headers.get('Content-Length')) > limit || !response.body) {
     await response.body?.cancel();
     throw new Error('source_unavailable');
@@ -255,7 +255,7 @@ async function saveSnapshot(db, key, snapshot) {
     WHERE excluded.checked_at > football_snapshots.checked_at`).bind(key, snapshot.checkedAt, JSON.stringify(snapshot.items)).run();
 }
 
-async function cachedSource(request, key, fetchData, { cache, ctx, now, db, onRefresh }) {
+export async function cachedSource(request, key, fetchData, { cache, ctx, now, db, onRefresh, freshness = footballFreshness }) {
   const cacheKey = new Request(new URL(`/__metadata/football-v1/${key}`, request.url));
   const [durable, edge] = await Promise.all([
     readSnapshot(db, key),
@@ -267,7 +267,7 @@ async function cachedSource(request, key, fetchData, { cache, ctx, now, db, onRe
     const write = background(ctx, saveSnapshot(db, key, edge));
     if (!ctx?.waitUntil) await write;
   }
-  if (previous && now - Date.parse(previous.checkedAt) < footballFreshness) return { ...previous, stale: false };
+  if (previous && now - Date.parse(previous.checkedAt) < freshness) return { ...previous, stale: false };
   const pendingKey = cacheKey.url;
   if (!pending.has(pendingKey)) {
     pending.set(pendingKey, (async () => {

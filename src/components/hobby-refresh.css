@@ -354,3 +354,19 @@
 .app-shell .main-content .music-hero .catalog-player { max-width: 560px; margin-inline: auto; }
 .underline-bar .section-filters > summary svg,
 .collection-bar .section-filters > summary svg { display: block; margin: 0; }
+
+/* Cover flow with up to 15 albums (2026-12-10): four a side on PC, the rest wait off stage; arrows, swipe/drag and ← → step it. */
+.music-flow { touch-action: pan-y; user-select: none; }
+.music-flow-card:where(:not([data-offset='0'], [data-offset='1'], [data-offset='-1'], [data-offset='2'], [data-offset='-2'])) { z-index: 1; transform: translateX(-50%) scale(.4); opacity: 0; pointer-events: none; }
+@media (min-width: 761px) {
+  .music-flow-card[data-offset='-3'] { z-index: 2; opacity: 1; pointer-events: auto; transform: translateX(-200%) rotateY(42deg) scale(.54); filter: brightness(.45); }
+  .music-flow-card[data-offset='3'] { z-index: 2; opacity: 1; pointer-events: auto; transform: translateX(100%) rotateY(-42deg) scale(.54); filter: brightness(.45); }
+  .music-flow-card[data-offset='-4'] { z-index: 1; opacity: 1; pointer-events: auto; transform: translateX(-238%) rotateY(46deg) scale(.44); filter: brightness(.35); }
+  .music-flow-card[data-offset='4'] { z-index: 1; opacity: 1; pointer-events: auto; transform: translateX(138%) rotateY(-46deg) scale(.44); filter: brightness(.35); }
+}
+.music-flow-card { transition: transform .35s ease, filter .35s ease, opacity .35s ease; }
+.music-flow-arrow { position: absolute; top: 112px; z-index: 6; display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; border: 1px solid #ffffff40; background: #ffffff24; color: #fff; backdrop-filter: blur(10px); transform: translateY(-50%); }
+.music-flow-arrow:hover { background: #ffffff3d; }
+.music-flow-arrow.prev { left: 14px; }
+.music-flow-arrow.next { right: 14px; }
+@media (max-width: 760px) { .music-flow-arrow { display: none; } }

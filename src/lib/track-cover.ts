@@ -5,9 +5,14 @@
 // itself (it allows any origin), a few at a time, downloads the picture (Spotify's image servers allow any origin too)
 // and hands both back to the worker, so the next visit gets it straight from this site.
 
-export const workerCover = (id: string) => `/api/music/history/cover?track=${id}`;
+// v=2: browsers kept the old 302 answers (to Spotify's image servers) for a month; a new address skips them.
+export const workerCover = (id: string, attempt = 0) => `/api/music/history/cover?track=${id}&v=2${attempt ? `&try=${attempt}` : ''}`;
+
 const coverHost = (host: string) => host === 'i.scdn.co' || host === 'mosaic.scdn.co' || /^[a-z0-9-]+\.spotifycdn\.com$/.test(host);
 const found = new Map<string, Promise<string>>();
+const direct = new Map<string, string>();
+/** The cover's address on Spotify's own image server, once the browser has looked it up. */
+export const directCover = (id: string) => direct.get(id) ?? '';
 const queue: (() => void)[] = [];
 let running = 0;
 
@@ -31,6 +36,7 @@ async function ask(id: string): Promise<string> {
       const url = new URL(String((await response.json())?.thumbnail_url ?? ''));
       if (url.protocol !== 'https:' || !coverHost(url.hostname)) return '';
       void fetch('/api/music/history/cover', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ track: id, url: url.href }) }).catch(() => {});
+      direct.set(id, url.href);
       return await keep(id, url.href);
     } catch { /* network or bad JSON: try again */ }
   }

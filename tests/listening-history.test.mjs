@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {playsFromExport,summarize,validateSummary,peakHours} from '../src/lib/listening-history.ts';
 import {handleApi} from '../worker/api.mjs';
 import {createLocalDatabase,applyLocalMigrations} from '../scripts/local-db.mjs';
+import {encryptToken} from '../worker/spotify-auth.mjs';
 
 // Made-up rows in the export's shape; the IP and device fields must not survive.
 const row=(ts,title,artist,ms=180000,id='4uLU6hMCjMI75M1A2tKUQC')=>({ts,platform:'android',ms_played:ms,conn_country:'KR',ip_addr:'10.0.0.1',
@@ -116,6 +117,28 @@ test('when Spotify\'s image server does not answer, the browser is sent to the c
   const res=await handleApi(new Request('https://hub.example/api/music/history/cover?track='+'C'.repeat(22),{headers:{'oai-authenticated-user-id':'owner'}}),{DB,WEBTOON_COVERS:memoryBucket()});
   assert.equal(res.status,302);
   assert.equal(res.headers.get('location'),'https://i.scdn.co/image/abc');
+  assert.equal(res.headers.get('cache-control'),'private, no-store');
+});
+
+test('when oEmbed is busy or does not know the track, the owner\'s Spotify connection finds the album cover',async t=>{
+  const DB=createLocalDatabase();await applyLocalMigrations(DB);t.after(()=>DB.sqlite.close());
+  const env={DB,WEBTOON_COVERS:memoryBucket(),SPOTIFY_TOKEN_ENCRYPTION_KEY:Buffer.alloc(32,7).toString('base64')};
+  await DB.prepare('INSERT INTO spotify_connections (user_id,account_id,spotify_user_id,display_name,access_cipher,refresh_cipher,expires_at,scopes,version,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
+    .bind('owner','stable-owner','spotify-owner','Owner',await encryptToken(env,'owner','fixture-access'),await encryptToken(env,'owner','fixture-refresh'),Date.now()+3600000,'user-read-private',1,new Date().toISOString()).run();
+  const real=globalThis.fetch;t.after(()=>{globalThis.fetch=real;});
+  const seen=[];
+  globalThis.fetch=async(url,init)=>{
+    url=String(url);seen.push(url.split('?')[0]);
+    if(url.startsWith('https://open.spotify.com/oembed'))return new Response('busy',{status:url.includes('D'.repeat(22))?429:404});
+    if(url.startsWith('https://api.spotify.com/v1/tracks/')){assert.equal(init.headers.Authorization,'Bearer fixture-access');return Response.json({album:{images:[{url:'https://i.scdn.co/image/big',width:640},{url:'https://i.scdn.co/image/mid',width:300}]}});}
+    assert.equal(url,'https://i.scdn.co/image/mid');return new Response(jpeg,{headers:{'Content-Type':'image/jpeg'}});
+  };
+  for(const id of ['D'.repeat(22),'E'.repeat(22)]){
+    const res=await handleApi(new Request('https://hub.example/api/music/history/cover?track='+id+'&v=2',{headers:{'oai-authenticated-user-id':'owner'}}),env);
+    assert.equal(res.status,200);
+    assert.equal(res.headers.get('x-cover-source'),'spotify-api');
+  }
+  assert.ok(seen.includes('https://api.spotify.com/v1/tracks/'+'E'.repeat(22)));
 });
 
 test('the browser can hand back a Spotify cover it found, same origin only',async t=>{

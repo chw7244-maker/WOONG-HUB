@@ -5,9 +5,9 @@ import { Check, ExternalLink, X } from 'lucide-react';
 import type { ListeningMix, ListeningSummary } from '@/lib/listening-history';
 import type { SpotifyEntity } from '@/lib/spotify-account';
 import Dialog from './dialog';
+import TrackCover from './track-cover';
 import { spotifyFetch, SpotifyApiError, useSpotify } from './spotify-provider';
 
-const cover = (id: string) => `/api/music/history/cover?track=${id}`;
 
 /** 결산 mix → private Spotify playlist. The summary already holds track ids, so songs go in without a search step. */
 export default function MusicMixPlaylist({ mix, summary, onClose }: { mix: ListeningMix; summary: ListeningSummary; onClose: () => void }) {
@@ -51,8 +51,8 @@ export default function MusicMixPlaylist({ mix, summary, onClose }: { mix: Liste
 
   return <Dialog title={`${mix.title} 플레이리스트 만들기`} onClose={() => { if (!writing) onClose(); }} className="mx-dialog" header={null}>
     <div className="mx-side">
-      <div className="mx-side-bg" aria-hidden="true" style={{ backgroundImage: `url("${cover(summary.tracks[first[0].index][2])}")` }}/>
-      <div className="mx-mosaic" aria-hidden="true">{first.map(t => <img key={t.index} src={cover(summary.tracks[t.index][2])} alt="" referrerPolicy="no-referrer"/>)}</div>
+      <div className="mx-side-bg" aria-hidden="true"><TrackCover id={summary.tracks[first[0].index][2]}/></div>
+      <div className="mx-mosaic" aria-hidden="true">{first.map(t => <TrackCover key={t.index} id={summary.tracks[t.index][2]}/>)}</div>
       <div className="mx-sidecopy">
         <span className="mx-badge"><i/>결산에서 · {mix.kicker}</span>
         <label>플레이리스트 이름<input value={name} maxLength={100} readOnly={locked || !!done} onChange={e => setName(e.target.value)}/></label>
@@ -73,7 +73,7 @@ export default function MusicMixPlaylist({ mix, summary, onClose }: { mix: Liste
         <ul className="mx-rows">{mix.tracks.map(t => { const track = summary.tracks[t.index]; const on = !off.has(t.index); return <li key={t.index}>
           <button type="button" className={on ? '' : 'off'} aria-pressed={on} disabled={locked} onClick={() => toggle(t.index)}>
             <span className="mx-ck">{on && <Check size={13} strokeWidth={3} aria-hidden="true"/>}</span>
-            <img src={cover(track[2])} alt="" loading="lazy" referrerPolicy="no-referrer"/>
+            <span className="mx-thumb"><TrackCover id={track[2]} loading="lazy"/></span>
             <span className="t"><strong>{track[0]}</strong><small>{track[1]}</small></span><em>{t.note}</em>
           </button></li>; })}</ul>
         {error && <p className="form-error" role="alert">{error}</p>}

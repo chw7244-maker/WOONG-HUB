@@ -210,3 +210,8 @@
 .lx-rail:not([data-start])[data-end]{mask-image:linear-gradient(90deg,transparent,#000 28px)}
 .lx-glass .mx-hr .football-rail-arrows button{width:34px;height:34px}
 @media(max-width:760px){.lx-glass .mx-hr .football-rail-arrows{display:none}.lx-rail{cursor:auto}}
+/* Covers drawn as <img> (TrackCover) so a failed worker lookup can fall back to the browser's own Spotify lookup. */
+.lx-wrap-bg img,.mx-side-bg img{width:100%;height:100%;object-fit:cover;display:block}
+.mx-thumb{width:38px;height:38px;flex:none;border-radius:9px;overflow:hidden;background:var(--panel-soft)}
+.mx-thumb img{display:block}
+.mx-mosaic{background:#ffffff1a}

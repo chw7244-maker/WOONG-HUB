@@ -1,8 +1,10 @@
 'use client';
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { Clock3, ListPlus, Music2, Play, RefreshCw, Trash2, Upload } from 'lucide-react';
 import { listeningMixes, peakHours, summaryFromFiles, validateSummary, type ListeningMix, type ListeningSummary, type SummaryTrack, type YearSummary } from '@/lib/listening-history';
 import MusicMixPlaylist from './music-mix-playlist';
+import { useRail } from './football-rail';
+import { RailArrows } from './football-records';
 
 const days = ['월', '화', '수', '목', '금', '토', '일'];
 const number = new Intl.NumberFormat('ko-KR');
@@ -10,12 +12,19 @@ const kstToday = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0,
 const cleanTitle = (title: string) => title.replace(/\s*\((?:feat|prod)[^)]*\)/gi, '').trim() || title;
 const trackUrl = (t: SummaryTrack) => t[2] ? `https://open.spotify.com/track/${t[2]}` : `https://open.spotify.com/search/${encodeURIComponent(`${t[0]} ${t[1]}`)}`;
 
+/** Track cover through the worker. A failed load (Spotify busy) tries twice more, a little later, before showing the note icon. */
+function coverSrc(id: string, attempt = 0) { return `/api/music/history/cover?track=${id}${attempt ? `&retry=${attempt}` : ''}`; }
 function Cover({ track, round }: { track?: SummaryTrack; round?: boolean }) {
+  const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
+  const [waiting, setWaiting] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
   const id = track?.[2];
   return <span className={`lx-cover${round ? ' round' : ''}`}>
     <Music2 size={16} aria-hidden="true"/>
-    {id && !failed && <img src={`/api/music/history/cover?track=${id}`} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)}/>}
+    {id && !failed && !waiting && <img key={attempt} src={coverSrc(id, attempt)} alt="" loading="lazy" referrerPolicy="no-referrer" draggable={false}
+      onError={() => { if (attempt >= 2) setFailed(true); else { setWaiting(true); timer.current = setTimeout(() => { setWaiting(false); setAttempt(attempt + 1); }, 1200 * (attempt + 1)); } }}/>}
   </span>;
 }
 
@@ -56,6 +65,20 @@ function Wrapped({ id, year, summary, previous, latest }: { id: string; year: Ye
     </div>
     {artist && <div className="lx-top1"><Cover track={summary.tracks[artist[2]]} round/><div><span>{id === 'all' ? '가장 오래 들은 아티스트' : '올해의 아티스트'}</span><strong>{artist[0]}</strong></div><em>{artist[1]}시간</em></div>}
     {top && <a className="lx-top1" href={trackUrl(top)} target="_blank" rel="noreferrer"><Cover track={top}/><div><span>{id === 'all' ? '가장 많이 들은 노래' : '올해의 노래'}</span><strong>{top[0]} · {top[1]}</strong></div><em>{year.topTracks[0][1]}회</em></a>}
+  </section>;
+}
+
+type Forgotten = { track: SummaryTrack; plays: number; peak: number; last: string };
+/** 잊고 지낸 노래: a sideways rail you can drag with the mouse or step with the arrows (same rail as the football tab). */
+function ForgottenRail({ forgotten, action }: { forgotten: Forgotten[]; action: ReactNode }) {
+  const { edges, move, railProps } = useRail<HTMLDivElement>(forgotten.length);
+  return <section className="lx-glass lx-c7"><div className="lx-h"><h3>잊고 지낸 노래</h3><div className="mx-hr"><small>자주 들었지만 1년 넘게 안 들은 곡</small>
+    {forgotten.length > 0 && <RailArrows edges={edges} move={move} labels={['이전 노래', '다음 노래']}/>}{action}</div></div>
+    {forgotten.length ? <>
+      <div className="lx-rail" {...railProps}>{forgotten.map(({ track, plays, peak }) => <a key={track[0] + track[1]} href={trackUrl(track)} target="_blank" rel="noreferrer" draggable={false}>
+        <Cover track={track}/><strong>{cleanTitle(track[0])}</strong><small>{track[1]}<br/>{peak}년 · {plays}회 재생</small></a>)}</div>
+      <div className="lx-railfoot"><small>마지막으로 들은 지 1년이 넘은 {forgotten.length}곡</small></div>
+    </> : <p className="lx-quiet">아직 잊힌 노래가 없어요.</p>}
   </section>;
 }
 
@@ -171,13 +194,7 @@ export default function MusicListening() {
         <Cover track={t}/><div className="t"><b>{thisYear - y}년 전 · {y}</b><strong>{t[0]}</strong><small>{t[1]}</small></div><span className="lx-play"><Play size={14} fill="currentColor" aria-hidden="true"/></span></a>; })}</div>
         : <p className="lx-quiet">예전 오늘은 들은 노래가 없어요. 내일 다시 와 보세요.</p>}
     </section>
-    <section className="lx-glass lx-c7"><div className="lx-h"><h3>잊고 지낸 노래</h3><div className="mx-hr"><small>자주 들었지만 1년 넘게 안 들은 곡</small>{mixButton('forgotten')}</div></div>
-      {forgotten.length ? <>
-        <div className="lx-rail">{forgotten.map(({ track, plays, peak }) => <a key={track[0] + track[1]} href={trackUrl(track)} target="_blank" rel="noreferrer">
-          <Cover track={track}/><strong>{cleanTitle(track[0])}</strong><small>{track[1]}<br/>{peak}년 · {plays}회 재생</small></a>)}</div>
-        <div className="lx-railfoot"><small>마지막으로 들은 지 1년이 넘은 {forgotten.length}곡</small></div>
-      </> : <p className="lx-quiet">아직 잊힌 노래가 없어요.</p>}
-    </section>
+    <ForgottenRail forgotten={forgotten} action={mixButton('forgotten')}/>
 
     {mixes.length > 0 && <>
       <h2 className="lx-sec"><b>4</b>플레이리스트로 만들기</h2>

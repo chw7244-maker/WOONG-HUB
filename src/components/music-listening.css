@@ -200,3 +200,13 @@
   .mx-foot{flex-direction:column;align-items:stretch}.mx-foot small{text-align:center}
 }
 @media(max-width:760px){.lx-glass:has(>.mx-grid) .lx-h small{display:none}}
+/* 잊고 지낸 노래 rail: mouse drag + arrows (useRail), fade on the side with more songs */
+.lx-rail{scroll-snap-type:x proximity;overscroll-behavior-x:contain;cursor:grab}
+.lx-rail a{scroll-snap-align:start}
+.lx-rail[data-dragging]{cursor:grabbing;scroll-snap-type:none;user-select:none}
+.lx-rail[data-dragging] *{pointer-events:none}
+.lx-rail:not([data-end]){mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent)}
+.lx-rail:not([data-start]):not([data-end]){mask-image:linear-gradient(90deg,transparent,#000 28px,#000 calc(100% - 40px),transparent)}
+.lx-rail:not([data-start])[data-end]{mask-image:linear-gradient(90deg,transparent,#000 28px)}
+.lx-glass .mx-hr .football-rail-arrows button{width:34px;height:34px}
+@media(max-width:760px){.lx-glass .mx-hr .football-rail-arrows{display:none}.lx-rail{cursor:auto}}

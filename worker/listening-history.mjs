@@ -2,7 +2,8 @@ import { summaryByteLimit, validateSummary } from '../src/lib/listening-history.
 
 // /api/music/history: the owner's Spotify listening summary (GET, PUT, DELETE).
 // /api/music/history/cover?track=<id>: redirects to the track's Spotify cover, found through Spotify's public oEmbed.
-const coverHosts = new Set(['i.scdn.co', 'image-cdn-ak.spotifycdn.com', 'image-cdn-fa.spotifycdn.com']);
+// Spotify serves covers from i.scdn.co and several image-cdn-*.spotifycdn.com hosts.
+const coverHost = (host) => host === 'i.scdn.co' || host === 'mosaic.scdn.co' || /^[a-z0-9-]+\.spotifycdn\.com$/.test(host);
 
 function json(body, status = 200) {
   return Response.json(body, {status, headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
@@ -24,32 +25,52 @@ async function textBody(request, max) {
   return text + decoder.decode();
 }
 
-async function handleCover(request) {
+const coverCache = 'private, max-age=2592000, stale-while-revalidate=2592000';
+const redirect = (href) => new Response(null, {status:302, headers:{Location:href, 'Cache-Control':coverCache}});
+const coverUrl = (value) => {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.username && !url.password && !url.port && coverHost(url.hostname) ? url.href : '';
+  } catch { return ''; }
+};
+
+// Spotify's oEmbed answers 429 or a slow 5xx when many covers are asked for at once, so a failed try waits and tries again.
+async function oembedCover(track) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt) await new Promise(resolve => setTimeout(resolve, 400 * attempt));
+    try {
+      const response = await fetch('https://open.spotify.com/oembed?url=' + encodeURIComponent('https://open.spotify.com/track/' + track), {
+        headers:{Accept:'application/json'}, redirect:'manual', signal:AbortSignal.timeout(6000)
+      });
+      if (response.status === 404 || response.status === 400) return {missing:true};
+      if (!response.ok) continue;
+      return {url:coverUrl((await response.json())?.thumbnail_url)};
+    } catch { /* timeout or network: try again */ }
+  }
+  return {};
+}
+
+async function handleCover(request, env) {
   if (request.method !== 'GET') return json({error:'method_not_allowed'}, 405);
   const track = new URL(request.url).searchParams.get('track') ?? '';
   if (!/^[A-Za-z0-9]{22}$/.test(track)) return json({error:'invalid_track'}, 400);
-  let thumbnail;
-  try {
-    const response = await fetch('https://open.spotify.com/oembed?url=' + encodeURIComponent('https://open.spotify.com/track/' + track), {
-      headers:{Accept:'application/json'}, redirect:'manual', signal:AbortSignal.timeout(6000)
-    });
-    if (!response.ok) return json({error:'cover_not_found'}, 404);
-    thumbnail = (await response.json())?.thumbnail_url;
-  } catch {
-    return json({error:'cover_unavailable'}, 502);
-  }
-  let url;
-  try { url = new URL(thumbnail); } catch { return json({error:'cover_not_found'}, 404); }
-  if (url.protocol !== 'https:' || url.username || url.password || url.port || !coverHosts.has(url.hostname)) return json({error:'cover_not_found'}, 404);
+  // Covers found once are kept in D1, so later visits never wait on Spotify.
+  const saved = await env.DB?.prepare('SELECT url FROM listening_covers WHERE track_id=?').bind(track).first().catch(() => null);
+  if (saved?.url && coverUrl(saved.url)) return redirect(saved.url);
+  const found = await oembedCover(track);
+  if (found.missing) return json({error:'cover_not_found'}, 404);
+  if (!found.url) return json({error:'cover_unavailable'}, 502);
+  await env.DB?.prepare('INSERT INTO listening_covers (track_id, url, updated_at) VALUES (?, ?, ?) ON CONFLICT(track_id) DO UPDATE SET url=excluded.url, updated_at=excluded.updated_at')
+    .bind(track, found.url, new Date().toISOString()).run().catch(() => {});
   // A track's cover does not change, so the browser keeps the answer for a month.
-  return new Response(null, {status:302, headers:{Location:url.href, 'Cache-Control':'private, max-age=2592000, stale-while-revalidate=2592000'}});
+  return redirect(found.url);
 }
 
 export async function handleListeningHistory(request, env) {
   const userId = request.headers.get('oai-authenticated-user-id');
   if (!userId || userId.length > 200) return json({error:'authentication_required'}, 401);
   const path = new URL(request.url).pathname;
-  if (path === '/api/music/history/cover') return handleCover(request);
+  if (path === '/api/music/history/cover') return handleCover(request, env);
   if (!env.DB) return json({error:'database_unavailable'}, 503);
   if (request.method === 'GET') {
     const row = await env.DB.prepare('SELECT summary, updated_at FROM listening_summaries WHERE user_id = ?').bind(userId).first();

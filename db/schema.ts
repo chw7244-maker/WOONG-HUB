@@ -129,3 +129,10 @@ export const listeningSummaries = sqliteTable('listening_summaries', {
   summary: text('summary').notNull(),
   updatedAt: text('updated_at').notNull(),
 });
+
+// Spotify track id → cover image URL found through oEmbed. Public catalogue data, shared by every account.
+export const listeningCovers = sqliteTable('listening_covers', {
+  trackId: text('track_id').primaryKey(),
+  url: text('url').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});

@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
-import {ArrowUpRight,Check,Database,Disc3,FolderOpen,Heart,Music2,Plus,Pencil,RefreshCw,Search,Star,Trash2} from 'lucide-react';
+import {ArrowUpRight,Check,ChevronLeft,ChevronRight,Database,Disc3,FolderOpen,Heart,Music2,Plus,Pencil,RefreshCw,Search,Star,Trash2} from 'lucide-react';
 import Link from 'next/link';
 import {type Entry,safeUrl} from '@/lib/store';
 import {emptyMusic,lastListenedAt,musicCoverUrl,musicFormats,musicStatuses,musicStats,validateAlbum,validateMusic,type AlbumMetadata} from '@/lib/music';
@@ -20,24 +20,36 @@ function AlbumArt({url,title}:{url?:string;title:string}){
 }
 
 /** Recent albums as an overlapping cover flow: the middle cover opens its record, a side cover moves to the middle. The Spotify strip sits under it. */
+const coverFlowLimit=15;
 function MusicCoverFlow({entries,onOpen}:{entries:Entry[];onOpen:(entry:Entry)=>void}){
   const [index,setIndex]=useState(0);
   const seen=new Set<string>(),picks:Entry[]=[];
   for(const entry of [...recentListening(entries),...[...entries].sort((a,b)=>b.createdAt.localeCompare(a.createdAt))]){
-    if(picks.length>=5||seen.has(entry.id)||!musicCoverUrl(entry.music))continue;
+    if(picks.length>=coverFlowLimit||seen.has(entry.id)||!musicCoverUrl(entry.music))continue;
     seen.add(entry.id);picks.push(entry);
   }
   const n=picks.length,current=picks[Math.min(index,n-1)];
+  const swipe=useRef<{x:number;id:number}|null>(null);
+  const step=(d:number)=>setIndex(i=>((Math.min(i,n-1)+d)%n+n)%n);
   if(!current)return <section className="music-hero music-hero-empty" aria-label="Spotify"><SpotifyLivePlayer strip/></section>;
   const year=(current.music?.releaseDate||current.music?.catalog?.firstReleaseDate||'').slice(0,4);
   return <section className="music-hero" aria-label="최근 앨범과 Spotify">
     <div className="music-hero-backdrop" aria-hidden="true" style={{backgroundImage:`url("${musicCoverUrl(current.music)}")`}}/>
-    <div className="music-flow" role="group" aria-label="최근 앨범">{picks.map((entry,i)=>{
+    <div className="music-flow" role="group" aria-label="최근 앨범" data-count={n}
+      onKeyDown={e=>{if(e.key==='ArrowLeft'){e.preventDefault();step(-1);}else if(e.key==='ArrowRight'){e.preventDefault();step(1);}}}
+      onPointerDown={e=>{swipe.current={x:e.clientX,id:e.pointerId};}}
+      onPointerUp={e=>{const s0=swipe.current;swipe.current=null;if(!s0||Math.abs(e.clientX-s0.x)<40)return;
+        // A swipe or mouse drag steps one album; swallow the click it ends with so the cover under the pointer does not open.
+        step(e.clientX<s0.x?1:-1);const swallow=(c:MouseEvent)=>{c.stopPropagation();c.preventDefault();};
+        window.addEventListener('click',swallow,{capture:true,once:true});setTimeout(()=>window.removeEventListener('click',swallow,{capture:true}),0);}}
+      onPointerCancel={()=>{swipe.current=null;}} onDragStart={e=>e.preventDefault()}>{picks.map((entry,i)=>{
       let offset=((i-index)%n+n)%n;if(offset>n/2)offset-=n;
       return <button type="button" key={entry.id} className="music-flow-card" data-offset={offset} tabIndex={offset===0?0:-1}
         aria-label={offset===0?`${entry.title} 상세 보기`:`${entry.title} 가운데로`} onClick={()=>offset===0?onOpen(entry):setIndex(i)}>
         <AlbumArt key={musicCoverUrl(entry.music)} url={musicCoverUrl(entry.music)} title={entry.title}/>
       </button>;})}</div>
+    {n>1&&<><button type="button" className="music-flow-arrow prev" aria-label="이전 앨범" onClick={()=>step(-1)}><ChevronLeft size={18} aria-hidden="true"/></button>
+      <button type="button" className="music-flow-arrow next" aria-label="다음 앨범" onClick={()=>step(1)}><ChevronRight size={18} aria-hidden="true"/></button></>}
     <div className="music-hero-caption"><strong>{current.title}</strong><small>{[current.music?.artist,year].filter(Boolean).join(' · ')}</small></div>
     <SpotifyLivePlayer strip/>
   </section>;

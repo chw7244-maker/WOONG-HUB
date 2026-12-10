@@ -79,3 +79,18 @@ test('mixes keep only songs with a Spotify id, at most 25, and around-today song
   assert.equal(around.title,'12월 이맘때 듣던 노래');
   assert.ok(mixes.every(m=>m.tracks.length<=mixTrackLimit));
 });
+
+test('cover lookup retries a busy Spotify and keeps the found cover in D1',async t=>{
+  const DB=createLocalDatabase();await applyLocalMigrations(DB);t.after(()=>DB.sqlite.close());
+  const real=globalThis.fetch;t.after(()=>{globalThis.fetch=real;});
+  let calls=0;
+  globalThis.fetch=async()=>{calls++;return calls===1?new Response('busy',{status:429}):Response.json({thumbnail_url:'https://image-cdn-fa.spotifycdn.com/image/abc'});};
+  const ask=()=>handleApi(new Request('https://hub.example/api/music/history/cover?track='+'A'.repeat(22),{headers:{'oai-authenticated-user-id':'owner'}}),{DB});
+  const first=await ask();
+  assert.equal(first.status,302);
+  assert.equal(first.headers.get('location'),'https://image-cdn-fa.spotifycdn.com/image/abc');
+  assert.equal(calls,2);
+  const second=await ask();
+  assert.equal(second.status,302);
+  assert.equal(calls,2);
+});

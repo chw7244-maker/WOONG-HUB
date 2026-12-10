@@ -1,7 +1,10 @@
 import { summaryByteLimit, validateSummary } from '../src/lib/listening-history.ts';
+import { fetchImage, imageType } from './cover-storage.mjs';
 
 // /api/music/history: the owner's Spotify listening summary (GET, PUT, DELETE).
-// /api/music/history/cover?track=<id>: redirects to the track's Spotify cover, found through Spotify's public oEmbed.
+// /api/music/history/cover?track=<id>: the track's Spotify cover, found through Spotify's public oEmbed.
+// The picture itself is fetched once, kept in the site's image storage (R2) and served from this site,
+// so the page never has to load an image from Spotify's own servers.
 // Spotify serves covers from i.scdn.co and several image-cdn-*.spotifycdn.com hosts.
 const coverHost = (host) => host === 'i.scdn.co' || host === 'mosaic.scdn.co' || /^[a-z0-9-]+\.spotifycdn\.com$/.test(host);
 
@@ -27,12 +30,19 @@ async function textBody(request, max) {
 
 const coverCache = 'private, max-age=2592000, stale-while-revalidate=2592000';
 const redirect = (href) => new Response(null, {status:302, headers:{Location:href, 'Cache-Control':coverCache}});
+const picture = (body, type) => new Response(body, {headers:{'Content-Type':type, 'Cache-Control':coverCache, 'X-Content-Type-Options':'nosniff'}});
+const pictureKey = (track) => `listening-covers/v1/${track}`;
+const pictureTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const pictureMaxBytes = 400 * 1024;
 const coverUrl = (value) => {
   try {
     const url = new URL(value);
     return url.protocol === 'https:' && !url.username && !url.password && !url.port && coverHost(url.hostname) ? url.href : '';
   } catch { return ''; }
 };
+const sameOrigin = (request) => request.headers.get('Origin') === new URL(request.url).origin && request.headers.get('Sec-Fetch-Site') !== 'cross-site';
+const rememberUrl = (env, track, url) => env.DB?.prepare('INSERT INTO listening_covers (track_id, url, updated_at) VALUES (?, ?, ?) ON CONFLICT(track_id) DO UPDATE SET url=excluded.url, updated_at=excluded.updated_at')
+  .bind(track, url, new Date().toISOString()).run();
 
 // Spotify's oEmbed answers 429 or a slow 5xx when many covers are asked for at once, so a failed try waits and tries again.
 async function oembedCover(track) {
@@ -50,35 +60,57 @@ async function oembedCover(track) {
   return {};
 }
 
-// The browser can ask Spotify's oEmbed itself when this server cannot reach it; it hands the cover it found back here to keep.
-async function saveCover(request, env) {
-  if (request.headers.get('Origin') !== new URL(request.url).origin || request.headers.get('Sec-Fetch-Site') === 'cross-site') return json({error:'origin_not_allowed'}, 403);
-  if (!request.headers.get('Content-Type')?.toLowerCase().startsWith('application/json')) return json({error:'json_required'}, 415);
+// The browser can ask Spotify itself when this server cannot reach it. It hands back what it found:
+// JSON {track, url} keeps the cover's address in D1; the picture's bytes (PUT ?track=<id>, image/*) go to R2.
+async function saveCover(request, env, track) {
+  if (!sameOrigin(request)) return json({error:'origin_not_allowed'}, 403);
+  const declared = request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() ?? '';
+  if (pictureTypes.has(declared)) {
+    if (!/^[A-Za-z0-9]{22}$/.test(track)) return json({error:'invalid_track'}, 400);
+    const bucket = env.WEBTOON_COVERS;
+    if (!bucket) return json({error:'storage_unavailable'}, 503);
+    if (Number(request.headers.get('content-length')) > pictureMaxBytes) return json({error:'too_large'}, 413);
+    const bytes = new Uint8Array(await request.arrayBuffer().catch(() => new ArrayBuffer(0)));
+    if (!bytes.length || bytes.length > pictureMaxBytes) return json({error:'too_large'}, 413);
+    if (imageType(bytes) !== declared) return json({error:'not_an_image'}, 415);
+    await bucket.put(pictureKey(track), bytes, {onlyIf:{etagDoesNotMatch:'*'}, httpMetadata:{contentType:declared}}).catch(() => {});
+    return json({saved:true});
+  }
+  if (declared !== 'application/json') return json({error:'json_required'}, 415);
   let body;
   try { body = JSON.parse(await textBody(request, 4096)); } catch { return json({error:'invalid_request'}, 400); }
-  const track = typeof body?.track === 'string' ? body.track : '', url = typeof body?.url === 'string' && body.url.length <= 500 ? coverUrl(body.url) : '';
-  if (!/^[A-Za-z0-9]{22}$/.test(track) || !url) return json({error:'invalid_request'}, 400);
+  const id = typeof body?.track === 'string' ? body.track : '', url = typeof body?.url === 'string' && body.url.length <= 500 ? coverUrl(body.url) : '';
+  if (!/^[A-Za-z0-9]{22}$/.test(id) || !url) return json({error:'invalid_request'}, 400);
   if (!env.DB) return json({error:'database_unavailable'}, 503);
-  await env.DB.prepare('INSERT INTO listening_covers (track_id, url, updated_at) VALUES (?, ?, ?) ON CONFLICT(track_id) DO UPDATE SET url=excluded.url, updated_at=excluded.updated_at')
-    .bind(track, url, new Date().toISOString()).run();
+  await rememberUrl(env, id, url);
   return json({saved:true});
 }
 
 async function handleCover(request, env) {
-  if (request.method === 'PUT') return saveCover(request, env);
-  if (request.method !== 'GET') return json({error:'method_not_allowed'}, 405);
   const track = new URL(request.url).searchParams.get('track') ?? '';
+  if (request.method === 'PUT') return saveCover(request, env, track);
+  if (request.method !== 'GET') return json({error:'method_not_allowed'}, 405);
   if (!/^[A-Za-z0-9]{22}$/.test(track)) return json({error:'invalid_track'}, 400);
-  // Covers found once are kept in D1, so later visits never wait on Spotify.
+  const bucket = env.WEBTOON_COVERS;
+  // 1. The picture kept from an earlier visit.
+  const stored = await bucket?.get(pictureKey(track)).catch(() => null);
+  const storedType = stored?.httpMetadata?.contentType;
+  if (stored && pictureTypes.has(storedType)) return picture(stored.body, storedType);
+  // 2. Its address: kept in D1, or asked of Spotify's oEmbed (and then kept).
   const saved = await env.DB?.prepare('SELECT url FROM listening_covers WHERE track_id=?').bind(track).first().catch(() => null);
-  if (saved?.url && coverUrl(saved.url)) return redirect(saved.url);
-  const found = await oembedCover(track);
-  if (found.missing) return json({error:'cover_not_found'}, 404);
-  if (!found.url) return json({error:'cover_unavailable'}, 502);
-  await env.DB?.prepare('INSERT INTO listening_covers (track_id, url, updated_at) VALUES (?, ?, ?) ON CONFLICT(track_id) DO UPDATE SET url=excluded.url, updated_at=excluded.updated_at')
-    .bind(track, found.url, new Date().toISOString()).run().catch(() => {});
-  // A track's cover does not change, so the browser keeps the answer for a month.
-  return redirect(found.url);
+  let url = saved?.url ? coverUrl(saved.url) : '';
+  if (!url) {
+    const found = await oembedCover(track);
+    if (found.missing) return json({error:'cover_not_found'}, 404);
+    if (!found.url) return json({error:'cover_unavailable'}, 502);
+    url = found.url;
+    await rememberUrl(env, track, url)?.catch(() => {});
+  }
+  // 3. The picture itself, fetched once and kept. If Spotify's image server does not answer, the browser is sent there instead.
+  const image = await fetchImage(url, fetch).catch(() => null);
+  if (!image || !pictureTypes.has(image.type) || image.bytes.length > pictureMaxBytes) return redirect(url);
+  await bucket?.put(pictureKey(track), image.bytes, {onlyIf:{etagDoesNotMatch:'*'}, httpMetadata:{contentType:image.type}}).catch(() => {});
+  return picture(image.bytes, image.type);
 }
 
 export async function handleListeningHistory(request, env) {

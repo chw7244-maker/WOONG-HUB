@@ -41,7 +41,7 @@ export async function saveSmallCover(request, bucket, key) {
 
 export const coverResponse = (body, type) => new Response(body, { headers: { ...savedCoverHeaders, 'Content-Type': type } });
 
-function imageType(bytes) {
+export function imageType(bytes) {
   const ascii = (start, end) => String.fromCharCode(...bytes.subarray(start, end));
   if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
   if (bytes[0] === 0x89 && ascii(1, 8) === 'PNG\r\n\x1a\n') return 'image/png';
@@ -49,7 +49,7 @@ function imageType(bytes) {
   if (ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP') return 'image/webp';
 }
 
-async function fetchImage(source, fetcher, followTo) {
+export async function fetchImage(source, fetcher, followTo) {
   let response, url = source;
   for (let hop = 0; ; hop++) {
     response = await fetcher(url, {

@@ -80,29 +80,58 @@ test('mixes keep only songs with a Spotify id, at most 25, and around-today song
   assert.ok(mixes.every(m=>m.tracks.length<=mixTrackLimit));
 });
 
-test('cover lookup retries a busy Spotify and keeps the found cover in D1',async t=>{
+const jpeg=new Uint8Array([0xff,0xd8,0xff,0xe0,1,2,3,4,5,6]);
+function memoryBucket(){
+  const items=new Map();
+  return {items,
+    async get(key){const item=items.get(key);return item?{httpMetadata:item.httpMetadata,body:new Blob([item.bytes]).stream()}:null;},
+    async put(key,bytes,{onlyIf,httpMetadata}={}){if(onlyIf?.etagDoesNotMatch==='*'&&items.has(key))return null;items.set(key,{bytes:new Uint8Array(bytes),httpMetadata});return {};}};
+}
+
+test('cover lookup retries a busy Spotify, then keeps the picture and serves it from this site',async t=>{
+  const DB=createLocalDatabase();await applyLocalMigrations(DB);t.after(()=>DB.sqlite.close());
+  const WEBTOON_COVERS=memoryBucket();
+  const real=globalThis.fetch;t.after(()=>{globalThis.fetch=real;});
+  let oembed=0,images=0;
+  globalThis.fetch=async url=>{
+    if(String(url).startsWith('https://open.spotify.com/oembed')){oembed++;return oembed===1?new Response('busy',{status:429}):Response.json({thumbnail_url:'https://image-cdn-fa.spotifycdn.com/image/abc'});}
+    images++;return new Response(jpeg,{headers:{'Content-Type':'image/jpeg'}});
+  };
+  const ask=()=>handleApi(new Request('https://hub.example/api/music/history/cover?track='+'A'.repeat(22),{headers:{'oai-authenticated-user-id':'owner'}}),{DB,WEBTOON_COVERS});
+  const first=await ask();
+  assert.equal(first.status,200);
+  assert.equal(first.headers.get('content-type'),'image/jpeg');
+  assert.deepEqual(new Uint8Array(await first.arrayBuffer()),jpeg);
+  assert.equal(oembed,2);assert.equal(images,1);
+  const second=await ask();
+  assert.equal(second.status,200);
+  assert.deepEqual(new Uint8Array(await second.arrayBuffer()),jpeg);
+  assert.equal(oembed,2);assert.equal(images,1);
+});
+
+test('when Spotify\'s image server does not answer, the browser is sent to the cover address',async t=>{
   const DB=createLocalDatabase();await applyLocalMigrations(DB);t.after(()=>DB.sqlite.close());
   const real=globalThis.fetch;t.after(()=>{globalThis.fetch=real;});
-  let calls=0;
-  globalThis.fetch=async()=>{calls++;return calls===1?new Response('busy',{status:429}):Response.json({thumbnail_url:'https://image-cdn-fa.spotifycdn.com/image/abc'});};
-  const ask=()=>handleApi(new Request('https://hub.example/api/music/history/cover?track='+'A'.repeat(22),{headers:{'oai-authenticated-user-id':'owner'}}),{DB});
-  const first=await ask();
-  assert.equal(first.status,302);
-  assert.equal(first.headers.get('location'),'https://image-cdn-fa.spotifycdn.com/image/abc');
-  assert.equal(calls,2);
-  const second=await ask();
-  assert.equal(second.status,302);
-  assert.equal(calls,2);
+  globalThis.fetch=async url=>String(url).startsWith('https://open.spotify.com/oembed')?Response.json({thumbnail_url:'https://i.scdn.co/image/abc'}):new Response('down',{status:503});
+  const res=await handleApi(new Request('https://hub.example/api/music/history/cover?track='+'C'.repeat(22),{headers:{'oai-authenticated-user-id':'owner'}}),{DB,WEBTOON_COVERS:memoryBucket()});
+  assert.equal(res.status,302);
+  assert.equal(res.headers.get('location'),'https://i.scdn.co/image/abc');
 });
 
 test('the browser can hand back a Spotify cover it found, same origin only',async t=>{
   const DB=createLocalDatabase();await applyLocalMigrations(DB);t.after(()=>DB.sqlite.close());
-  const put=(body,headers={})=>handleApi(new Request('https://hub.example/api/music/history/cover',{method:'PUT',body:JSON.stringify(body),headers:{'oai-authenticated-user-id':'owner','Content-Type':'application/json',Origin:'https://hub.example',...headers}}),{DB});
-  assert.equal((await put({track:'B'.repeat(22),url:'https://evil.example/x.jpg'})).status,400);
-  assert.equal((await put({track:'B'.repeat(22),url:'https://i.scdn.co/image/abc'},{Origin:'https://evil.example'})).status,403);
-  assert.equal((await put({track:'B'.repeat(22),url:'https://i.scdn.co/image/abc'})).status,200);
+  const WEBTOON_COVERS=memoryBucket();
+  const put=(body,headers={},query='')=>handleApi(new Request('https://hub.example/api/music/history/cover'+query,{method:'PUT',body,headers:{'oai-authenticated-user-id':'owner','Content-Type':'application/json',Origin:'https://hub.example',...headers}}),{DB,WEBTOON_COVERS});
+  assert.equal((await put(JSON.stringify({track:'B'.repeat(22),url:'https://evil.example/x.jpg'}))).status,400);
+  assert.equal((await put(JSON.stringify({track:'B'.repeat(22),url:'https://i.scdn.co/image/abc'}),{Origin:'https://evil.example'})).status,403);
+  assert.equal((await put(JSON.stringify({track:'B'.repeat(22),url:'https://i.scdn.co/image/abc'}))).status,200);
+  // The picture's bytes: must really be the image type it claims to be.
+  assert.equal((await put(new Uint8Array([1,2,3]),{'Content-Type':'image/jpeg'},'?track='+'B'.repeat(22))).status,415);
+  assert.equal((await put(jpeg,{'Content-Type':'image/jpeg',Origin:'https://evil.example'},'?track='+'B'.repeat(22))).status,403);
+  assert.equal((await put(jpeg,{'Content-Type':'image/jpeg'},'?track='+'B'.repeat(22))).status,200);
   const real=globalThis.fetch;t.after(()=>{globalThis.fetch=real;});
   globalThis.fetch=async()=>{throw new Error('should not ask Spotify');};
-  const res=await handleApi(new Request('https://hub.example/api/music/history/cover?track='+'B'.repeat(22),{headers:{'oai-authenticated-user-id':'owner'}}),{DB});
-  assert.equal(res.headers.get('location'),'https://i.scdn.co/image/abc');
+  const res=await handleApi(new Request('https://hub.example/api/music/history/cover?track='+'B'.repeat(22),{headers:{'oai-authenticated-user-id':'owner'}}),{DB,WEBTOON_COVERS});
+  assert.equal(res.status,200);
+  assert.deepEqual(new Uint8Array(await res.arrayBuffer()),jpeg);
 });

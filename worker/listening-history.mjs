@@ -1,5 +1,6 @@
 import { summaryByteLimit, validateSummary } from '../src/lib/listening-history.ts';
 import { fetchImage, imageType } from './cover-storage.mjs';
+import { accessToken } from './spotify-auth.mjs';
 
 // /api/music/history: the owner's Spotify listening summary (GET, PUT, DELETE).
 // /api/music/history/cover?track=<id>: the track's Spotify cover, found through Spotify's public oEmbed.
@@ -29,7 +30,9 @@ async function textBody(request, max) {
 }
 
 const coverCache = 'private, max-age=2592000, stale-while-revalidate=2592000';
-const redirect = (href) => new Response(null, {status:302, headers:{Location:href, 'Cache-Control':coverCache}});
+// A redirect is only the fallback when this server could not fetch the picture, so the browser must not keep it:
+// the next visit should get the picture from this site instead.
+const redirect = (href) => new Response(null, {status:302, headers:{Location:href, 'Cache-Control':'private, no-store'}});
 const picture = (body, type) => new Response(body, {headers:{'Content-Type':type, 'Cache-Control':coverCache, 'X-Content-Type-Options':'nosniff'}});
 const pictureKey = (track) => `listening-covers/v1/${track}`;
 const pictureTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -53,11 +56,28 @@ async function oembedCover(track) {
         headers:{Accept:'application/json'}, redirect:'manual', signal:AbortSignal.timeout(6000)
       });
       if (response.status === 404 || response.status === 400) return {missing:true};
-      if (!response.ok) continue;
+      if (!response.ok) { await response.body?.cancel(); continue; }
       return {url:coverUrl((await response.json())?.thumbnail_url)};
     } catch { /* timeout or network: try again */ }
   }
   return {};
+}
+
+// oEmbed is shared by everyone on the same servers and often answers 429. The owner's own Spotify connection
+// (Get Track, still open to development-mode apps) has its own quota, so it is the second place to ask.
+async function webApiCover(env, user, track) {
+  try {
+    const {token} = await accessToken(env, user);
+    const response = await fetch('https://api.spotify.com/v1/tracks/' + track, {
+      headers:{Authorization:'Bearer ' + token, Accept:'application/json'}, redirect:'manual', signal:AbortSignal.timeout(8000)
+    });
+    if (response.status === 404 || response.status === 400) { await response.body?.cancel(); return {missing:true}; }
+    if (!response.ok) { await response.body?.cancel(); return {}; }
+    const images = (await response.json())?.album?.images;
+    if (!Array.isArray(images) || !images.length) return {missing:true};
+    const best = images.find(image => image?.width >= 250 && image?.width <= 400) ?? images[0];
+    return {url:coverUrl(best?.url)};
+  } catch { return {}; }
 }
 
 // The browser can ask Spotify itself when this server cannot reach it. It hands back what it found:
@@ -86,7 +106,7 @@ async function saveCover(request, env, track) {
   return json({saved:true});
 }
 
-async function handleCover(request, env) {
+async function handleCover(request, env, user) {
   const track = new URL(request.url).searchParams.get('track') ?? '';
   if (request.method === 'PUT') return saveCover(request, env, track);
   if (request.method !== 'GET') return json({error:'method_not_allowed'}, 405);
@@ -95,29 +115,35 @@ async function handleCover(request, env) {
   // 1. The picture kept from an earlier visit.
   const stored = await bucket?.get(pictureKey(track)).catch(() => null);
   const storedType = stored?.httpMetadata?.contentType;
-  if (stored && pictureTypes.has(storedType)) return picture(stored.body, storedType);
+  if (stored && pictureTypes.has(storedType)) { const response = picture(stored.body, storedType); response.headers.set('X-Cover-Source', 'stored'); return response; }
   // 2. Its address: kept in D1, or asked of Spotify's oEmbed (and then kept).
   const saved = await env.DB?.prepare('SELECT url FROM listening_covers WHERE track_id=?').bind(track).first().catch(() => null);
   let url = saved?.url ? coverUrl(saved.url) : '';
+  let source = url ? 'saved' : 'oembed';
   if (!url) {
-    const found = await oembedCover(track);
-    if (found.missing) return json({error:'cover_not_found'}, 404);
-    if (!found.url) return json({error:'cover_unavailable'}, 502);
-    url = found.url;
+    const oembed = await oembedCover(track);
+    // oEmbed also says 404 for some tracks Spotify has moved or region-locked; Get Track still knows their album.
+    const api = oembed.url ? {} : await webApiCover(env, user, track);
+    if (api.url) source = 'spotify-api';
+    url = oembed.url || api.url || '';
+    if (!url && (oembed.missing || api.missing)) return json({error:'cover_not_found'}, 404);
+    if (!url) return json({error:'cover_unavailable'}, 502);
     await rememberUrl(env, track, url)?.catch(() => {});
   }
   // 3. The picture itself, fetched once and kept. If Spotify's image server does not answer, the browser is sent there instead.
   const image = await fetchImage(url, fetch).catch(() => null);
   if (!image || !pictureTypes.has(image.type) || image.bytes.length > pictureMaxBytes) return redirect(url);
   await bucket?.put(pictureKey(track), image.bytes, {onlyIf:{etagDoesNotMatch:'*'}, httpMetadata:{contentType:image.type}}).catch(() => {});
-  return picture(image.bytes, image.type);
+  const response = picture(image.bytes, image.type);
+  response.headers.set('X-Cover-Source', source);
+  return response;
 }
 
 export async function handleListeningHistory(request, env) {
   const userId = request.headers.get('oai-authenticated-user-id');
   if (!userId || userId.length > 200) return json({error:'authentication_required'}, 401);
   const path = new URL(request.url).pathname;
-  if (path === '/api/music/history/cover') return handleCover(request, env);
+  if (path === '/api/music/history/cover') return handleCover(request, env, userId);
   if (!env.DB) return json({error:'database_unavailable'}, 503);
   if (request.method === 'GET') {
     const row = await env.DB.prepare('SELECT summary, updated_at FROM listening_summaries WHERE user_id = ?').bind(userId).first();

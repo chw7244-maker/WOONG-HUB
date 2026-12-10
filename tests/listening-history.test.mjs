@@ -94,3 +94,15 @@ test('cover lookup retries a busy Spotify and keeps the found cover in D1',async
   assert.equal(second.status,302);
   assert.equal(calls,2);
 });
+
+test('the browser can hand back a Spotify cover it found, same origin only',async t=>{
+  const DB=createLocalDatabase();await applyLocalMigrations(DB);t.after(()=>DB.sqlite.close());
+  const put=(body,headers={})=>handleApi(new Request('https://hub.example/api/music/history/cover',{method:'PUT',body:JSON.stringify(body),headers:{'oai-authenticated-user-id':'owner','Content-Type':'application/json',Origin:'https://hub.example',...headers}}),{DB});
+  assert.equal((await put({track:'B'.repeat(22),url:'https://evil.example/x.jpg'})).status,400);
+  assert.equal((await put({track:'B'.repeat(22),url:'https://i.scdn.co/image/abc'},{Origin:'https://evil.example'})).status,403);
+  assert.equal((await put({track:'B'.repeat(22),url:'https://i.scdn.co/image/abc'})).status,200);
+  const real=globalThis.fetch;t.after(()=>{globalThis.fetch=real;});
+  globalThis.fetch=async()=>{throw new Error('should not ask Spotify');};
+  const res=await handleApi(new Request('https://hub.example/api/music/history/cover?track='+'B'.repeat(22),{headers:{'oai-authenticated-user-id':'owner'}}),{DB});
+  assert.equal(res.headers.get('location'),'https://i.scdn.co/image/abc');
+});

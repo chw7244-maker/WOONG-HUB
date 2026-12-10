@@ -50,7 +50,22 @@ async function oembedCover(track) {
   return {};
 }
 
+// The browser can ask Spotify's oEmbed itself when this server cannot reach it; it hands the cover it found back here to keep.
+async function saveCover(request, env) {
+  if (request.headers.get('Origin') !== new URL(request.url).origin || request.headers.get('Sec-Fetch-Site') === 'cross-site') return json({error:'origin_not_allowed'}, 403);
+  if (!request.headers.get('Content-Type')?.toLowerCase().startsWith('application/json')) return json({error:'json_required'}, 415);
+  let body;
+  try { body = JSON.parse(await textBody(request, 4096)); } catch { return json({error:'invalid_request'}, 400); }
+  const track = typeof body?.track === 'string' ? body.track : '', url = typeof body?.url === 'string' && body.url.length <= 500 ? coverUrl(body.url) : '';
+  if (!/^[A-Za-z0-9]{22}$/.test(track) || !url) return json({error:'invalid_request'}, 400);
+  if (!env.DB) return json({error:'database_unavailable'}, 503);
+  await env.DB.prepare('INSERT INTO listening_covers (track_id, url, updated_at) VALUES (?, ?, ?) ON CONFLICT(track_id) DO UPDATE SET url=excluded.url, updated_at=excluded.updated_at')
+    .bind(track, url, new Date().toISOString()).run();
+  return json({saved:true});
+}
+
 async function handleCover(request, env) {
+  if (request.method === 'PUT') return saveCover(request, env);
   if (request.method !== 'GET') return json({error:'method_not_allowed'}, 405);
   const track = new URL(request.url).searchParams.get('track') ?? '';
   if (!/^[A-Za-z0-9]{22}$/.test(track)) return json({error:'invalid_track'}, 400);

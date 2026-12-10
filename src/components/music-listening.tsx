@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'r
 import { Clock3, ListPlus, Music2, Play, RefreshCw, Trash2, Upload } from 'lucide-react';
 import { listeningMixes, peakHours, summaryFromFiles, validateSummary, type ListeningMix, type ListeningSummary, type SummaryTrack, type YearSummary } from '@/lib/listening-history';
 import MusicMixPlaylist from './music-mix-playlist';
+import TrackCover from './track-cover';
 import { useRail } from './football-rail';
 import { RailArrows } from './football-records';
 
@@ -12,19 +13,11 @@ const kstToday = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0,
 const cleanTitle = (title: string) => title.replace(/\s*\((?:feat|prod)[^)]*\)/gi, '').trim() || title;
 const trackUrl = (t: SummaryTrack) => t[2] ? `https://open.spotify.com/track/${t[2]}` : `https://open.spotify.com/search/${encodeURIComponent(`${t[0]} ${t[1]}`)}`;
 
-/** Track cover through the worker. A failed load (Spotify busy) tries twice more, a little later, before showing the note icon. */
-function coverSrc(id: string, attempt = 0) { return `/api/music/history/cover?track=${id}${attempt ? `&retry=${attempt}` : ''}`; }
 function Cover({ track, round }: { track?: SummaryTrack; round?: boolean }) {
-  const [attempt, setAttempt] = useState(0);
-  const [failed, setFailed] = useState(false);
-  const [waiting, setWaiting] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
   const id = track?.[2];
   return <span className={`lx-cover${round ? ' round' : ''}`}>
     <Music2 size={16} aria-hidden="true"/>
-    {id && !failed && !waiting && <img key={attempt} src={coverSrc(id, attempt)} alt="" loading="lazy" referrerPolicy="no-referrer" draggable={false}
-      onError={() => { if (attempt >= 2) setFailed(true); else { setWaiting(true); timer.current = setTimeout(() => { setWaiting(false); setAttempt(attempt + 1); }, 1200 * (attempt + 1)); } }}/>}
+    {id && <TrackCover key={id} id={id} loading="lazy"/>}
   </span>;
 }
 
@@ -52,7 +45,7 @@ function Wrapped({ id, year, summary, previous, latest }: { id: string; year: Ye
   const diff = previous ? Math.round(year.hours - previous.hours) : null;
   const kicker = id === 'all' ? `${summary.first.slice(0, 4)}년 ${Number(summary.first.slice(5, 7))}월부터` : latest ? `${id}년 · ${Number(year.lastDay.slice(5, 7))}월 ${Number(year.lastDay.slice(8))}일까지` : `${id}년`;
   return <section className="lx-wrap lx-c4" aria-label={`${id === 'all' ? '전체' : id + '년'} 결산`}>
-    <div className="lx-wrap-bg" aria-hidden="true" style={top?.[2] ? { backgroundImage: `url("/api/music/history/cover?track=${top[2]}")` } : undefined}/>
+    <div className="lx-wrap-bg" aria-hidden="true">{top?.[2] && <TrackCover key={top[2]} id={top[2]}/>}</div>
     <div className="lx-wrap-top">
       <div><div className="lx-kicker">{kicker}</div><div className="lx-big">{number.format(Math.round(year.hours))}<small>시간</small></div>
         <div className="lx-sub">하루 평균 {Math.round(year.hours * 60 / year.days)}분{diff !== null && diff !== 0 ? ` · 작년보다 ${Math.abs(diff)}시간 ${diff > 0 ? '더' : '덜'} 들었어요` : ''}</div></div>
@@ -200,7 +193,7 @@ export default function MusicListening() {
       <h2 className="lx-sec"><b>4</b>플레이리스트로 만들기</h2>
       <section className="lx-glass"><div className="lx-h"><h3>결산으로 바로 만드는 플레이리스트</h3><small>기록에 곡 정보가 있어 검색 없이 바로 담겨요</small></div>
         <div className="mx-grid">{mixes.map(m => <article key={m.key} className="mx-card">
-          <div className="mx-stack" aria-hidden="true">{[m.tracks[1], m.tracks[2], m.tracks[0]].map((t, n) => t && <img key={n} src={`/api/music/history/cover?track=${summary.tracks[t.index][2]}`} alt="" loading="lazy" referrerPolicy="no-referrer"/>)}</div>
+          <div className="mx-stack" aria-hidden="true">{[m.tracks[1], m.tracks[2], m.tracks[0]].map((t, n) => t && <TrackCover key={n} id={summary.tracks[t.index][2]} loading="lazy"/>)}</div>
           <div className="mx-meta"><b>{m.kicker}</b><strong>{m.title}</strong><small>{m.sub}</small></div>
           <button type="button" className="mx-go" onClick={() => setMix(m)}><i/>Spotify에 만들기</button>
         </article>)}</div>

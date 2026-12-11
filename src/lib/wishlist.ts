@@ -6,8 +6,8 @@ export const wishStatuses = ['want', 'buy', 'done'] as const;
 export type WishStatus = typeof wishStatuses[number];
 export const wishStatusLabels: Record<WishStatus, string> = { want: '갖고 싶어요', buy: '살 거예요', done: '샀어요' };
 export const wishCategories = ['오디오', '게임', '전자기기', '패션', '생활'];
-export type PriceSource = 'page' | 'naver' | 'manual';
-export const priceSourceLabels: Record<PriceSource, string> = { page: '쇼핑몰 가격', naver: '네이버 쇼핑 최저가', manual: '직접 적음' };
+export type PriceSource = 'page' | 'manual';
+export const priceSourceLabels: Record<PriceSource, string> = { page: '쇼핑몰 가격', manual: '직접 적음' };
 
 /** What the page sends when it adds or edits an item. */
 export type WishInput = {
@@ -23,7 +23,7 @@ export type WishItem = WishInput & {
   low90: number | null;
 };
 export type PricePoint = { day: string; price: number; source: PriceSource };
-export type WishSync = { lastRunAt: string | null; running: boolean; naver: boolean };
+export type WishSync = { lastRunAt: string | null; running: boolean };
 
 export const maxPrice = 1_000_000_000;
 const idPattern = /^[A-Za-z0-9_-]{1,80}$/;
@@ -148,17 +148,3 @@ export function readProductPage(html: string, pageUrl: string): Found {
   };
 }
 
-/** Naver shopping search results whose titles share most words with the item's name; the lowest of them. */
-export function naverLowest(items: { title?: string; lprice?: string; mallName?: string }[], name: string) {
-  const words = (value: string) => value.replace(/<[^>]+>/g, '').toLowerCase().split(/[^0-9a-z가-힣]+/).filter(word => word.length > 1);
-  const wanted = words(name);
-  if (!wanted.length) return null;
-  let best: { price: number; mall: string } | null = null;
-  for (const item of items) {
-    const have = new Set(words(item.title ?? ''));
-    const share = wanted.filter(word => have.has(word)).length / wanted.length;
-    const p = parsePrice(item.lprice);
-    if (share >= 0.6 && p && (!best || p < best.price)) best = { price: p, mall: item.mallName ?? '' };
-  }
-  return best;
-}

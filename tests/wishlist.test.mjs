@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {handleWishlist,fetchableUrl,claimDailyCheck,runDailyCheck} from '../worker/wishlist.mjs';
-import {readProductPage,naverLowest,priceStats,dropPercent,validateWishInput,shopName,parsePrice} from '../src/lib/wishlist.ts';
+import {readProductPage,priceStats,dropPercent,validateWishInput,shopName,parsePrice} from '../src/lib/wishlist.ts';
 import {createLocalDatabase,applyLocalMigrations} from '../scripts/local-db.mjs';
 
 const origin='https://hub.example';
@@ -27,11 +27,6 @@ test('server never fetches local or bare-IP addresses',()=>{
   assert.equal(fetchableUrl('http://127.0.0.1/'),'');
   assert.equal(fetchableUrl('http://intranet/'),'');
   assert.equal(fetchableUrl('https://www.coupang.com/vp/products/1'),'https://www.coupang.com/vp/products/1');
-});
-
-test('naver lowest price only counts results that match the name',()=>{
-  const best=naverLowest([{title:'<b>젠하이저</b> HD 660S2 헤드폰',lprice:'719000',mallName:'A'},{title:'HD 660S2 케이스',lprice:'19000'},{title:'젠하이저 HD 660S2 오픈형',lprice:'735000'}],'젠하이저 HD 660S2 오픈형 헤드폰');
-  assert.deepEqual(best,{price:719000,mall:'A'});
 });
 
 test('price stats: low, high, average and the days it changed',()=>{
@@ -77,15 +72,14 @@ test('save, record prices, check now, history and delete',async()=>{
   assert.equal((await env.DB.prepare('SELECT COUNT(*) AS n FROM wish_prices').first()).n,0);
 });
 
-test('a refused shop page leaves an error and Naver fills the price when keys are set',async()=>{
+test('a refused shop page leaves an error and a typed price is kept',async()=>{
   const env=await setup();
-  const fetcher=async url=>String(url).startsWith('https://openapi.naver.com')?Response.json({items:[{title:'젠하이저 HD 660S2 오픈형 헤드폰',lprice:'705000',mallName:'B'}]}):new Response('blocked',{status:403});
+  const fetcher=async()=>new Response('blocked',{status:403});
   await handleWishlist(req('/api/wishlist/item',{method:'PUT',body:{item:item({price:null})}}),env,null,fetcher);
   let body=await (await handleWishlist(req('/api/wishlist/check?id=hd660',{method:'POST'}),env,null,fetcher)).json();
   assert.equal(body.found,false);assert.equal(body.items[0].checkError,'blocked');
-  env.NAVER_CLIENT_ID='id';env.NAVER_CLIENT_SECRET='secret';
-  body=await (await handleWishlist(req('/api/wishlist/check?id=hd660',{method:'POST'}),env,null,fetcher)).json();
-  assert.equal(body.items[0].price,705000);assert.equal(body.items[0].priceSource,'naver');
+  body=await (await handleWishlist(req('/api/wishlist/item',{method:'PUT',body:{item:item({price:705000})}}),env,null,fetcher)).json();
+  assert.equal(body.items[0].price,705000);assert.equal(body.items[0].priceSource,'manual');
   const preview=await (await handleWishlist(req('/api/wishlist/preview',{method:'POST',body:{url:'https://www.coupang.com/vp/products/1'}}),env,null,fetcher)).json();
   assert.deepEqual(preview,{error:'blocked',shop:'쿠팡'});
 });

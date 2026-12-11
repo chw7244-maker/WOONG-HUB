@@ -1,4 +1,4 @@
-import { kstDay, naverLowest, readProductPage, safeShopUrl, shopName, validateWishInput } from '../src/lib/wishlist.ts';
+import { kstDay, readProductPage, safeShopUrl, shopName, validateWishInput } from '../src/lib/wishlist.ts';
 import { coverKey, fetchImage, imageType } from './cover-storage.mjs';
 
 /*
@@ -10,9 +10,8 @@ import { coverKey, fetchImage, imageType } from './cover-storage.mjs';
  * /api/wishlist/check     POST ?id=: check one item's price now.
  * /api/wishlist/image     GET ?id=: the kept picture. PUT ?id= (image bytes): a picture chosen on the device.
  *
- * Prices come from the shop page itself (JSON-LD, meta tags) and, when the site has NAVER_CLIENT_ID and
- * NAVER_CLIENT_SECRET, from Naver shopping search's lowest price. Many shops refuse server requests, so a price
- * the owner types is kept in the record too.
+ * Prices come from the shop page itself (JSON-LD, meta tags). Many shops refuse server requests, so a price the
+ * owner types is kept in the record too. (Naver's shopping search API closed on 2026-07-31 with no replacement.)
  */
 const DAY = 24 * 60 * 60 * 1000;
 const maxItems = 500;
@@ -85,19 +84,6 @@ export async function lookupPage(url, fetcher = fetch) {
   } catch { return { error: 'unavailable', shop: shopName(href) }; }
 }
 
-export async function naverPrice(env, name, fetcher = fetch) {
-  if (!env.NAVER_CLIENT_ID || !env.NAVER_CLIENT_SECRET || !name) return null;
-  try {
-    const response = await fetcher(`https://openapi.naver.com/v1/search/shop.json?display=20&sort=sim&query=${encodeURIComponent(name.slice(0, 80))}`, {
-      headers: { 'X-Naver-Client-Id': env.NAVER_CLIENT_ID, 'X-Naver-Client-Secret': env.NAVER_CLIENT_SECRET, Accept: 'application/json' },
-      redirect: 'manual', signal: AbortSignal.timeout(6000),
-    });
-    if (!response.ok) { await response.body?.cancel(); return null; }
-    const body = await response.json();
-    return naverLowest(Array.isArray(body?.items) ? body.items : [], name);
-  } catch { return null; }
-}
-
 const imageKey = (user, id) => coverKey('wishlist-images', user, id);
 
 async function keepImage(env, user, id, source, fetcher) {
@@ -117,7 +103,7 @@ async function recordPrice(db, user, id, price, source, now = new Date()) {
   ]);
 }
 
-/** One item's price now: the shop page, then Naver's lowest price. Writes the record when a price is found. */
+/** One item's price now, read from the shop page. Writes the record when a price is found. */
 export async function checkItem(env, user, row, fetcher = fetch, now = new Date()) {
   let found = null, error = '';
   if (row.url) {
@@ -126,10 +112,6 @@ export async function checkItem(env, user, row, fetcher = fetch, now = new Date(
     else error = page.error ?? 'no_price';
     if (!row.has_image && page.image && await keepImage(env, user, row.id, page.image, fetcher))
       await env.DB.prepare('UPDATE wish_items SET has_image=1, image_url=? WHERE user_id=? AND id=?').bind(page.image, user, row.id).run();
-  }
-  if (!found) {
-    const naver = await naverPrice(env, row.title, fetcher);
-    if (naver) found = { price: naver.price, source: 'naver' };
   }
   if (found) await recordPrice(env.DB, user, row.id, found.price, found.source, now);
   else await env.DB.prepare('UPDATE wish_items SET checked_at=?, check_error=? WHERE user_id=? AND id=?').bind(now.toISOString(), error || (row.url ? 'no_price' : 'no_link'), user, row.id).run();
@@ -176,7 +158,7 @@ async function listItems(db, user) {
 
 async function syncInfo(env, user) {
   const row = await env.DB.prepare('SELECT lease_until, last_run_at FROM wish_sync WHERE user_id=?').bind(user).first();
-  return { lastRunAt: row?.last_run_at || null, running: (row?.lease_until ?? 0) > Date.now(), naver: !!(env.NAVER_CLIENT_ID && env.NAVER_CLIENT_SECRET) };
+  return { lastRunAt: row?.last_run_at || null, running: (row?.lease_until ?? 0) > Date.now() };
 }
 
 async function saveItem(request, env, ctx, user, fetcher) {
@@ -272,7 +254,6 @@ export async function handleWishlist(request, env, ctx, fetcher = fetch) {
       try { body = await jsonBody(request, 4096); } catch { return json({ error: 'invalid_request' }, 400); }
       const result = await lookupPage(typeof body?.url === 'string' ? body.url : '', fetcher);
       if (result.error === 'invalid_url') return json(result, 400);
-      // A shop that refuses the server may still be in Naver shopping, found by the name the owner types later.
       return json(result);
     }
     if (path === '/api/wishlist/check') {

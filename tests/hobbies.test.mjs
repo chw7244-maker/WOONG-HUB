@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { advanceWatch, koreanWeekday, progressLabel, recordBookPage, restoreWatchProgress, validateWatch, watchingNow, watchStatusLabels, watchTypeFilter, weeklyWatchPlan } from '../src/lib/watch.ts';
+import { advanceWatch, catalogLink, watchCoverUrl, koreanWeekday, progressLabel, recordBookPage, restoreWatchProgress, validateWatch, watchingNow, watchStatusLabels, watchTypeFilter, weeklyWatchPlan } from '../src/lib/watch.ts';
 import { initial, todayKST, validateData } from '../src/lib/store.ts';
 import { mergeData } from '../src/lib/merge.ts';
 import { searchEntries } from '../src/lib/search.ts';
@@ -334,6 +334,38 @@ test('TMDB lookup handles missing configuration and only returns validated poste
   assert.deepEqual((await response.json()).items, [{ id: 12, title: '콘택트', year: '1997', posterPath: '/poster.jpg' }]);
   const redirect = await handleWatchSearch(search, { TMDB_READ_TOKEN: 'test-token' }, async () => Response.redirect('https://example.com/'));
   assert.equal(redirect.status, 502);
+});
+
+test('anime lookup searches TMDB series and films, keeps animation only, and falls back to AniList covers', async () => {
+  const search = request('/api/watch/search?type=anime&q=%ED%94%84%EB%A6%AC%EB%A0%8C');
+  const tmdb = async url => {
+    const media = new URL(url).pathname.endsWith('/tv') ? 'tv' : 'movie';
+    return Response.json({ results: media === 'tv'
+      ? [{ id: 209867, name: '장송의 프리렌', first_air_date: '2023-09-29', poster_path: '/frieren.jpg', genre_ids: [16, 10759], popularity: 90 },
+        { id: 5, name: '실사 드라마', first_air_date: '2020-01-01', poster_path: '/live.jpg', genre_ids: [18], popularity: 99 }]
+      : [{ id: 372058, title: '너의 이름은.', release_date: '2016-08-26', poster_path: '/name.jpg', genre_ids: [16, 10749], popularity: 95 }] });
+  };
+  const found = await (await handleWatchSearch(search, { TMDB_READ_TOKEN: 'token' }, tmdb)).json();
+  assert.deepEqual(found.items, [
+    { id: 372058, title: '너의 이름은.', year: '2016', posterPath: '/name.jpg', media: 'movie' },
+    { id: 209867, title: '장송의 프리렌', year: '2023', posterPath: '/frieren.jpg', media: 'tv' }]);
+  const cover = 'https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587-qQTzQnEJJ3oB.jpg';
+  const fallback = await (await handleWatchSearch(search, { TMDB_READ_TOKEN: 'token' }, async (url, options) => {
+    if (String(url).startsWith('https://graphql.anilist.co')) {
+      assert.equal(options.method, 'POST');
+      assert.equal(options.redirect, 'manual');
+      return Response.json({ data: { Page: { media: [{ id: 154587, format: 'TV', seasonYear: 2023, title: { romaji: 'Sousou no Frieren', english: 'Frieren: Beyond Journey’s End' }, coverImage: { large: cover } },
+        { id: 1, format: 'MOVIE', title: { romaji: 'Bad cover' }, coverImage: { large: 'https://evil.example/x.jpg' } }] } } });
+    }
+    return Response.json({ results: [] });
+  })).json();
+  assert.deepEqual(fallback.items, [{ id: 154587, title: 'Frieren: Beyond Journey’s End', year: '2023', media: 'tv', source: 'anilist', coverUrl: cover }]);
+  const entry = { id: 'a', url: '' };
+  assert.equal(watchCoverUrl(validateWatch({ type: 'anime', status: 'watching', season: 2, updatedAt: '2026-12-11T00:00:00Z', catalog: fallback.items[0] }), entry), cover);
+  assert.equal(catalogLink('anime', fallback.items[0]), 'https://anilist.co/anime/154587');
+  assert.equal(catalogLink('anime', found.items[0]), 'https://www.themoviedb.org/movie/372058?language=ko-KR');
+  assert.throws(() => validateWatch({ type: 'anime', status: 'planned', updatedAt: '2026-12-11T00:00:00Z', catalog: { id: 1, title: 'x', coverUrl: cover } }));
+  assert.throws(() => validateWatch({ type: 'movie', status: 'planned', season: 1, updatedAt: '2026-12-11T00:00:00Z' }));
 });
 
 test('weather proxy uses the fixed forecast origin and validates the city before requesting it', async () => {

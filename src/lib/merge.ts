@@ -47,7 +47,7 @@ export function mergeData(base: HubData, local: HubData, remote: HubData): { dat
     conflicts++;
   }
   const preferences = { ...remote.preferences };
-  for (const key of ['theme','city','widgets','calendarHiddenSources','mediaWidgets','pinnedAudioSetup','pinnedNote','homeOrder','hiddenNewWidgets'] as const) {
+  for (const key of ['theme','city','widgets','calendarHiddenSources','mediaWidgets','pinnedAudioSetup','audioSetupRecent','pinnedNote','homeOrder','hiddenNewWidgets'] as const) {
     if (!same(local.preferences[key], base.preferences[key])) Object.assign(preferences, { [key]: local.preferences[key] });
   }
   if (local.preferences.hobbyFavoriteIds || remote.preferences.hobbyFavoriteIds || base.preferences.hobbyFavoriteIds) {

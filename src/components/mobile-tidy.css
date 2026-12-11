@@ -15,8 +15,8 @@
   /* 오디오: the bar is first, or second under the 청음 조합 card when there is one. */
   .app-shell .main-content .audio-hub > .page-heading.section-heading,
   .app-shell .main-content .audio-hub > .audio-view-tabs { grid-row: 1; }
-  .app-shell .main-content .audio-hub:has(> .audio-feature) > .audio-feature { grid-row: 1; }
-  .app-shell .main-content .audio-hub:has(> .audio-feature) > :is(.page-heading.section-heading, .audio-view-tabs) { grid-row: 2; }
+  .app-shell .main-content .audio-hub:has(> .setup-now) > .setup-now { grid-row: 1; }
+  .app-shell .main-content .audio-hub:has(> .setup-now) > :is(.page-heading.section-heading, .audio-view-tabs) { grid-row: 2; }
   /* 음악: the Spotify card or cover flow stays first, the bar second. */
   .app-shell .main-content .music-hub > .music-hero { grid-row: 1; }
   .app-shell .main-content .music-hub > :is(.page-heading.section-heading, .music-view-tabs) { grid-row: 2; }

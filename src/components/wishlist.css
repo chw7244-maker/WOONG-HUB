@@ -90,8 +90,43 @@
 .wish-form { display: grid; grid-template-columns: 240px 1fr; gap: 22px 24px; padding: 20px 26px 24px; }
 .wish-form-side { display: flex; flex-direction: column; gap: 12px; }
 .wish-img-pick { width: 100%; border-radius: 20px; }
-.wish-img-change { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; color: var(--text); background: color-mix(in srgb, #fff 82%, transparent); border-radius: 999px; padding: 4px 10px; backdrop-filter: blur(6px); white-space: nowrap; }
 .wish-form-note { font-size: 12px; color: var(--muted); line-height: 1.6; }
+.wish-form[hidden] { display: none; }
+.wish-img img.found { mix-blend-mode: normal; object-fit: cover; }
+.wish-img-bar { display: flex; gap: 6px; margin-top: -4px; }
+.wish-img-bar button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 34px; border: 0; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; padding: 0 10px; }
+.wish-img-find { color: var(--text); background: color-mix(in srgb, #fff 70%, transparent); box-shadow: 0 6px 16px #2a3a341a, inset 0 0 0 1px #ffffffb0; backdrop-filter: blur(10px); }
+:root[data-theme='dark'] .wish-img-find { background: color-mix(in srgb, #fff 10%, transparent); box-shadow: 0 6px 16px #0000004d, inset 0 0 0 1px #ffffff1f; }
+.wish-img-mine { color: var(--accent); background: var(--accent-soft); }
+.wish-suggest { border-radius: 16px; padding: 10px; background: color-mix(in srgb, var(--accent-soft) 60%, transparent); }
+.wish-suggest p { font-size: 12px; line-height: 1.5; color: var(--muted); margin: 0 0 8px; }
+.wish-suggest p b { display: block; color: var(--text); font-weight: 700; }
+.wish-suggest-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.wish-suggest-row button { aspect-ratio: 1; border: 0; padding: 0; border-radius: 10px; overflow: hidden; background: #fff; box-shadow: 0 0 0 1px #0000000d; }
+.wish-suggest-row button img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.wish-suggest-row button[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--accent-strong); }
+.wish-suggest-row button.more { font-size: 12px; font-weight: 700; color: var(--accent); background: color-mix(in srgb, #fff 70%, transparent); }
+:root[data-theme='dark'] .wish-suggest-row button.more { background: color-mix(in srgb, #fff 8%, transparent); }
+.wish-dialog-head.finder { justify-content: center; }
+.wish-dialog-head.finder .wish-back { margin: 0 -6px 0 0; }
+.wish-dialog-head.finder .wish-back + h2 + .icon-button { position: absolute; right: 22px; }
+.dialog.wish-dialog { position: relative; }
+.wish-finder { padding: 16px 26px 22px; display: grid; gap: 12px; }
+.wish-finder-search { display: flex; align-items: center; gap: 8px; padding: 5px 5px 5px 14px; border-radius: 999px; background: var(--input); box-shadow: var(--wish-press); color: var(--muted); }
+.wish-finder-search input { flex: 1; min-width: 0; border: 0; background: transparent; box-shadow: none; outline: 0; padding: 6px 0; font-size: 14px; font-weight: 600; color: var(--text); }
+.wish-finder-search .wish-pill { min-height: 34px; }
+.wish-finder-cap { font-size: 12px; color: var(--muted); margin: 0; }
+.wish-finder-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; max-height: min(56dvh, 420px); overflow-y: auto; padding: 4px; margin: -4px; }
+.wish-finder-grid button { position: relative; display: grid; gap: 5px; border: 0; background: none; padding: 0; text-align: center; min-width: 0; }
+.wish-finder-pic { display: block; aspect-ratio: 1; border-radius: 16px; overflow: hidden; background: #fff; box-shadow: 0 8px 18px #2a3a3414, inset 0 0 0 1px #0000000a; }
+.wish-finder-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.wish-finder-grid small { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wish-finder-grid button[aria-pressed='true'] .wish-finder-pic { box-shadow: 0 0 0 3px var(--accent-strong), 0 10px 22px #2a3a3426; }
+.wish-finder-check { position: absolute; top: 7px; right: 7px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-strong); color: var(--on-accent); box-shadow: 0 3px 8px #0003; }
+.wish-finder-foot { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.wish-finder-foot p { flex: 1; font-size: 12px; color: var(--muted); margin: 0; }
+.wish-finder-foot .wish-pill.primary { flex: 0 0 auto; padding: 0 22px; }
+.wish-finder-foot .wish-pill.primary:disabled { opacity: .45; }
 .wish-fields { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .wish-f { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .wish-f > span { font-size: 12px; color: var(--muted); font-weight: 600; }
@@ -201,9 +236,17 @@
   .dialog.wish-dialog, .dialog.wish-detail { width: 100%; max-height: 94dvh; border-radius: 28px 28px 0 0; }
   .wish-form { grid-template-columns: 1fr; padding: 14px 16px 24px; }
   .wish-form-side { display: grid; grid-template-columns: 110px 1fr; gap: 10px 12px; align-items: start; }
-  .wish-form-side .wish-img-pick { grid-row: 1 / 3; }
-  .wish-img-change span, .wish-img-change { font-size: 12px; padding: 3px 8px; }
+  .wish-form-side .wish-img-pick { grid-row: 1; }
+  .wish-img-bar { grid-column: 2; flex-direction: column; gap: 5px; margin: 0; align-self: center; }
+  .wish-form-side .wish-suggest, .wish-form-side .wish-f, .wish-form-side .wish-form-note { grid-column: 1 / -1; }
   .wish-dialog-head { padding: 18px 16px 0; flex-wrap: wrap; }
+  .wish-dialog-head small { order: 3; flex-basis: 100%; }
+  .wish-dialog-head.finder .wish-back + h2 + .icon-button { right: 12px; }
+  .wish-finder { padding: 12px 16px 18px; }
+  .wish-finder-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; max-height: none; }
+  .wish-finder-foot { flex-wrap: wrap; position: sticky; bottom: 0; background: var(--panel); padding-top: 8px; }
+  .wish-finder-foot p { flex-basis: 100%; }
+  .wish-finder-foot .wish-pill, .wish-finder-foot .wish-pill.primary { flex: 1; }
   .wish-foot { position: sticky; bottom: 0; }
   .wish-foot .wish-pill { flex: 1; }
   .wd { grid-template-columns: 1fr; padding: 18px 16px 30px; gap: 14px; }

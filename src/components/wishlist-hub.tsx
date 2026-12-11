@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { ArrowDownWideNarrow, ArrowUpRight, Bell, Check, Gamepad2, Headphones, Heart, ImagePlus, Link2, Monitor, Package, Plus, RefreshCw, Shirt, Sofa, Trash2, X, type LucideIcon } from 'lucide-react';
+import { ArrowDownWideNarrow, ArrowUpRight, Bell, Check, ChevronLeft, Gamepad2, Headphones, Heart, ImagePlus, Link2, Monitor, Package, Plus, RefreshCw, Search, Shirt, Sofa, Trash2, X, type LucideIcon } from 'lucide-react';
 import Dialog from './dialog';
 import {
   dropPercent, kstDay, manwon, priceSourceLabels, priceStats, reachedTarget, shortDay, wishCategories, wishStatusLabels, wishStatuses, won,
@@ -22,6 +22,17 @@ const api = async <T,>(path: string, init?: RequestInit & { json?: unknown }) =>
   const body = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(body?.error ?? 'request_failed');
   return body as T;
+};
+type Photo = { url: string; thumb: string; site: string };
+const photoErrors: Record<string, string> = {
+  no_key: '사진 검색을 쓰려면 Sites 시크릿에 카카오 REST API 키(KAKAO_REST_API_KEY)가 있어야 해요.',
+  key_rejected: '카카오가 사진 검색 키를 받지 않았어요. 키를 확인해 주세요.',
+  limited: '오늘 사진 검색을 너무 많이 했어요. 잠시 뒤에 다시 찾아 주세요.',
+};
+const findPhotos = async (query: string) => {
+  const found = await api<{ photos?: Photo[]; error?: string }>(`/api/wishlist/photos?q=${encodeURIComponent(query)}`);
+  if (found.error) throw new Error(found.error);
+  return found.photos ?? [];
 };
 const pictureOf = (item: WishItem) => item.hasImage ? `/api/wishlist/image?id=${encodeURIComponent(item.id)}&v=${encodeURIComponent(item.updatedAt)}` : item.imageUrl;
 const timeLabel = (iso: string) => {
@@ -126,8 +137,8 @@ export default function WishlistHub({ onAlerts }: { onAlerts?: (items: WishItem[
       setToast(e instanceof Error && e.message === 'invalid_url' ? 'http:// 또는 https:// 로 시작하는 상품 링크를 넣어 주세요.' : '링크를 읽지 못했어요. 다시 시도해 주세요.');
     } finally { setBusy(false); }
   }
-  async function save(draft: WishInput, fromPage: boolean, file?: Blob | null) {
-    const body = await api<{ items: WishItem[] }>('/api/wishlist/item', { method: 'PUT', json: { item: draft, priceFromPage: fromPage } });
+  async function save(draft: WishInput, fromPage: boolean, file?: Blob | null, imageFallback = '') {
+    const body = await api<{ items: WishItem[] }>('/api/wishlist/item', { method: 'PUT', json: { item: draft, priceFromPage: fromPage, ...(imageFallback ? { imageFallback } : {}) } });
     if (file) {
       await fetch(`/api/wishlist/image?id=${encodeURIComponent(draft.id)}`, { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': file.type }, body: file });
       await load();
@@ -192,7 +203,7 @@ export default function WishlistHub({ onAlerts }: { onAlerts?: (items: WishItem[
       {shown.length > 0 && <div className="wish-grid">{shown.map(item => <Card key={item.id} item={item} onOpen={() => setOpenId(item.id)} onFavorite={() => void patch(item, { favorite: !item.favorite })}/>)}</div>}
     </section>
     {editor && <WishEditor key={editor.draft.id} {...editor} categories={categories} onClose={() => setEditor(null)}
-      onSave={async (draft, fromPage, file) => { await save(draft, fromPage, file); setEditor(null); setToast(editor.isNew ? '관심 상품에 담았어요.' : '고쳤어요.'); }}/>}
+      onSave={async (draft, fromPage, file, fallback) => { await save(draft, fromPage, file, fallback); setEditor(null); setToast(editor.isNew ? '관심 상품에 담았어요.' : '고쳤어요.'); }}/>}
     {opened && !editor && <WishDetail item={opened} onClose={() => setOpenId(null)} onPatch={(change, message) => void patch(opened, change, message)}
       onEdit={() => setEditor({ draft: { id: opened.id, title: opened.title, url: opened.url, shop: opened.shop, category: opened.category, status: opened.status, favorite: opened.favorite, targetPrice: opened.targetPrice, memo: opened.memo, price: opened.price, imageUrl: opened.imageUrl }, fromPage: false, isNew: false })}
       onChecked={list => accept(list)} onDelete={async () => {
@@ -223,7 +234,7 @@ const priceText = (value: number | null) => value === null ? '' : won(value);
 const readPrice = (value: string) => { const digits = value.replace(/[^\d]/g, ''); return digits ? Math.min(Number(digits), 1_000_000_000) : null; };
 
 function WishEditor({ draft: initial, fromPage, note, isNew, categories, onClose, onSave }: {
-  draft: WishInput; fromPage: boolean; note?: string; isNew: boolean; categories: string[]; onClose: () => void; onSave: (draft: WishInput, fromPage: boolean, file?: Blob | null) => Promise<void>;
+  draft: WishInput; fromPage: boolean; note?: string; isNew: boolean; categories: string[]; onClose: () => void; onSave: (draft: WishInput, fromPage: boolean, file?: Blob | null, imageFallback?: string) => Promise<void>;
 }) {
   const [draft, setDraft] = useState(initial);
   const [priceTouched, setPriceTouched] = useState(false);
@@ -234,35 +245,63 @@ function WishEditor({ draft: initial, fromPage, note, isNew, categories, onClose
   const [error, setError] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
   const set = (change: Partial<WishInput>) => setDraft(value => ({ ...value, ...change }));
+  // Photos found by the product's name. A new item whose link brought no picture gets them on its own, first one chosen.
+  const [chosen, setChosen] = useState<Photo | null>(null);
+  const [suggested, setSuggested] = useState<Photo[]>([]);
+  const [finder, setFinder] = useState(false);
+  const autoFind = useRef(isNew && !initial.imageUrl);
+  async function suggest(title: string) {
+    if (!autoFind.current || !title.trim()) return;
+    autoFind.current = false;
+    const photos = await findPhotos(title).catch(() => []);
+    setSuggested(photos.slice(0, 4));
+    if (photos[0]) setChosen(current => current ?? photos[0]);
+  }
+  useEffect(() => { void suggest(initial.title); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (chosen) { setDraft(value => ({ ...value, imageUrl: chosen.url })); setFile(null); setPreview(''); } }, [chosen]);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
   async function pick(chosen?: File) {
     if (!chosen) return;
     const small = await shrinkPicture(chosen);
     if (!small || small.size > 1024 * 1024) { setError('사진을 읽지 못했어요. 다른 사진을 골라 주세요.'); return; }
-    setFile(small); setPreview(URL.createObjectURL(small)); setError('');
+    setChosen(null); set({ imageUrl: initial.imageUrl }); setFile(small); setPreview(URL.createObjectURL(small)); setError('');
   }
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!draft.title.trim()) { setError('상품 이름을 적어 주세요.'); return; }
     setSaving(true);
-    try { await onSave({ ...draft, title: draft.title.trim(), category: draft.category.trim() || '생활' }, fromPage && !priceTouched, file); }
+    try { await onSave({ ...draft, title: draft.title.trim(), category: draft.category.trim() || '생활' }, fromPage && !priceTouched, file, chosen && !file ? chosen.thumb : ''); }
     catch (e) { setError(e instanceof Error && e.message === 'invalid_url' ? '링크는 http:// 또는 https:// 로 시작해야 해요.' : '저장하지 못했어요. 다시 시도해 주세요.'); setSaving(false); }
   }
   const pictureItem = { id: draft.id, hasImage: false, imageUrl: draft.imageUrl, updatedAt: '', category: draft.category, title: draft.title };
-  return <Dialog title={isNew ? '관심 상품 담기' : '관심 상품 고치기'} onClose={onClose} className="wish-dialog" focusField={isNew && !draft.title}
-    header={<div className="wish-dialog-head"><h2>{isNew ? '관심 상품 담기' : '관심 상품 고치기'}</h2>{note && <small>{note}</small>}<button type="button" className="icon-button" aria-label="창 닫기" onClick={onClose}><X size={19}/></button></div>}>
-    <form className="wish-form" onSubmit={submit}>
+  const title = isNew ? '관심 상품 담기' : '관심 상품 고치기';
+  return <Dialog title={finder ? '사진 찾기' : title} onClose={finder ? () => setFinder(false) : onClose} className="wish-dialog" focusField={isNew && !draft.title}
+    header={finder
+      ? <div className="wish-dialog-head finder"><button type="button" className="icon-button wish-back" aria-label="담기 창으로 돌아가기" onClick={() => setFinder(false)}><ChevronLeft size={20}/></button><h2>사진 찾기</h2><button type="button" className="icon-button" aria-label="창 닫기" onClick={onClose}><X size={19}/></button></div>
+      : <div className="wish-dialog-head"><h2>{title}</h2>{note && <small>{note}</small>}<button type="button" className="icon-button" aria-label="창 닫기" onClick={onClose}><X size={19}/></button></div>}>
+    {finder && <PhotoFinder name={draft.title} current={chosen} onCancel={() => setFinder(false)} onPick={photo => { setChosen(photo); setFinder(false); }}/>}
+    <form className="wish-form" onSubmit={submit} hidden={finder}>
       <div className="wish-form-side">
-        <button type="button" className="wish-img wish-img-pick" onClick={() => fileInput.current?.click()} aria-label="사진 고르기">
-          {preview ? <img src={preview} alt=""/> : <Picture item={pictureItem} large/>}
-          <span className="wish-img-change"><ImagePlus size={14} aria-hidden="true"/>사진 바꾸기</span>
+        <button type="button" className="wish-img wish-img-pick" onClick={() => fileInput.current?.click()} aria-label="내 사진 고르기">
+          {preview ? <img src={preview} alt=""/> : chosen ? <img className="found" src={chosen.thumb} alt="" referrerPolicy="no-referrer"/> : <Picture item={pictureItem} large/>}
         </button>
+        <div className="wish-img-bar">
+          <button type="button" className="wish-img-find" onClick={() => setFinder(true)}><Search size={14} aria-hidden="true"/>이름으로 사진 찾기</button>
+          <button type="button" className="wish-img-mine" onClick={() => fileInput.current?.click()}><ImagePlus size={14} aria-hidden="true"/>내 사진</button>
+        </div>
         <input ref={fileInput} type="file" accept="image/*" hidden onChange={event => void pick(event.target.files?.[0])}/>
+        {suggested.length > 0 && !file && <div className="wish-suggest">
+          <p><b>링크에서 사진을 못 가져왔어요.</b> 이름으로 찾은 사진이에요.</p>
+          <div className="wish-suggest-row" role="group" aria-label="이름으로 찾은 사진">
+            {suggested.map((photo, index) => <button key={photo.url} type="button" aria-pressed={chosen?.url === photo.url} aria-label={`${index + 1}번째 사진${photo.site ? ` (${photo.site})` : ''}`} onClick={() => setChosen(photo)}><img src={photo.thumb} alt="" referrerPolicy="no-referrer"/></button>)}
+            <button type="button" className="more" onClick={() => setFinder(true)}>더 보기</button>
+          </div>
+        </div>}
         <label className="wish-f"><span>링크</span><input type="url" inputMode="url" placeholder="https://" maxLength={2000} value={draft.url} onChange={event => set({ url: event.target.value })}/></label>
-        <p className="wish-form-note">사진은 HUB에 따로 보관해요. 쇼핑몰 링크가 바뀌거나 내려가도 사진은 남아요.</p>
+        {!suggested.length && <p className="wish-form-note">사진은 HUB에 따로 보관해요. 쇼핑몰 링크가 바뀌거나 내려가도 사진은 남아요.</p>}
       </div>
       <div className="wish-fields">
-        <label className="wish-f"><span>이름</span><input required maxLength={200} placeholder="상품 이름" value={draft.title} onChange={event => set({ title: event.target.value })}/></label>
+        <label className="wish-f"><span>이름</span><input required maxLength={200} placeholder="상품 이름" value={draft.title} onChange={event => set({ title: event.target.value })} onBlur={event => void suggest(event.target.value)}/></label>
         <div className="wish-row">
           <label className="wish-f"><span>지금 가격</span><input inputMode="numeric" placeholder="모르면 비워 둬요" value={priceText(draft.price)} onChange={event => { setPriceTouched(true); set({ price: readPrice(event.target.value) }); }}/></label>
           <label className="wish-f"><span>목표 가격 (선택)</span><input inputMode="numeric" placeholder="이 값이 되면 알림" value={priceText(draft.targetPrice)} onChange={event => set({ targetPrice: readPrice(event.target.value) })}/></label>
@@ -285,6 +324,40 @@ function WishEditor({ draft: initial, fromPage, note, isNew, categories, onClose
       <div className="wish-foot"><button type="button" className="wish-pill ghost" onClick={onClose}>취소</button><button type="submit" className="wish-pill primary" disabled={saving}>{saving ? '저장하는 중…' : isNew ? '담기' : '저장'}</button></div>
     </form>
   </Dialog>;
+}
+
+function PhotoFinder({ name, current, onCancel, onPick }: { name: string; current: Photo | null; onCancel: () => void; onPick: (photo: Photo) => void }) {
+  const [query, setQuery] = useState(name.trim());
+  const [photos, setPhotos] = useState<Photo[] | null>(null);
+  const [error, setError] = useState('');
+  const [picked, setPicked] = useState<Photo | null>(current);
+  const [busy, setBusy] = useState(false);
+  async function run(event?: FormEvent) {
+    event?.preventDefault();
+    const q = query.trim();
+    if (!q) { setError('찾을 상품 이름을 적어 주세요.'); setPhotos([]); return; }
+    setBusy(true); setError('');
+    try { const found = await findPhotos(q); setPhotos(found); if (!found.length) setError('맞는 사진을 찾지 못했어요. 이름을 짧게 바꿔 보세요.'); }
+    catch (e) { setPhotos([]); setError(photoErrors[e instanceof Error ? e.message : ''] ?? '사진을 찾지 못했어요. 잠시 뒤에 다시 시도해 주세요.'); }
+    finally { setBusy(false); }
+  }
+  useEffect(() => { void run(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return <div className="wish-finder">
+    <form className="wish-finder-search" onSubmit={run} role="search">
+      <Search size={16} aria-hidden="true"/>
+      <input aria-label="찾을 상품 이름" maxLength={80} value={query} onChange={event => setQuery(event.target.value)} placeholder="상품 이름"/>
+      <button type="submit" className="wish-pill ghost" disabled={busy}>{busy ? '찾는 중…' : '다시 찾기'}</button>
+    </form>
+    <p className="wish-finder-cap" aria-live="polite">{error || (photos === null || busy ? '다음 이미지 검색에서 찾고 있어요.' : `다음 이미지 검색 결과 ${photos.length}장 · 상품이 잘 보이는 사진을 골라요`)}</p>
+    <div className="wish-finder-grid" role="group" aria-label="찾은 사진">
+      {(photos ?? []).map((photo, index) => <button key={photo.url} type="button" aria-pressed={picked?.url === photo.url} aria-label={`${index + 1}번째 사진${photo.site ? ` (${photo.site})` : ''}`} onClick={() => setPicked(photo)} onDoubleClick={() => onPick(photo)}>
+        <span className="wish-finder-pic"><img src={photo.thumb} alt="" loading="lazy" referrerPolicy="no-referrer"/></span>
+        <small>{photo.site || '출처 모름'}</small>
+        {picked?.url === photo.url && <i className="wish-finder-check" aria-hidden="true"><Check size={13} strokeWidth={3.4}/></i>}
+      </button>)}
+    </div>
+    <div className="wish-finder-foot"><p>고른 사진은 HUB에 따로 보관해요.</p><button type="button" className="wish-pill ghost" onClick={onCancel}>취소</button><button type="button" className="wish-pill primary" disabled={!picked} onClick={() => picked && onPick(picked)}>이 사진 쓰기</button></div>
+  </div>;
 }
 
 type Range = 30 | 90 | 0;

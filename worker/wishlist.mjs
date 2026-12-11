@@ -9,6 +9,7 @@ import { coverKey, fetchImage, imageType } from './cover-storage.mjs';
  * /api/wishlist/history   GET ?id=: one price per day.
  * /api/wishlist/check     POST ?id=: check one item's price now.
  * /api/wishlist/image     GET ?id=: the kept picture. PUT ?id= (image bytes): a picture chosen on the device.
+ * /api/wishlist/photos    GET ?q=: product photos found by name (Daum image search, KAKAO_REST_API_KEY).
  *
  * Prices come from the shop page itself (JSON-LD, meta tags). Many shops refuse server requests, so a price the
  * owner types is kept in the record too. (Naver's shopping search API closed on 2026-07-31 with no replacement.)
@@ -156,14 +157,45 @@ async function listItems(db, user) {
   });
 }
 
+const httpsUrl = value => typeof value === 'string' && value.startsWith('https://') && fetchableUrl(value) ? value : '';
+
+/** Product photos for a name from Daum image search: the picture, its thumbnail and the site it is on. */
+export async function findPhotos(env, query, fetcher = fetch) {
+  const key = env.KAKAO_REST_API_KEY?.trim();
+  if (!key) return { error: 'no_key' };
+  const q = query.replace(/\s+/g, ' ').trim().slice(0, 80);
+  if (!q) return { error: 'no_query' };
+  try {
+    const response = await fetcher(`https://dapi.kakao.com/v2/search/image?${new URLSearchParams({ query: q, size: '18', sort: 'accuracy' })}`, {
+      headers: { Authorization: `KakaoAK ${key}`, Accept: 'application/json' }, redirect: 'manual', signal: AbortSignal.timeout(6000),
+    });
+    if (!response.ok) { await response.body?.cancel(); return { error: response.status === 429 ? 'limited' : [401, 403].includes(response.status) ? 'key_rejected' : 'unavailable' }; }
+    const body = await response.json();
+    const seen = new Set(), photos = [];
+    for (const doc of Array.isArray(body?.documents) ? body.documents : []) {
+      const thumb = httpsUrl(doc?.thumbnail_url), url = httpsUrl(doc?.image_url) || thumb;
+      if (!url || !thumb || seen.has(url)) continue;
+      seen.add(url);
+      let site = typeof doc.display_sitename === 'string' ? doc.display_sitename.trim().slice(0, 40) : '';
+      if (!site) try { site = new URL(doc.doc_url).hostname.replace(/^www\./, ''); } catch { site = ''; }
+      photos.push({ url, thumb, site });
+      if (photos.length === 12) break;
+    }
+    return { photos };
+  } catch { return { error: 'unavailable' }; }
+}
+
 async function syncInfo(env, user) {
   const row = await env.DB.prepare('SELECT lease_until, last_run_at FROM wish_sync WHERE user_id=?').bind(user).first();
   return { lastRunAt: row?.last_run_at || null, running: (row?.lease_until ?? 0) > Date.now() };
 }
 
 async function saveItem(request, env, ctx, user, fetcher) {
-  let item, fromPage = false;
-  try { const body = await jsonBody(request, 16 * 1024); item = validateWishInput(body?.item); fromPage = body?.priceFromPage === true; }
+  let item, fromPage = false, fallback = '';
+  try {
+    const body = await jsonBody(request, 16 * 1024); item = validateWishInput(body?.item); fromPage = body?.priceFromPage === true;
+    fallback = typeof body?.imageFallback === 'string' && body.imageFallback.length <= 2000 ? body.imageFallback : '';
+  }
   catch (e) { return json({ error: e.message === 'too_large' ? 'too_large' : e.message === 'json_required' ? 'json_required' : 'invalid_item' }, e.message === 'too_large' ? 413 : e.message === 'json_required' ? 415 : 400); }
   const before = await env.DB.prepare('SELECT * FROM wish_items WHERE user_id=? AND id=?').bind(user, item.id).first();
   if (!before) {
@@ -181,7 +213,8 @@ async function saveItem(request, env, ctx, user, fetcher) {
   if (item.price !== null && item.price !== (before?.price ?? null)) await recordPrice(env.DB, user, item.id, item.price, fromPage ? 'page' : 'manual');
   const changedPicture = item.imageUrl && (!before?.has_image || before.image_url !== item.imageUrl);
   if (changedPicture) {
-    const kept = keepImage(env, user, item.id, item.imageUrl, fetcher).then(ok => ok && env.DB.prepare('UPDATE wish_items SET has_image=1 WHERE user_id=? AND id=?').bind(user, item.id).run());
+    // A found photo's full picture may refuse the server or be too big; its search thumbnail is the second try.
+    const kept = keepImage(env, user, item.id, item.imageUrl, fetcher).then(ok => ok || (fallback && keepImage(env, user, item.id, fallback, fetcher))).then(ok => ok && env.DB.prepare('UPDATE wish_items SET has_image=1 WHERE user_id=? AND id=?').bind(user, item.id).run());
     // Wait for the picture when it is quick, so the list shows it right away; otherwise finish in the background.
     await Promise.race([kept.catch(() => {}), new Promise(resolve => setTimeout(resolve, 4000))]);
     defer(ctx, kept);
@@ -229,6 +262,13 @@ export async function handleWishlist(request, env, ctx, fetcher = fetch) {
     if (path === '/api/wishlist/image') {
       if (!validId(id)) return json({ error: 'invalid_id' }, 400);
       return handleImage(request, env, user, id);
+    }
+    if (path === '/api/wishlist/photos') {
+      if (request.method !== 'GET') return json({ error: 'method_not_allowed' }, 405);
+      // Each search spends the owner's Kakao quota, so other sites may not start one.
+      if (request.headers.get('Sec-Fetch-Site') === 'cross-site') return json({ error: 'origin_not_allowed' }, 403);
+      const result = await findPhotos(env, url.searchParams.get('q') ?? '', fetcher);
+      return json(result, result.error === 'no_query' ? 400 : 200);
     }
     if (path === '/api/wishlist/history') {
       if (request.method !== 'GET') return json({ error: 'method_not_allowed' }, 405);

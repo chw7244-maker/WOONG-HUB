@@ -1,17 +1,17 @@
 'use client';
 
 import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
-import { ArrowUpRight, BookMarked, BookOpen, Check, ChevronRight, Clapperboard, Feather, Pencil, Plus, Search, Star, Trash2, Tv } from 'lucide-react';
+import { ArrowUpRight, BookMarked, BookOpen, Check, ChevronRight, Clapperboard, Feather, Pencil, Plus, Search, Star, Trash2, Tv, Sparkles } from 'lucide-react';
 import { koreanDate, safeUrl, type Entry } from '@/lib/store';
 import { daumBookCoverGuide, daumBookCoverSource, nationalLibraryCoverSource, nationalLibraryIsbnGuide, type BookCoverSource } from '@/lib/reading';
-import { isReadingType, splitTitleTags, watchCountUnit, watchCoverUrl, watchTypeOrder, watchDays, watchStatusLabels, watchStatuses, watchTypes, webtoonNewsEventKeys, type WatchCatalogItem, type WatchEntry, type WatchStatus, type WatchType } from '@/lib/watch';
+import { catalogLink, isReadingType, splitTitleTags, watchCountUnit, watchCoverUrl, watchTypeOrder, watchDays, watchStatusLabels, watchStatuses, watchTypes, webtoonNewsEventKeys, type WatchCatalogItem, type WatchEntry, type WatchStatus, type WatchType } from '@/lib/watch';
 import Dialog from './dialog';
 import { shrinkSavedCover } from '@/lib/cover-shrink';
 
-export const icons = { movie: Clapperboard, tv: Tv, webtoon: BookOpen, novel: Feather, book: BookMarked };
+export const icons = { movie: Clapperboard, tv: Tv, anime: Sparkles, webtoon: BookOpen, novel: Feather, book: BookMarked };
 export const types = watchTypeOrder;
 export const statuses = Object.keys(watchStatuses) as WatchStatus[];
-export const tmdbTitle = (type: 'movie' | 'tv', item: WatchCatalogItem) => `https://www.themoviedb.org/${type}/${item.id}?language=ko-KR`;
+export const tmdbTitle = (type: 'movie' | 'tv' | 'anime', item: WatchCatalogItem) => catalogLink(type, item);
 export type ChangeStatus = (entry: WatchEntry, status: WatchStatus) => void;
 export type Rate = (entry: WatchEntry, rating: number) => void;
 
@@ -28,6 +28,10 @@ export function KmasCredit() {
   return <p className="watch-feedback">웹툰 데이터 <a href="https://www.kmas.or.kr/guide/openapi" target="_blank" rel="noreferrer">한국만화영상진흥원 만화규장각</a></p>;
 }
 
+export function AnilistCredit() {
+  return <p className="watch-feedback">애니 정보 <a href="https://anilist.co/" target="_blank" rel="noreferrer">AniList</a></p>;
+}
+
 export function NaverCoverCredit() {
   return <p className="watch-feedback">표지 출처 <a href="https://comic.naver.com/" target="_blank" rel="noreferrer">네이버웹툰</a></p>;
 }
@@ -35,6 +39,7 @@ export function NaverCoverCredit() {
 export const sourceLinks = {
   kmas: ['한국만화영상진흥원 만화규장각', 'https://www.kmas.or.kr/guide/openapi'],
   naver: ['네이버웹툰', 'https://comic.naver.com/'],
+  anilist: ['AniList', 'https://anilist.co/'],
   [daumBookCoverSource]: ['다음 책', 'https://search.daum.net/search?w=book'],
   [nationalLibraryCoverSource]: ['국립중앙도서관', 'https://www.nl.go.kr/seoji/'],
 } as Record<string, [string, string]>;
@@ -42,12 +47,13 @@ export const sourceLinks = {
 /** Every data and cover source a list uses, on one line. TMDB keeps its own logo and notice, as its terms ask. */
 export function WorkSources({ works }: { works: WatchEntry[] }) {
   const used = new Set(works.flatMap(item => [item.watch.webtoonCatalog || item.watch.webtoonCover?.source === 'kmas' ? 'kmas' : '',
-    item.watch.webtoonCover?.source === 'naver' ? 'naver' : '', item.watch.type === 'book' ? item.watch.readingCoverSource ?? '' : '']));
+    item.watch.webtoonCover?.source === 'naver' ? 'naver' : '', item.watch.type === 'book' ? item.watch.readingCoverSource ?? '' : '',
+    item.watch.catalog?.source ?? '']));
   const links = Object.entries(sourceLinks).filter(([key]) => used.has(key));
   return <>
     {links.length > 0 && <p className="watch-feedback work-source-line">출처 {links.map(([key, [name, href]], index) => <span key={key}>
       {index > 0 && ' · '}<a href={href} target="_blank" rel="noreferrer">{name}</a></span>)}</p>}
-    {works.some(item => item.watch.catalog) && <TmdbCredit/>}
+    {works.some(item => item.watch.catalog && !item.watch.catalog.source) && <TmdbCredit/>}
   </>;
 }
 

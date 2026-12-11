@@ -16,8 +16,8 @@ const statusFilters = ['all', 'planned', 'watching', 'completed'] as const;
 type StatusFilter = typeof statusFilters[number];
 type View = 'grid' | 'list';
 type CoverRenderer = (entry: WatchEntry) => ReactNode;
-const subject = { webtoon: '웹툰이', book: '도서가', novel: '웹소설이', movie: '영화가', tv: '드라마가' } as const;
-const searchPlaceholder = { webtoon: '내 웹툰 검색 (제목·작가)', book: '내 도서 검색 (제목·저자·ISBN)', novel: '내 웹소설 검색 (제목·작가)', movie: '내 영화 검색 (제목·연도)', tv: '내 드라마 검색 (제목·연도)' } as const;
+const subject = { webtoon: '웹툰이', book: '도서가', novel: '웹소설이', movie: '영화가', tv: '드라마가', anime: '애니가' } as const;
+const searchPlaceholder = { webtoon: '내 웹툰 검색 (제목·작가)', book: '내 도서 검색 (제목·저자·ISBN)', novel: '내 웹소설 검색 (제목·작가)', movie: '내 영화 검색 (제목·연도)', tv: '내 드라마 검색 (제목·연도)', anime: '내 애니 검색 (제목·연도)' } as const;
 const sortKey = 'woong-hub:watch-sort';
 const viewKey = 'woong-hub:watch-view';
 
@@ -36,6 +36,7 @@ function creditLine(entry: WatchEntry) {
   const { watch } = entry;
   if (watch.type === 'webtoon') return [watch.webtoonCatalog?.creator, watch.webtoonCatalog?.platform || webtoonEntryPlatform(entry)].filter(Boolean).join(' · ');
   if (isReadingType(watch.type)) return [watch.author, watch.readingPlatform || watch.publisher].filter(Boolean).join(' · ');
+  if (watch.type === 'anime') return [watch.catalog?.year && `${watch.catalog.year}년`, watch.catalog?.media && (watch.catalog.media === 'movie' ? '극장판' : 'TV')].filter(Boolean).join(' · ');
   return watch.catalog?.year ? `${watch.catalog.year}년` : '';
 }
 
@@ -323,6 +324,7 @@ function slideMetadata(type: WatchType, entry: WatchEntry): [string, string][] {
     ['플랫폼', watch.webtoonCatalog?.platform || webtoonEntryPlatform(entry) || '미등록']];
   const rows: [string, string | undefined][] = type === 'book' ? [['저자', watch.author], ['출판사', watch.publisher], ['ISBN', watch.isbn], ['판본', watch.edition]]
     : type === 'novel' ? [['작가', watch.author], ['플랫폼', watch.readingPlatform || watch.publisher]]
+    : type === 'anime' ? [['공개 연도', watch.catalog?.year], ['형식', watch.catalog?.media && (watch.catalog.media === 'movie' ? '극장판' : 'TV 시리즈')], ['시즌', watch.season ? `시즌 ${watch.season}` : undefined]]
     : type === 'tv' ? [['공개 연도', watch.catalog?.year], ['시즌', watch.season ? `시즌 ${watch.season}` : undefined]]
     : [['공개 연도', watch.catalog?.year]];
   if (watch.plannedDate && watch.status === 'planned') rows.push([isReadingType(type) ? '읽을 날짜' : '예정일', koreanDate(watch.plannedDate)]);

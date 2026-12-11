@@ -7,12 +7,12 @@ import { isCalendarDay } from '@/lib/calendar';
 import { safeUrl, type Entry } from '@/lib/store';
 import { matchesSearch, searchTerms } from '@/lib/search';
 import { bookCoverUrl, bookIsbnKey, daumBookCoverGuide, daumBookCoverSource, nationalLibraryCoverSource, nationalLibraryIsbnGuide, normalizeIsbn, readingCoverIdentity, savedReadingCoverUrl, type BookCoverSource, type ReadingCandidate } from '@/lib/reading';
-import { hasNewDuplicateBook, isReadingType, isScreenType, isWatchEntry, maxWatchProgress, splitTitleTags, watchCoverUrl, watchTypeOrder, watchDays, watchPosterUrl, watchRatingSteps, watchingNow, watchStatusLabels, watchTypes, webtoonNewsEventKeys, webtoonNewsEvents, type WatchCatalogItem, type WatchEntry, type WatchStatus, type WatchType } from '@/lib/watch';
+import { hasNewDuplicateBook, isReadingType, isScreenType, isWatchEntry, maxWatchProgress, splitTitleTags, watchCoverUrl, watchTypeOrder, watchDays, catalogCoverUrl, watchRatingSteps, watchingNow, watchStatusLabels, watchTypes, webtoonNewsEventKeys, webtoonNewsEvents, type WatchCatalogItem, type WatchEntry, type WatchStatus, type WatchType } from '@/lib/watch';
 import { existingWebtoon, naverWebtoonTitleId, webtoonMatchKey, type WebtoonCandidate, type WebtoonCoverCandidate } from '@/lib/webtoon';
 import Dialog from './dialog';
 import { WebtoonCandidateImage } from './webtoon-covers';
 import WebtoonLibrary from './webtoon-library';
-import { icons, types, statuses, tmdbTitle, type ChangeStatus, type Rate, TmdbCredit, KmasCredit, NaverCoverCredit, WorkSources, Cover, WatchCover, WatchTypeLink, WatchOverviewShelf, WatchDetails, BookCoverCredit } from './watch-core';
+import { icons, types, statuses, tmdbTitle, type ChangeStatus, type Rate, TmdbCredit, AnilistCredit, KmasCredit, NaverCoverCredit, WorkSources, Cover, WatchCover, WatchTypeLink, WatchOverviewShelf, WatchDetails, BookCoverCredit } from './watch-core';
 /** A shelf for nearly empty lists: works planned in the other kinds, each opening its own list. */
 function OtherPlanned({ items, onNavigate }: { items: WatchEntry[]; onNavigate: (type: WatchType) => void }) {
   return <section className="work-other-planned" aria-labelledby="work-other-planned-title">
@@ -404,9 +404,11 @@ export function WatchEntryModal({ entry, entries, defaultType = 'webtoon', onClo
         </li>)}
       </WatchSearchResults>}
 </>;
-  const mediaResults = <>      {items.length > 0 && <WatchSearchResults source="TMDB" count={items.length}>
-        {items.map(item => <li key={item.id}><WatchCandidate title={item.title} info={item.year} selected={item === selectedResult} onSelect={() => select(item)}>
-          <Cover type={type} title="" image={watchPosterUrl(item.posterPath)}/>
+  const mediaResults = <>      {items.length > 0 && <WatchSearchResults source={items.some(item => item.source === 'anilist') ? 'TMDB · AniList' : 'TMDB'} count={items.length}>
+        {items.map(item => <li key={`${item.source ?? item.media ?? ''}${item.id}`}><WatchCandidate title={item.title}
+          info={type === 'anime' ? [item.year, item.media === 'movie' ? '극장판' : 'TV', item.source === 'anilist' && 'AniList'].filter(Boolean).join(' · ') : item.year}
+          selected={item === selectedResult} onSelect={() => select(item)}>
+          <Cover type={type} title="" image={catalogCoverUrl(item)}/>
         </WatchCandidate></li>)}
       </WatchSearchResults>}
       {naverItems.length > 0 && <WatchSearchResults source="네이버웹툰 공식 표지" count={naverItems.length}>
@@ -457,7 +459,7 @@ export function WatchEntryModal({ entry, entries, defaultType = 'webtoon', onClo
         <div className="watch-editor-fields">
           {homeAdd && readingFields}
           <div className="watch-editor-field-grid" key={type}>
-            {type === 'tv' && <label>시즌<input name="season" type="number" min={1} max={999} defaultValue={old?.type === type ? old.season : undefined}/></label>}
+            {(type === 'tv' || type === 'anime') && <label>시즌<input name="season" type="number" min={1} max={999} defaultValue={old?.type === type ? old.season : undefined}/></label>}
             {type === 'webtoon' && <label>연재 요일<select name="weekday" defaultValue={old?.type === type ? old.weekday ?? '' : ''}><option value="">미지정</option>{watchDays.map((day, index) => <option key={day} value={index}>{day}요일</option>)}</select></label>}
             {type !== 'webtoon' && <label>{reading ? '읽을 날짜 (선택)' : '감상 예정일 (선택)'}<input type="date" name="plannedDate" max="9999-12-31" defaultValue={old?.plannedDate}/></label>}
           </div>
@@ -471,7 +473,8 @@ export function WatchEntryModal({ entry, entries, defaultType = 'webtoon', onClo
           <label>{reading ? '독서 메모' : '감상 메모'}<textarea name="detail" maxLength={10000} rows={3} defaultValue={entry?.detail}/></label>
         </div>
       </details>);
-  const credits = <>      {(catalog || items.length > 0) && <TmdbCredit/>}
+  const credits = <>      {((catalog && !catalog.source) || items.some(item => !item.source)) && <TmdbCredit/>}
+      {(catalog?.source === 'anilist' || items.some(item => item.source === 'anilist')) && <AnilistCredit/>}
       {type === 'webtoon' && (webtoonCatalog || webtoonCover?.source === 'kmas' || webtoonItems.length > 0) && <KmasCredit/>}
       {type === 'webtoon' && webtoonCover?.source === 'naver' && <NaverCoverCredit/>}
 </>;
@@ -479,7 +482,7 @@ export function WatchEntryModal({ entry, entries, defaultType = 'webtoon', onClo
   const count = items.length + webtoonItems.length + readingItems.length + naverItems.length;
   const naverCoverAction = type === 'webtoon' && <button type="button" className="button secondary"
     disabled={busy || !naverQuery} onClick={() => void searchNaverCover()}>네이버웹툰 공식 표지 찾기</button>;
-  const coverImage = reading ? readingCoverHidden ? '' : readingCoverPreview : watchPosterUrl(catalog?.posterPath);
+  const coverImage = reading ? readingCoverHidden ? '' : readingCoverPreview : catalogCoverUrl(catalog);
   const selectedCover = type === 'webtoon'
     ? <WebtoonCandidateImage key={webtoonCover?.imageUrl} cover={webtoonCover} saved={Boolean(webtoonCover && old?.webtoonCover?.imageUrl === webtoonCover.imageUrl)}/>
     : <Cover key={coverImage} type={type} title="" image={coverImage}/>;

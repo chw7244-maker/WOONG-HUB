@@ -13,6 +13,22 @@ const found = new Map<string, Promise<string>>();
 const direct = new Map<string, string>();
 /** The cover's address on Spotify's own image server, once the browser has looked it up. */
 export const directCover = (id: string) => direct.get(id) ?? '';
+// The worker's own cover requests also take turns: a 결산 page holds hundreds of covers, and asking for all at once
+// made Spotify refuse most of them (429/5xx → 502), so they showed as blanks until a slow one-by-one pass.
+const waiting: (() => void)[] = [];
+let loading = 0;
+export const workerCoverLimit = 6;
+/** Wait for a free turn to load a cover from the worker; call the returned function once it has loaded or failed. */
+export function coverTurn(): Promise<() => void> {
+  return new Promise(resolve => {
+    const start = () => {
+      loading++;
+      let done = false;
+      resolve(() => { if (done) return; done = true; loading--; waiting.shift()?.(); });
+    };
+    if (loading < workerCoverLimit) start(); else waiting.push(start);
+  });
+}
 const queue: (() => void)[] = [];
 let running = 0;
 

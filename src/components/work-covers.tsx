@@ -18,6 +18,7 @@ const sources = {
   novel: '네이버 시리즈와 카카오페이지에서 같은 제목의 작품 표지를 찾아요.',
   movie: 'TMDB에서 같은 제목의 영화 포스터를 찾아요. 포스터를 고르면 TMDB 작품 정보도 함께 바뀌어요.',
   tv: 'TMDB에서 같은 제목의 드라마 포스터를 찾아요. 포스터를 고르면 TMDB 작품 정보도 함께 바뀌어요.',
+  anime: 'TMDB 애니메이션에서 한국어 제목으로 TV 시리즈와 극장판 포스터를 함께 찾아요. 없으면 AniList 표지를 보여줘요.',
 } as const;
 
 function imageLoads(url: string, signal: AbortSignal) {
@@ -82,7 +83,7 @@ async function novelCandidates(entry: WatchEntry, signal: AbortSignal, query?: s
   return candidates;
 }
 
-async function screenCandidates(type: 'movie' | 'tv', entry: WatchEntry, signal: AbortSignal, query?: string): Promise<Candidate[]> {
+async function screenCandidates(type: 'movie' | 'tv' | 'anime', entry: WatchEntry, signal: AbortSignal, query?: string): Promise<Candidate[]> {
   const params = new URLSearchParams({ q: (query || entry.title).slice(0, 100), type });
   const { ok, result } = await fetchJson(`/api/watch/search?${params}`, signal);
   if (!ok) throw new Error(result?.error ?? 'lookup_failed');

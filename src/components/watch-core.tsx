@@ -1,17 +1,17 @@
 'use client';
 
 import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
-import { ArrowUpRight, BookMarked, BookOpen, Check, ChevronRight, Clapperboard, Feather, Pencil, Plus, Search, Star, Trash2, Tv } from 'lucide-react';
+import { ArrowUpRight, BookMarked, BookOpen, Check, ChevronRight, Clapperboard, Feather, Pencil, Plus, Search, Star, Trash2, Tv, Sparkles } from 'lucide-react';
 import { koreanDate, safeUrl, type Entry } from '@/lib/store';
 import { daumBookCoverGuide, daumBookCoverSource, nationalLibraryCoverSource, nationalLibraryIsbnGuide, type BookCoverSource } from '@/lib/reading';
 import { isReadingType, splitTitleTags, watchCountUnit, watchCoverUrl, watchTypeOrder, watchDays, watchStatusLabels, watchStatuses, watchTypes, webtoonNewsEventKeys, type WatchCatalogItem, type WatchEntry, type WatchStatus, type WatchType } from '@/lib/watch';
 import Dialog from './dialog';
 import { shrinkSavedCover } from '@/lib/cover-shrink';
 
-export const icons = { movie: Clapperboard, tv: Tv, webtoon: BookOpen, novel: Feather, book: BookMarked };
+export const icons = { movie: Clapperboard, tv: Tv, anime: Sparkles, webtoon: BookOpen, novel: Feather, book: BookMarked };
 export const types = watchTypeOrder;
 export const statuses = Object.keys(watchStatuses) as WatchStatus[];
-export const tmdbTitle = (type: 'movie' | 'tv', item: WatchCatalogItem) => `https://www.themoviedb.org/${type}/${item.id}?language=ko-KR`;
+export const tmdbTitle = (type: 'movie' | 'tv' | 'anime', item: WatchCatalogItem) => `https://www.themoviedb.org/${type}/${item.id}?language=ko-KR`;
 export type ChangeStatus = (entry: WatchEntry, status: WatchStatus) => void;
 export type Rate = (entry: WatchEntry, rating: number) => void;
 

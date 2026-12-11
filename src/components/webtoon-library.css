@@ -340,7 +340,8 @@
   place-items: center;
   width: 100%;
   height: calc(var(--slide-cover-size) * 1.65);
-  overflow: clip;
+  overflow-x: clip;
+  overflow-y: visible;
   touch-action: pan-y;
   user-select: none;
 }

@@ -3,7 +3,7 @@ import { addCalendarDays, isCalendarDay } from './calendar.ts';
 import { bookCoverUrl, bookIsbnKey, normalizeIsbn, normalizeReadingCoverUrl, readingCoverIdentity, savedReadingCoverUrl, type BookCoverSource } from './reading.ts';
 import { savedWebtoonCoverUrl, validateWebtoonCatalog, validateWebtoonCover, type WebtoonCatalog, type WebtoonCover } from './webtoon.ts';
 
-export const watchTypes = { movie: '영화', tv: '드라마', webtoon: '웹툰', novel: '웹소설', book: '도서' } as const;
+export const watchTypes = { movie: '영화', tv: '드라마', anime: '애니', webtoon: '웹툰', novel: '웹소설', book: '도서' } as const;
 export const watchRatingSteps = Array.from({ length: 11 }, (_, index) => index / 2);
 export const watchStatuses = { planned: '볼 예정', watching: '보는 중', completed: '완료' } as const;
 export const readingStatuses = { planned: '읽을 예정', watching: '읽는 중', completed: '읽기 완료' } as const;
@@ -16,7 +16,7 @@ export const webtoonNewsEventKeys = Object.keys(webtoonNewsEvents) as WebtoonNew
 export type WatchType = keyof typeof watchTypes;
 export type WatchStatus = keyof typeof watchStatuses;
 export const isReadingType = (type: WatchType | 'all'): type is 'novel' | 'book' => type === 'novel' || type === 'book';
-export const isScreenType = (type: WatchType | 'all'): type is 'movie' | 'tv' => type === 'movie' || type === 'tv';
+export const isScreenType = (type: WatchType | 'all'): type is 'movie' | 'tv' | 'anime' => type === 'movie' || type === 'tv' || type === 'anime';
 export const watchStatusLabels = (type: WatchType | 'all') => type === 'all' ? workStatuses : isReadingType(type) ? readingStatuses : watchStatuses;
 export function watchTypeFilter(value: string | null): WatchType | 'all' {
   return value && Object.hasOwn(watchTypes, value) ? value as WatchType : 'all';
@@ -45,7 +45,7 @@ export type WatchDetails = {
   readingCoverSource?: BookCoverSource;
   edition?: string;
 };
-export type WatchCatalogItem = { id: number; title: string; year?: string; posterPath?: string };
+export type WatchCatalogItem = { id: number; title: string; year?: string; posterPath?: string; media?: 'tv' | 'movie' };
 export const watchPosterUrl = (path?: string) => path ? `https://image.tmdb.org/t/p/w342${path}` : '';
 export function watchCoverUrl(watch: WatchDetails, entry?: Pick<Entry, 'id' | 'url'>) {
   if (watch.type === 'webtoon') return watch.webtoonCover ? savedWebtoonCoverUrl(watch.webtoonCover) : '';
@@ -62,13 +62,13 @@ export const isWatchEntry = (entry: Entry): entry is WatchEntry => entry.kind ==
 
 export function validateWatchCatalog(value: unknown): WatchCatalogItem {
   if (!value || typeof value !== 'object') throw new Error('작품 검색 정보를 확인해주세요.');
-  const { id, title, year, posterPath } = value as WatchCatalogItem;
+  const { id, title, year, posterPath, media } = value as WatchCatalogItem;
   if (!Number.isSafeInteger(id) || id < 1 || typeof title !== 'string' || !title.trim() || title.length > 200 ||
     (year !== undefined && (typeof year !== 'string' || !/^\d{4}$/.test(year))) ||
     (posterPath !== undefined && (typeof posterPath !== 'string' || !/^\/[a-zA-Z0-9_-]{1,100}\.(jpg|png|webp)$/.test(posterPath)))) {
     throw new Error('작품 검색 정보를 확인해주세요.');
   }
-  return { id, title, ...(year && { year }), ...(posterPath && { posterPath }) };
+  return { id, title, ...(year && { year }), ...(posterPath && { posterPath }), ...((media === 'tv' || media === 'movie') && { media }) };
 }
 
 export function validateWatch(value: unknown): WatchDetails {
@@ -81,7 +81,7 @@ export function validateWatch(value: unknown): WatchDetails {
   if (!Object.hasOwn(watchTypes, type) || !Object.hasOwn(watchStatuses, status) ||
     typeof updatedAt !== 'string' || updatedAt.length > 50 || !Number.isFinite(Date.parse(updatedAt)) ||
     !integer(progress, 0, maxWatchProgress) || !integer(season, 1, 999) || !validRating || !integer(weekday, 0, 6) ||
-    (type !== 'tv' && season !== undefined) || (type === 'movie' && progress !== undefined) ||
+    (type !== 'tv' && type !== 'anime' && season !== undefined) || (type === 'movie' && progress !== undefined) ||
     (type !== 'webtoon' && (weekday !== undefined || webtoonCover !== undefined || webtoonCatalog !== undefined)) ||
     (!isScreenType(type) && catalog !== undefined)) {
     throw new Error('작품 분류, 별점 또는 회차를 확인해주세요.');
@@ -195,7 +195,7 @@ export function koreanWeekday(now: Date) {
 }
 
 /** The order the works pages, the works home and the home widget all list the kinds of works in. */
-export const watchTypeOrder: readonly WatchType[] = ['webtoon', 'novel', 'book', 'movie', 'tv'];
+export const watchTypeOrder: readonly WatchType[] = ['webtoon', 'novel', 'book', 'movie', 'tv', 'anime'];
 /** Counts books in 권 and every other kind of work in 편. */
 export const watchCountUnit = (type: WatchType | 'all') => type === 'book' ? '권' : '편';
 

@@ -411,9 +411,9 @@
 .watch-overview-types {
   grid-area: types;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 7px;
-  width: min(100%, 438px);
+  width: min(100%, 524px);
   margin-top: 5px;
 }
 .watch-overview-types > a {

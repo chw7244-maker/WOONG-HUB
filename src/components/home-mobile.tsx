@@ -8,8 +8,8 @@ import { dashboardDay, dashboardTasks } from '@/lib/home-dashboard';
 import { clubName, type Fixture } from '@/lib/football';
 import type { Entry } from '@/lib/store';
 import { isWatchEntry, watchCoverUrl, watchStatusLabels, watchTypes } from '@/lib/watch';
-import { Crest, type useFootball } from './football-hub';
-import { WatchDetails } from './watch-hub';
+import { Crest, type useFootball } from './football-core';
+import { WatchDetails } from './watch-core';
 
 // Mobile home v4 (2026-12-07): one card per topic, half-width tasks and next match.
 const weekday = new Intl.DateTimeFormat('ko-KR', { timeZone: 'UTC', weekday: 'short' });

@@ -4,27 +4,12 @@ import Link from 'next/link';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { AudioLines, Bell, CalendarDays, Check, ChevronDown, ChevronLeft, Gamepad2, Headphones, ListTodo, Moon, Newspaper, Plus, SlidersHorizontal, Sun, X, BriefcaseBusiness, Database, type LucideIcon, SquarePen } from 'lucide-react';
 import WeatherCard, { WeatherCitySelect, useForecast } from './weather';
-import NewsHub from './news-hub';
-import AudioHub, { AudioEntryModal } from './audio-hub';
-import { GameEntryModal } from './games-hub';
-import GamePlatforms from './game-platforms';
-import MusicHub, { MusicEntryModal } from './music-hub';
-import { AlbumQuickAdd } from './quick-add';
-import LibraryHub from './library-hub';
-import LocalMusic from './local-music';
-import SpotifyAccount from './spotify-account';
-import UnifiedSearch from './unified-search';
 import {musicSummary,spotifyMusicDraft} from '@/lib/music';
 import {rememberTheme} from '@/lib/theme-boot';
-import CalendarHub, { useCalendarSnapshot } from './calendar-hub';
+import { useCalendarSnapshot } from './calendar-snapshot';
 import HubNavigation from './hub-navigation';
 import WeekBoard, { HomeHero, HomeTasks, HomeUpcoming } from './home-dashboard';
-import NoteEditor from './note-editor';
-import WorkEditor from './work-editor';
-import HomeEventDialog from './home-event-dialog';
-import WorkHub from './work-hub';
 import { dashboardEvents, pinnedSetup } from '@/lib/home-dashboard';
-import ConnectionSettings from './connection-settings';
 import Dialog from './dialog';
 import { isSetup } from '@/lib/audio';
 import { useHubSync } from './sync-provider';
@@ -33,11 +18,11 @@ import { type Entry, type HubData, type Kind, type WorkType, validateData, today
 import { initialWorkView, revealWorkRecord, workDraftKey } from '@/lib/work-records';
 import { isReadingType, isWatchEntry, restoreWatchProgress, watchStatusLabels, watchTypeFilter, type WatchDetails, type WatchEntry, type WatchStatus, type WatchType } from '@/lib/watch';
 import HobbyLibrary from './hobby-library';
-import FootballHub, { HobbyMatch, useFootball } from './football-hub';
+import { HobbyMatch, useFootball } from './football-core';
 import { saveFixture, savedFixtureEvents, type Fixture } from '@/lib/football';
-import WatchHub, { WatchEntryModal } from './watch-hub';
 import HomeWidgetControls from './home-widget-controls';
 import { HomeFootball, HomeNews, HomeWorks, useHomeDesktop } from './home-stories';
+import { AlbumQuickAdd, AudioEntryModal, AudioHub, CalendarHub, ConnectionSettings, FootballHub, GameEntryModal, GamePlatforms, HomeEventDialog, LibraryHub, LocalMusic, MusicEntryModal, MusicHub, NewsHub, NoteEditor, SpotifyAccount, UnifiedSearch, WatchEntryModal, WatchHub, WorkEditor, WorkHub, preloadSection, preloadAll } from './hub-lazy';
 import { MobileHalfRow, MobileNextMatch, MobileStandings, MobileTasks, MobileUpcoming, MobileWork } from './home-mobile';
 
 const details: Record<string,{title:string;description:string;kind?:Kind}> = {
@@ -67,6 +52,7 @@ function Empty({icon:Icon,title,description,action,label='추가하기'}:{icon:L
 function PanelHeading({title,sub,children}:{title:string;sub?:string;children?:React.ReactNode}){return <div className="panel-heading"><h2>{title}{sub&&<span className="heading-count">{sub}</span>}</h2>{children}</div>;}
 
 export default function Hub({section}:{section:string}) {
+  if(typeof window!=='undefined')preloadSection(section);
   const sync=useHubSync();
   const {data,ready}=sync;
   const calendar=useCalendarSnapshot(ready&&['home','calendar','settings'].includes(section));
@@ -86,6 +72,7 @@ export default function Hub({section}:{section:string}) {
     document.addEventListener('visibilitychange',resume);
     return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',resume);};
   },[]);
+  useEffect(()=>{if(ready)preloadAll();},[ready]);
   useEffect(()=>{if(!ready)return;document.documentElement.dataset.theme=data.preferences.theme;rememberTheme(data.preferences.theme);const color=getComputedStyle(document.documentElement).getPropertyValue('--theme-color').trim();if(color)document.querySelector('meta[name="theme-color"]')?.setAttribute('content',color);},[ready,data.preferences.theme]);
   useEffect(()=>{setToast(null);setWorkView(initialWorkView);},[sync.userId]);
   useLayoutEffect(()=>{

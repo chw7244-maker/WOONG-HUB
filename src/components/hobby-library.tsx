@@ -7,7 +7,7 @@ import { gameDisplayTitle } from '@/lib/games';
 import { hobbyCards, type HobbyView } from '@/lib/hobby-library';
 import type { Entry } from '@/lib/store';
 import { isReadingType, isScreenType } from '@/lib/watch';
-import { KmasCredit, NaverCoverCredit, TmdbCredit } from './watch-hub';
+import { KmasCredit, NaverCoverCredit, TmdbCredit } from './watch-core';
 import { shrinkSavedCover } from '@/lib/cover-shrink';
 
 export const hobbyPages = {

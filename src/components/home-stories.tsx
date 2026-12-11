@@ -6,9 +6,9 @@ import { useState, useSyncExternalStore, type ComponentProps } from 'react';
 import { clubName, matchStatusLabel, type Fixture } from '@/lib/football';
 import { safeUrl, type Entry } from '@/lib/store';
 import { isWatchEntry, watchCoverUrl, watchStatusLabels, watchTypeOrder, watchTypes, type WatchType } from '@/lib/watch';
-import { Crest, FixtureAction, type useFootball } from './football-hub';
+import { Crest, FixtureAction, type useFootball } from './football-core';
 import { useNews } from './use-news';
-import { WatchDetails } from './watch-hub';
+import { WatchDetails } from './watch-core';
 
 const desktopQuery = '(min-width: 901px)';
 function subscribeDesktop(listener: () => void) {

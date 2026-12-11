@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { ArrowRight, CalendarDays, Gamepad2, Music2, RefreshCw } from 'lucide-react';
 import { lastCalendarDay } from '@/lib/calendar';
 import type { SteamAccountStatus } from '@/lib/steam-account';
-import type { useCalendarSnapshot } from './calendar-hub';
+import type { useCalendarSnapshot } from './calendar-snapshot';
 import { spotifyMessage, useSpotify, type SpotifyFeature } from './spotify-provider';
 import { steamFetch, steamMessage } from './steam-account';
 

@@ -7,7 +7,7 @@ import { calendarPeriod, eventStartDay, isCalendarDay, type CalendarEvent } from
 import { addCalendarDays, dashboardDay, dashboardTasks, dashboardWeekStart, upcomingDashboardEvents } from '@/lib/home-dashboard';
 import { footballSourceId, footballSourceName } from '@/lib/football';
 import type { Entry } from '@/lib/store';
-import type { useCalendarSnapshot } from './calendar-hub';
+import type { useCalendarSnapshot } from './calendar-snapshot';
 import { useHomeDesktop } from './home-stories';
 
 const weekday = new Intl.DateTimeFormat('ko-KR', { timeZone: 'UTC', weekday: 'short' });

@@ -38,6 +38,7 @@ import '../components/page-titles.css';
 import '../components/football-tab.css';
 import '../components/football-records.css';
 import '../components/mobile-tidy.css';
+import '../components/wishlist.css';
 import { SyncProvider } from '@/components/sync-provider';
 import { SpotifyProvider } from '@/components/spotify-provider';
 import { SpotifyPlaybackProvider } from '@/components/spotify-playback';

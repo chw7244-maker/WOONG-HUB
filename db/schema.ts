@@ -136,3 +136,18 @@ export const listeningCovers = sqliteTable('listening_covers', {
   url: text('url').notNull(),
   updatedAt: text('updated_at').notNull(),
 });
+
+// 관심 상품: the owner's wished-for items, one price per day, and when the daily price check last ran.
+export const wishItems=sqliteTable('wish_items',{
+  userId:text('user_id').notNull(),id:text('id').notNull(),title:text('title').notNull(),url:text('url').notNull(),shop:text('shop').notNull(),
+  category:text('category').notNull(),status:text('status').notNull(),favorite:integer('favorite').notNull().default(0),targetPrice:integer('target_price'),
+  memo:text('memo').notNull(),price:integer('price'),priceSource:text('price_source').notNull().default(''),imageUrl:text('image_url').notNull(),
+  hasImage:integer('has_image').notNull().default(0),checkedAt:text('checked_at').notNull().default(''),checkError:text('check_error').notNull().default(''),
+  boughtAt:text('bought_at').notNull().default(''),createdAt:text('created_at').notNull(),updatedAt:text('updated_at').notNull(),
+},table=>[primaryKey({columns:[table.userId,table.id]})]);
+export const wishPrices=sqliteTable('wish_prices',{
+  userId:text('user_id').notNull(),itemId:text('item_id').notNull(),day:text('day').notNull(),price:integer('price').notNull(),source:text('source').notNull(),recordedAt:text('recorded_at').notNull(),
+},table=>[primaryKey({columns:[table.userId,table.itemId,table.day]})]);
+export const wishSync=sqliteTable('wish_sync',{
+  userId:text('user_id').primaryKey(),leaseUntil:integer('lease_until').notNull().default(0),lastRunAt:text('last_run_at').notNull().default(''),
+});

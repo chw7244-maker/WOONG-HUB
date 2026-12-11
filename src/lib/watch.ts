@@ -44,11 +44,24 @@ export type WatchDetails = {
   readingCoverHidden?: true;
   readingCoverSource?: BookCoverSource;
   edition?: string;
+  /** Anime only: the TMDB season picked as 기수, its name, poster and first air year. */
+  seasonName?: string;
+  seasonPosterPath?: string;
+  seasonYear?: string;
 };
 /** A TMDB title, or for anime an AniList one (source 'anilist', its cover in coverUrl). media says whether an anime is a series or a film. */
 export type WatchCatalogItem = { id: number; title: string; year?: string; posterPath?: string; media?: 'tv' | 'movie'; source?: 'anilist'; coverUrl?: string };
 const anilistCover = /^https:\/\/s4\.anilist\.co\/file\/anilistcdn\/media\/anime\/cover\/(?:small|medium|large)\/[a-zA-Z0-9_-]{1,100}\.(?:jpg|png|webp)$/;
 export const watchPosterUrl = (path?: string) => path ? `https://image.tmdb.org/t/p/w342${path}` : '';
+export type AnimeSeason = { number: number; name?: string; posterPath?: string; year?: string; episodes?: number };
+/** '1기', or the season's own name such as '무한열차편'. TMDB's plain '시즌 2' becomes '2기'; '2기: 환락의 거리편' loses its colon. */
+export function animeSeasonLabel(number: number | undefined, name?: string) {
+  if (number === undefined) return '';
+  const trimmed = name?.trim().replace(/\s*:\s*/, ' ') ?? '';
+  return !trimmed || /^(시즌|season)\s*\d+$/i.test(trimmed) ? `${number}기` : trimmed;
+}
+export const watchSeasonLabel = (watch: Pick<WatchDetails, 'type' | 'season' | 'seasonName'>) =>
+  watch.type === 'anime' ? animeSeasonLabel(watch.season, watch.seasonName) : '';
 export const catalogCoverUrl = (item?: WatchCatalogItem) => item?.posterPath ? watchPosterUrl(item.posterPath) : item?.coverUrl ?? '';
 /** The catalog page of a title: TMDB, or AniList for an anime found there. */
 export function catalogLink(type: 'movie' | 'tv' | 'anime', item: WatchCatalogItem) {
@@ -57,6 +70,7 @@ export function catalogLink(type: 'movie' | 'tv' | 'anime', item: WatchCatalogIt
 }
 export function watchCoverUrl(watch: WatchDetails, entry?: Pick<Entry, 'id' | 'url'>) {
   if (watch.type === 'webtoon') return watch.webtoonCover ? savedWebtoonCoverUrl(watch.webtoonCover) : '';
+  if (watch.type === 'anime' && watch.seasonPosterPath) return watchPosterUrl(watch.seasonPosterPath);
   if (isScreenType(watch.type)) return catalogCoverUrl(watch.catalog);
   if (watch.readingCoverHidden) return '';
   if (watch.readingCoverUrl) return watch.readingCoverSource
@@ -84,7 +98,7 @@ export function validateWatchCatalog(value: unknown): WatchCatalogItem {
 export function validateWatch(value: unknown): WatchDetails {
   if (!value || typeof value !== 'object') throw new Error('작품 기록을 확인해주세요.');
   const { type, status, progress, season, rating, weekday, plannedDate, updatedAt, catalog, newsEvents, webtoonCover, webtoonCatalog,
-    author, readingPlatform, publisher, isbn, totalPages, readingCoverUrl, readingCoverHidden, readingCoverSource, edition } = value as WatchDetails;
+    author, readingPlatform, publisher, isbn, totalPages, readingCoverUrl, readingCoverHidden, readingCoverSource, edition, seasonName, seasonPosterPath, seasonYear } = value as WatchDetails;
   const integer = (number: number | undefined, min: number, max: number) => number === undefined || (Number.isInteger(number) && number >= min && number <= max);
   const optionalText = (value: string | undefined) => value === undefined || (typeof value === 'string' && value.trim().length <= 120);
   const validRating = rating === undefined || (typeof rating === 'number' && rating >= 0 && rating <= 5 && Number.isInteger(rating * 2));
@@ -95,6 +109,12 @@ export function validateWatch(value: unknown): WatchDetails {
     (type !== 'webtoon' && (weekday !== undefined || webtoonCover !== undefined || webtoonCatalog !== undefined)) ||
     (!isScreenType(type) && catalog !== undefined)) {
     throw new Error('작품 분류, 별점 또는 회차를 확인해주세요.');
+  }
+  if ((seasonName !== undefined || seasonPosterPath !== undefined || seasonYear !== undefined) && (type !== 'anime' || season === undefined ||
+    (seasonName !== undefined && (typeof seasonName !== 'string' || !seasonName.trim() || seasonName.length > 60)) ||
+    (seasonPosterPath !== undefined && (typeof seasonPosterPath !== 'string' || !/^\/[a-zA-Z0-9_-]{1,100}\.(jpg|png|webp)$/.test(seasonPosterPath))) ||
+    (seasonYear !== undefined && (typeof seasonYear !== 'string' || !/^\d{4}$/.test(seasonYear))))) {
+    throw new Error('애니 기수 정보를 확인해주세요.');
   }
   if (newsEvents !== undefined && (type !== 'webtoon' || !Array.isArray(newsEvents) || newsEvents.length > webtoonNewsEventKeys.length ||
     newsEvents.some(event => typeof event !== 'string' || !Object.hasOwn(webtoonNewsEvents, event)))) {
@@ -129,7 +149,8 @@ export function validateWatch(value: unknown): WatchDetails {
     ...(author?.trim() && { author: author.trim() }), ...(readingPlatform?.trim() && { readingPlatform: readingPlatform.trim() }),
     ...(publisher?.trim() && { publisher: publisher.trim() }), ...(normalizedIsbn && { isbn: normalizedIsbn }),
     ...(edition?.trim() && { edition: edition.trim() }), ...(totalPages !== undefined && { totalPages }),
-    ...(coverUrl && { readingCoverUrl: coverUrl }), ...(readingCoverSource && { readingCoverSource }), ...(readingCoverHidden && { readingCoverHidden }) };
+    ...(coverUrl && { readingCoverUrl: coverUrl }), ...(readingCoverSource && { readingCoverSource }), ...(readingCoverHidden && { readingCoverHidden }),
+    ...(seasonName !== undefined && { seasonName: seasonName.trim() }), ...(seasonPosterPath && { seasonPosterPath }), ...(seasonYear && { seasonYear }) };
 }
 
 export const bookEntryIsbn = (entry?: Entry) =>

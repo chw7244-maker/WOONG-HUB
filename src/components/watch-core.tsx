@@ -4,7 +4,7 @@ import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import { ArrowUpRight, BookMarked, BookOpen, Check, ChevronRight, Clapperboard, Feather, Pencil, Plus, Search, Star, Trash2, Tv, Sparkles } from 'lucide-react';
 import { koreanDate, safeUrl, type Entry } from '@/lib/store';
 import { daumBookCoverGuide, daumBookCoverSource, nationalLibraryCoverSource, nationalLibraryIsbnGuide, type BookCoverSource } from '@/lib/reading';
-import { catalogLink, isReadingType, splitTitleTags, watchCountUnit, watchCoverUrl, watchTypeOrder, watchDays, watchStatusLabels, watchStatuses, watchTypes, webtoonNewsEventKeys, type WatchCatalogItem, type WatchEntry, type WatchStatus, type WatchType } from '@/lib/watch';
+import { catalogLink, isReadingType, splitTitleTags, watchCountUnit, watchCoverUrl, watchTypeOrder, watchDays, watchStatusLabels, watchStatuses, watchTypes, watchSeasonLabel, webtoonNewsEventKeys, type WatchCatalogItem, type WatchEntry, type WatchStatus, type WatchType } from '@/lib/watch';
 import Dialog from './dialog';
 import { shrinkSavedCover } from '@/lib/cover-shrink';
 
@@ -85,7 +85,7 @@ export function WatchCover({ entry, placeholder }: { entry: WatchEntry; placehol
 export function watchMeta(watch: WatchEntry['watch']) {
   if (isReadingType(watch.type)) return [watchTypes[watch.type], watch.author, watch.readingPlatform || watch.publisher, watch.edition].filter(Boolean).join(' · ');
   return [watchTypes[watch.type], watch.webtoonCatalog?.platform
-    || (watch.season ? `시즌 ${watch.season}` : watch.catalog?.year)].filter(Boolean).join(' · ');
+    || watchSeasonLabel(watch) || (watch.season ? `시즌 ${watch.season}` : watch.catalog?.year)].filter(Boolean).join(' · ');
 }
 
 
@@ -115,7 +115,9 @@ export function WatchOverviewShelf({ type, count, items, onOpen, onNavigate }: {
     </header>
     {items.length ? <ul className="watch-overview-grid">
       {items.slice(0, 6).map(entry => {
-        const { name, tags } = splitTitleTags(entry.title);
+        const { name, tags: titleTags } = splitTitleTags(entry.title);
+        const season = watchSeasonLabel(entry.watch);
+        const tags = season ? [season, ...titleTags.filter(tag => tag !== season)] : titleTags;
         return <li key={entry.id}>
           <button type="button" className="watch-tile" aria-haspopup="dialog" aria-label={entry.title} onClick={() => onOpen(entry.id)}>
             <WatchCover entry={entry} placeholder={<span className="watch-overview-placeholder"><strong>{title}</strong>표지 없음</span>}/>

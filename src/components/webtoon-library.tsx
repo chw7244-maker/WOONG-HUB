@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { ArrowUpRight, Check, ChevronDown, ChevronLeft, ChevronRight, Image, LayoutGrid, List, MoreHorizontal, Plus, Search, Share2, Star, Trash2, X } from 'lucide-react';
 import { koreanDate, safeUrl } from '@/lib/store';
 import { matchesSearch, searchTerms } from '@/lib/search';
-import { isReadingType, isWatchSortOrder, sortWatchEntries, splitTitleTags, watchCountUnit, watchRatingSteps, watchSortOrders, watchStatusLabels, watchStatuses, watchSummary, watchTypes, type WatchEntry, type WatchSortOrder, type WatchStatus, type WatchType } from '@/lib/watch';
+import { isReadingType, isWatchSortOrder, sortWatchEntries, splitTitleTags, watchCountUnit, watchRatingSteps, watchSortOrders, watchStatusLabels, watchStatuses, watchSummary, watchTypes, watchSeasonLabel, type WatchEntry, type WatchSortOrder, type WatchStatus, type WatchType } from '@/lib/watch';
 import { webtoonEntryPlatform } from '@/lib/webtoon';
 import Dialog from './dialog';
 import WebtoonCovers from './webtoon-covers';
@@ -36,8 +36,15 @@ function creditLine(entry: WatchEntry) {
   const { watch } = entry;
   if (watch.type === 'webtoon') return [watch.webtoonCatalog?.creator, watch.webtoonCatalog?.platform || webtoonEntryPlatform(entry)].filter(Boolean).join(' · ');
   if (isReadingType(watch.type)) return [watch.author, watch.readingPlatform || watch.publisher].filter(Boolean).join(' · ');
-  if (watch.type === 'anime') return [watch.catalog?.year && `${watch.catalog.year}년`, watch.catalog?.media && (watch.catalog.media === 'movie' ? '극장판' : 'TV')].filter(Boolean).join(' · ');
+  if (watch.type === 'anime') return [(watch.seasonYear ?? watch.catalog?.year) && `${watch.seasonYear ?? watch.catalog?.year}년`, watch.catalog?.media && (watch.catalog.media === 'movie' ? '극장판' : 'TV')].filter(Boolean).join(' · ');
   return watch.catalog?.year ? `${watch.catalog.year}년` : '';
+}
+
+/** Bracketed labels from the title, then an anime's 기수 (1기, 무한열차편) as one more tag. */
+function titleTags(entry: WatchEntry) {
+  const split = splitTitleTags(entry.title);
+  const season = watchSeasonLabel(entry.watch);
+  return season && !split.tags.includes(season) ? { ...split, tags: [season, ...split.tags] } : split;
 }
 
 function TitleTags({ tags }: { tags: string[] }) {
@@ -198,7 +205,7 @@ export default function WebtoonLibrary({ type = 'webtoon', entries, cover, onBac
 
     {visible.length ? view === 'grid' ? <ul className="webtoon-library-grid">
       {visible.map(entry => {
-        const { name, tags } = splitTitleTags(entry.title);
+        const { name, tags } = titleTags(entry);
         return <li key={entry.id}>
           <button type="button" className="webtoon-library-tile" aria-haspopup="dialog" aria-label={entry.title}
             onClick={event => open(entry, event.currentTarget)}>
@@ -213,7 +220,7 @@ export default function WebtoonLibrary({ type = 'webtoon', entries, cover, onBac
         <span aria-hidden="true"><Plus size={20}/></span>{label} 추가</button></li>}
     </ul> : <ul className="work-list">
       {visible.map(entry => {
-        const { name, tags } = splitTitleTags(entry.title);
+        const { name, tags } = titleTags(entry);
         const credit = creditLine(entry);
         return <li key={entry.id}>
           <button type="button" aria-haspopup="dialog" aria-label={entry.title} onClick={event => open(entry, event.currentTarget)}>
@@ -324,7 +331,7 @@ function slideMetadata(type: WatchType, entry: WatchEntry): [string, string][] {
     ['플랫폼', watch.webtoonCatalog?.platform || webtoonEntryPlatform(entry) || '미등록']];
   const rows: [string, string | undefined][] = type === 'book' ? [['저자', watch.author], ['출판사', watch.publisher], ['ISBN', watch.isbn], ['판본', watch.edition]]
     : type === 'novel' ? [['작가', watch.author], ['플랫폼', watch.readingPlatform || watch.publisher]]
-    : type === 'anime' ? [['공개 연도', watch.catalog?.year], ['형식', watch.catalog?.media && (watch.catalog.media === 'movie' ? '극장판' : 'TV 시리즈')], ['시즌', watch.season ? `시즌 ${watch.season}` : undefined]]
+    : type === 'anime' ? [['공개 연도', watch.seasonYear ?? watch.catalog?.year], ['형식', watch.catalog?.media && (watch.catalog.media === 'movie' ? '극장판' : 'TV 시리즈')], ['기수', watchSeasonLabel(watch) || undefined]]
     : type === 'tv' ? [['공개 연도', watch.catalog?.year], ['시즌', watch.season ? `시즌 ${watch.season}` : undefined]]
     : [['공개 연도', watch.catalog?.year]];
   if (watch.plannedDate && watch.status === 'planned') rows.push([isReadingType(type) ? '읽을 날짜' : '예정일', koreanDate(watch.plannedDate)]);
@@ -368,7 +375,7 @@ function WebtoonSlide({ type, items, index, cover, statusLabels, order, onSelect
   const href = safeUrl(entry.url);
   const first = Math.max(0, index - 2);
   const nearby = items.slice(first, index + 3);
-  const { name, tags } = splitTitleTags(entry.title);
+  const { name, tags } = titleTags(entry);
 
   function move(direction: -1 | 1) {
     const next = index + direction;

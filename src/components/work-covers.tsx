@@ -90,7 +90,8 @@ async function screenCandidates(type: 'movie' | 'tv' | 'anime', entry: WatchEntr
   return (result.items as WatchCatalogItem[]).filter(item => catalogCoverUrl(item)).slice(0, candidateLimit).map(item => ({
     title: item.title, image: catalogCoverUrl(item),
     info: [item.year, type === 'anime' && (item.media === 'movie' ? '극장판' : 'TV'), item.source === 'anilist' ? 'AniList' : 'TMDB'].filter(Boolean).join(' · '),
-    apply: current => ({ ...current, watch: { ...current.watch, catalog: item, updatedAt: new Date().toISOString() } }) }));
+    // A new poster replaces an anime season's own poster too, so the picked image is the one shown.
+    apply: current => ({ ...current, watch: { ...current.watch, catalog: item, seasonPosterPath: undefined, updatedAt: new Date().toISOString() } }) }));
 }
 
 function candidatesFor(type: CoverType, entry: WatchEntry, signal: AbortSignal, query?: string) {

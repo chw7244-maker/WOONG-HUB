@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { advanceWatch, catalogLink, watchCoverUrl, koreanWeekday, progressLabel, recordBookPage, restoreWatchProgress, validateWatch, watchingNow, watchStatusLabels, watchTypeFilter, weeklyWatchPlan } from '../src/lib/watch.ts';
+import { advanceWatch, animeSeasonLabel, catalogLink, watchCoverUrl, watchSeasonLabel, koreanWeekday, progressLabel, recordBookPage, restoreWatchProgress, validateWatch, watchingNow, watchStatusLabels, watchTypeFilter, weeklyWatchPlan } from '../src/lib/watch.ts';
 import { initial, todayKST, validateData } from '../src/lib/store.ts';
 import { mergeData } from '../src/lib/merge.ts';
 import { searchEntries } from '../src/lib/search.ts';
 import { clubFixtures, handleFootball, leagueTable, premierLeagueSeason } from '../worker/football.mjs';
-import { handleWatchSearch } from '../worker/watch.mjs';
+import { handleWatchSearch, handleWatchSeasons } from '../worker/watch.mjs';
 import { handleWeather } from '../worker/weather.mjs';
 import { clubName, competitionName, fixtureCalendarHref, isLeagueMatch, footballSourceId, saveFixture, savedFixtureEvents, withParticle } from '../src/lib/football.ts';
 import { readFootballCache, writeFootballCache } from '../src/lib/football-cache.ts';
@@ -366,6 +366,31 @@ test('anime lookup searches TMDB series and films, keeps animation only, and fal
   assert.equal(catalogLink('anime', found.items[0]), 'https://www.themoviedb.org/movie/372058?language=ko-KR');
   assert.throws(() => validateWatch({ type: 'anime', status: 'planned', updatedAt: '2026-12-11T00:00:00Z', catalog: { id: 1, title: 'x', coverUrl: cover } }));
   assert.throws(() => validateWatch({ type: 'movie', status: 'planned', season: 1, updatedAt: '2026-12-11T00:00:00Z' }));
+});
+
+test('anime seasons come from TMDB without specials, and a picked 기수 keeps its own name, poster and year', async () => {
+  const seasons = await handleWatchSeasons(request('/api/watch/seasons?id=85937'), { TMDB_READ_TOKEN: 'token' }, async (url, options) => {
+    assert.equal(new URL(url).pathname, '/3/tv/85937');
+    assert.equal(options.redirect, 'manual');
+    return Response.json({ seasons: [
+      { season_number: 0, name: '스페셜', poster_path: '/sp.jpg' },
+      { season_number: 1, name: '시즌 1', poster_path: '/s1.jpg', air_date: '2019-04-06', episode_count: 26 },
+      { season_number: 3, name: '2기: 환락의 거리편', poster_path: '/../bad.jpg', air_date: '2021-12-05', episode_count: 11 }] });
+  });
+  assert.deepEqual((await seasons.json()).items, [
+    { number: 1, name: '시즌 1', posterPath: '/s1.jpg', year: '2019', episodes: 26 },
+    { number: 3, name: '2기: 환락의 거리편', year: '2021', episodes: 11 }]);
+  assert.equal((await handleWatchSeasons(request('/api/watch/seasons?id=abc'), { TMDB_READ_TOKEN: 'token' })).status, 400);
+  assert.equal(animeSeasonLabel(1, '시즌 1'), '1기');
+  assert.equal(animeSeasonLabel(3, '2기: 환락의 거리편'), '2기 환락의 거리편');
+  assert.equal(animeSeasonLabel(2, '무한열차편'), '무한열차편');
+  assert.equal(animeSeasonLabel(2), '2기');
+  const watch = validateWatch({ type: 'anime', status: 'watching', season: 3, seasonName: '2기: 환락의 거리편', seasonPosterPath: '/s3.jpg', seasonYear: '2021',
+    updatedAt: '2026-12-11T00:00:00Z', catalog: { id: 85937, title: '귀멸의 칼날', posterPath: '/show.jpg', media: 'tv' } });
+  assert.equal(watchSeasonLabel(watch), '2기 환락의 거리편');
+  assert.equal(watchCoverUrl(watch), 'https://image.tmdb.org/t/p/w342/s3.jpg');
+  assert.throws(() => validateWatch({ type: 'anime', status: 'planned', seasonName: '1기', updatedAt: '2026-12-11T00:00:00Z' }));
+  assert.throws(() => validateWatch({ type: 'tv', status: 'planned', season: 1, seasonPosterPath: '/s1.jpg', updatedAt: '2026-12-11T00:00:00Z' }));
 });
 
 test('weather proxy uses the fixed forecast origin and validates the city before requesting it', async () => {

@@ -75,3 +75,36 @@ export async function handleWatchSearch(request, env, fetcher = fetch) {
     return json({ items: results.slice(0, itemLimit).flatMap(item => tmdbItem(type, item, false)) });
   } catch { return json({ error: 'catalog_unavailable' }, 502); }
 }
+
+const seasonNameLimit = 60;
+
+/** The seasons TMDB lists for an anime series, without specials (season 0), for picking 1기·2기. */
+export async function handleWatchSeasons(request, env, fetcher = fetch) {
+  const user = request.headers.get('oai-authenticated-user-id');
+  if (!user || user.length > 200) return json({ error: 'authentication_required' }, 401);
+  if (request.method !== 'GET') return json({ error: 'method_not_allowed' }, 405);
+  const id = Number(new URL(request.url).searchParams.get('id'));
+  if (!Number.isSafeInteger(id) || id < 1) return json({ error: 'invalid_query' }, 400);
+  const token = env.TMDB_READ_TOKEN?.trim();
+  if (!token) return json({ error: 'catalog_not_connected' }, 503);
+  try {
+    const response = await fetcher(`https://api.themoviedb.org/3/tv/${id}?language=ko-KR`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }, redirect: 'manual', signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok || Number(response.headers.get('Content-Length')) > 1_000_000) {
+      await response.body?.cancel();
+      return json({ error: 'catalog_unavailable' }, 502);
+    }
+    const { seasons } = await response.json();
+    if (!Array.isArray(seasons)) return json({ error: 'catalog_unavailable' }, 502);
+    return json({ items: seasons.flatMap(season => {
+      const number = season?.season_number;
+      if (!Number.isInteger(number) || number < 1 || number > 999) return [];
+      const name = typeof season.name === 'string' ? season.name.trim().slice(0, seasonNameLimit) : '';
+      const posterPath = typeof season.poster_path === 'string' && /^\/[a-zA-Z0-9_-]{1,100}\.(jpg|png|webp)$/.test(season.poster_path) ? season.poster_path : undefined;
+      const year = typeof season.air_date === 'string' && /^\d{4}/.test(season.air_date) ? season.air_date.slice(0, 4) : undefined;
+      const episodes = Number.isInteger(season.episode_count) && season.episode_count > 0 ? season.episode_count : undefined;
+      return [{ number, ...(name && { name }), ...(posterPath && { posterPath }), ...(year && { year }), ...(episodes && { episodes }) }];
+    }).slice(0, 40) });
+  } catch { return json({ error: 'catalog_unavailable' }, 502); }
+}

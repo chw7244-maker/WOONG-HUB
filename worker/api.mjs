@@ -14,7 +14,7 @@ import { handleSpotifyAuth } from './spotify-auth.mjs';
 import { handleSpotifyData } from './spotify-data.mjs';
 import { footballSnapshot, handleCrest, handleFootball } from './football.mjs';
 import { handleFootballImage, handleFootballRecords } from './football-espn.mjs';
-import { handleWatchSearch } from './watch.mjs';
+import { handleWatchSearch, handleWatchSeasons } from './watch.mjs';
 import { handleBookCoverLookup, handleReadingSearch } from './reading.mjs';
 import { handleBookSearch } from './books.mjs';
 import { hasNewDuplicateBook } from '../src/lib/watch.ts';
@@ -79,6 +79,7 @@ export async function handleApi(request, env, ctx, footballCrests) {
   if(path==='/api/football/image')return handleFootballImage(request,ctx,{bucket:env.WEBTOON_COVERS});
   if(path==='/api/football/crest')return handleCrest(request,ctx,{db:env.DB,bucket:env.WEBTOON_COVERS,footballCrests});
   if(path==='/api/watch/search')return handleWatchSearch(request,env);
+  if(path==='/api/watch/seasons')return handleWatchSeasons(request,env);
   if(path==='/api/watch/reading')return handleReadingSearch(request,env);
   if(path==='/api/watch/books')return handleBookSearch(request,env);
   if(path==='/api/watch/book-cover')return handleBookCoverLookup(request,env);

@@ -7,7 +7,7 @@ import { isCalendarDay } from '@/lib/calendar';
 import { safeUrl, type Entry } from '@/lib/store';
 import { matchesSearch, searchTerms } from '@/lib/search';
 import { bookCoverUrl, bookIsbnKey, daumBookCoverGuide, daumBookCoverSource, nationalLibraryCoverSource, nationalLibraryIsbnGuide, normalizeIsbn, readingCoverIdentity, savedReadingCoverUrl, type BookCoverSource, type ReadingCandidate } from '@/lib/reading';
-import { hasNewDuplicateBook, isReadingType, isScreenType, isWatchEntry, maxWatchProgress, splitTitleTags, watchCoverUrl, watchTypeOrder, watchDays, catalogCoverUrl, watchRatingSteps, watchingNow, watchStatusLabels, watchTypes, webtoonNewsEventKeys, webtoonNewsEvents, type WatchCatalogItem, type WatchEntry, type WatchStatus, type WatchType } from '@/lib/watch';
+import { hasNewDuplicateBook, isReadingType, isScreenType, isWatchEntry, maxWatchProgress, splitTitleTags, watchCoverUrl, watchTypeOrder, watchDays, catalogCoverUrl, watchRatingSteps, watchingNow, watchStatusLabels, watchTypes, webtoonNewsEventKeys, webtoonNewsEvents, animeSeasonLabel, watchPosterUrl, type AnimeSeason, type WatchCatalogItem, type WatchEntry, type WatchStatus, type WatchType } from '@/lib/watch';
 import { existingWebtoon, naverWebtoonTitleId, webtoonMatchKey, type WebtoonCandidate, type WebtoonCoverCandidate } from '@/lib/webtoon';
 import Dialog from './dialog';
 import { WebtoonCandidateImage } from './webtoon-covers';
@@ -130,6 +130,11 @@ export function WatchEntryModal({ entry, entries, defaultType = 'webtoon', onClo
   const [bookCoverSource, setBookCoverSource] = useState(old?.readingCoverSource);
   const [readingCoverHidden, setReadingCoverHidden] = useState(old?.readingCoverHidden ?? false);
   const [catalog, setCatalog] = useState(old?.catalog);
+  const [season, setSeason] = useState(old?.type === 'anime' ? old.season : undefined);
+  const [seasonInfo, setSeasonInfo] = useState<Omit<AnimeSeason, 'number' | 'episodes'>>(old?.type === 'anime'
+    ? { name: old.seasonName, posterPath: old.seasonPosterPath, year: old.seasonYear } : {});
+  const [seasons, setSeasons] = useState<AnimeSeason[]>([]);
+  const seasonSeriesId = type === 'anime' && catalog && !catalog.source && catalog.media !== 'movie' ? catalog.id : undefined;
   const [webtoonCatalog, setWebtoonCatalog] = useState(old?.webtoonCatalog);
   const [webtoonCover, setWebtoonCover] = useState(old?.webtoonCover);
   const [items, setItems] = useState<WatchCatalogItem[]>([]);
@@ -154,6 +159,17 @@ export function WatchEntryModal({ entry, entries, defaultType = 'webtoon', onClo
   const searchLabel = reading ? novel ? '웹소설 검색' : '도서 검색' : type === 'webtoon' ? '만화규장각 검색' : 'TMDB 검색';
   const statusLabels = watchStatusLabels(type);
   useEffect(() => () => request.current?.abort(), []);
+  // An anime series picked from TMDB lists its seasons, so a 기수 (1기, 2기, 무한열차편) can be recorded on its own.
+  useEffect(() => {
+    setSeasons([]);
+    if (seasonSeriesId === undefined) return;
+    const controller = new AbortController();
+    fetch(`/api/watch/seasons?id=${seasonSeriesId}`, { signal: controller.signal })
+      .then(response => response.ok ? response.json() : { items: [] })
+      .then(result => { if (!controller.signal.aborted) setSeasons(Array.isArray(result.items) ? result.items : []); })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [seasonSeriesId]);
   useEffect(() => {
     if (homeAdd && selectedResult && window.matchMedia('(min-width: 601px)').matches) {
       selectionHeading.current?.focus({preventScroll:true});
@@ -250,6 +266,7 @@ export function WatchEntryModal({ entry, entries, defaultType = 'webtoon', onClo
     if (!isScreenType(type)) return;
     setTitle(item.title);
     if (!url.trim() || (catalog && url === tmdbTitle(type, catalog))) setUrl(tmdbTitle(type, item));
+    if (catalog?.id !== item.id || catalog?.source !== item.source || catalog?.media !== item.media) { setSeason(undefined); setSeasonInfo({}); }
     setCatalog(item);
     setSelectedResult(item);
     setError('');
@@ -344,7 +361,7 @@ export function WatchEntryModal({ entry, entries, defaultType = 'webtoon', onClo
     const updatedAt = new Date().toISOString();
     const next: Entry = { id: entry?.id ?? crypto.randomUUID(), kind: 'watch', title: name, detail: String(form.get('detail') ?? '').trim(),
       category: '', status: '', url: link, date: '', done: false, createdAt: entry?.createdAt ?? updatedAt,
-      watch: { type, status, catalog, updatedAt, progress, season: optionalNumber('season'), rating, weekday: optionalNumber('weekday'),
+      watch: { type, status, catalog, updatedAt, progress, season: type === 'anime' ? season : optionalNumber('season'), rating, weekday: optionalNumber('weekday'),
         ...(type !== 'webtoon' && plannedDate && { plannedDate }),
         ...(reading && { author: author.trim() }),
         ...(reading && readingCover && { readingCoverUrl: readingCover }),
@@ -354,7 +371,10 @@ export function WatchEntryModal({ entry, entries, defaultType = 'webtoon', onClo
           ...(readingCover && bookCoverSource && { readingCoverSource: bookCoverSource }) }),
         ...(type === 'webtoon' && newsEvents.length > 0 && { newsEvents }),
         ...(type === 'webtoon' && webtoonCover && { webtoonCover }),
-        ...(type === 'webtoon' && webtoonCatalog && { webtoonCatalog }) } };
+        ...(type === 'webtoon' && webtoonCatalog && { webtoonCatalog }),
+        ...(type === 'anime' && season !== undefined && {
+          ...(seasonInfo.name && { seasonName: seasonInfo.name }), ...(seasonInfo.posterPath && { seasonPosterPath: seasonInfo.posterPath }),
+          ...(seasonInfo.year && { seasonYear: seasonInfo.year }) }) } };
     if (book && hasNewDuplicateBook(entries, [...entries.filter(item => item.id !== next.id), next])) {
       setError('같은 ISBN의 도서가 이미 내 서재에 있어요.');
       return;
@@ -454,12 +474,29 @@ export function WatchEntryModal({ entry, entries, defaultType = 'webtoon', onClo
         <legend>{reading ? '독서 상태' : '감상 상태'}</legend>
         <div className="watch-state-options">{statuses.map(value => <button key={value} type="button" aria-pressed={status === value} onClick={() => setStatus(value)}>{statusLabels[value]}</button>)}</div>
       </fieldset>);
+  const pickSeason = (item?: AnimeSeason) => {
+    setSeason(item?.number);
+    setSeasonInfo(item ? { name: item.name, posterPath: item.posterPath, year: item.year } : {});
+  };
+  const seasonPicker = type === 'anime' && seasons.length > 0 && (<fieldset className="watch-editor-group anime-season-picker">
+        <legend>기수 <small>고른 기수의 포스터·연도로 저장돼요</small></legend>
+        <div className="anime-season-track">
+          <button type="button" className="anime-season-all" aria-pressed={season === undefined} onClick={() => pickSeason()}>전체</button>
+          {seasons.map(item => <button key={item.number} type="button" aria-pressed={season === item.number} onClick={() => pickSeason(item)}>
+            {item.posterPath && <img src={`https://image.tmdb.org/t/p/w92${item.posterPath}`} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"/>}
+            <span><strong>{animeSeasonLabel(item.number, item.name)}</strong>
+              <small>{[item.year, item.episodes && `${item.episodes}화`].filter(Boolean).join(' · ')}</small></span>
+          </button>)}
+        </div>
+      </fieldset>);
   const editorDetails = (<details className="watch-editor-details" ref={details} onInvalidCapture={() => { if (details.current) details.current.open = true; }}>
         <summary><span>상세 설정</span><small>{reading ? '읽을 날짜 · 링크 · 메모' : type === 'webtoon' ? '연재 요일 · 소식 · 메모' : '감상 예정일 · 링크 · 메모'}</small><ChevronDown size={15} aria-hidden="true"/></summary>
         <div className="watch-editor-fields">
           {homeAdd && readingFields}
           <div className="watch-editor-field-grid" key={type}>
-            {(type === 'tv' || type === 'anime') && <label>시즌<input name="season" type="number" min={1} max={999} defaultValue={old?.type === type ? old.season : undefined}/></label>}
+            {type === 'tv' && <label>시즌<input name="season" type="number" min={1} max={999} defaultValue={old?.type === type ? old.season : undefined}/></label>}
+            {type === 'anime' && !seasons.length && <label>기수<input type="number" min={1} max={999} placeholder="예: 2" value={season ?? ''}
+              onChange={event => { const value = Number(event.target.value); setSeason(event.target.value && Number.isInteger(value) && value >= 1 && value <= 999 ? value : undefined); setSeasonInfo({}); }}/></label>}
             {type === 'webtoon' && <label>연재 요일<select name="weekday" defaultValue={old?.type === type ? old.weekday ?? '' : ''}><option value="">미지정</option>{watchDays.map((day, index) => <option key={day} value={index}>{day}요일</option>)}</select></label>}
             {type !== 'webtoon' && <label>{reading ? '읽을 날짜 (선택)' : '감상 예정일 (선택)'}<input type="date" name="plannedDate" max="9999-12-31" defaultValue={old?.plannedDate}/></label>}
           </div>
@@ -482,14 +519,14 @@ export function WatchEntryModal({ entry, entries, defaultType = 'webtoon', onClo
   const count = items.length + webtoonItems.length + readingItems.length + naverItems.length;
   const naverCoverAction = type === 'webtoon' && <button type="button" className="button secondary"
     disabled={busy || !naverQuery} onClick={() => void searchNaverCover()}>네이버웹툰 공식 표지 찾기</button>;
-  const coverImage = reading ? readingCoverHidden ? '' : readingCoverPreview : catalogCoverUrl(catalog);
+  const coverImage = reading ? readingCoverHidden ? '' : readingCoverPreview : type === 'anime' && season !== undefined && seasonInfo.posterPath ? watchPosterUrl(seasonInfo.posterPath) : catalogCoverUrl(catalog);
   const selectedCover = type === 'webtoon'
     ? <WebtoonCandidateImage key={webtoonCover?.imageUrl} cover={webtoonCover} saved={Boolean(webtoonCover && old?.webtoonCover?.imageUrl === webtoonCover.imageUrl)}/>
     : <Cover key={coverImage} type={type} title="" image={coverImage}/>;
   const resultState = !count && <p className="watch-feedback" role="status">{busy ? '검색 중…' : message || '검색하면 여기에 표지가 표시돼요.'}</p>;
 
   if (homeAdd) {
-    const year = edition || catalog?.year;
+    const year = edition || (type === 'anime' && season !== undefined && seasonInfo.year) || catalog?.year;
     const metadata = [author || webtoonCatalog?.creator, publisher || readingPlatform || webtoonCatalog?.platform].filter(Boolean).join(' · ');
     const searchValue = book ? bookQuery : workQuery;
     const showResults = () => {
@@ -554,6 +591,7 @@ export function WatchEntryModal({ entry, entries, defaultType = 'webtoon', onClo
                 setReadingCover(undefined); setBookCoverSource(undefined); setReadingCoverHidden(true);
               }}>표지 제거</button>}
             </div>}
+            {seasonPicker}
             <PopupStarRating rating={rating} onChange={setRating}/>
             {statusPicker}
           </div>
@@ -626,6 +664,7 @@ export function WatchEntryModal({ entry, entries, defaultType = 'webtoon', onClo
           <small>{[webtoonCatalog?.platform, webtoonCatalog?.creator].filter(Boolean).join(' · ')}</small></span>
         <button type="button" className="text-button muted" onClick={unlinkWebtoon}>{webtoonCatalog ? '연결 해제' : '표지 제거'}</button>
       </div>}
+      {seasonPicker}
       {statusPicker}
       {popupStyle ? <PopupStarRating rating={rating} onChange={setRating}/> : <WatchRating rating={rating} onChange={setRating}/>}
       {editorDetails}

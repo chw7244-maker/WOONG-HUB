@@ -496,3 +496,27 @@
     grid-template-areas: 'crumb actions' 'title title' 'intro intro' 'search search' 'types types';
   }
 }
+
+/* Anime 기수 picker: one glass capsule, each season a round poster with its name, year and episodes (2026-12-11). */
+.anime-season-picker legend small { margin-left: 6px; color: var(--popup-muted, var(--muted)); font-size: 12px; font-weight: 600; }
+.anime-season-track {
+  display: flex; gap: 4px; overflow-x: auto; padding: 4px; scrollbar-width: none;
+  border: 1px solid var(--popup-line, var(--border)); border-radius: 999px; background: var(--popup-soft, var(--panel));
+}
+.anime-season-track::-webkit-scrollbar { display: none; }
+.anime-season-track button {
+  flex: 0 0 auto; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 14px 4px 4px;
+  border: 1px solid transparent; border-radius: 999px; background: transparent;
+  color: var(--popup-muted, var(--muted)); font: inherit; white-space: nowrap; cursor: pointer;
+}
+.anime-season-track button.anime-season-all { padding-inline: 14px; font-size: 13px; font-weight: 700; }
+.anime-season-track button:hover { color: var(--popup-ink, var(--text)); background: var(--work-hover, var(--hover)); }
+.anime-season-track button[aria-pressed=true] {
+  border-color: var(--popup-line, var(--border)); background: var(--popup-selected, var(--accent-soft));
+  color: var(--popup-ink, var(--text)); box-shadow: 0 4px 12px rgb(20 50 40 / 12%);
+}
+.anime-season-track button:focus-visible { outline: 2px solid var(--work-ring, var(--accent)); outline-offset: 1px; }
+.anime-season-track img { width: 30px; height: 30px; flex: none; border-radius: 50%; object-fit: cover; box-shadow: 0 2px 6px rgb(20 40 30 / 20%); }
+.anime-season-track span { display: grid; line-height: 1.2; text-align: left; }
+.anime-season-track strong { color: inherit; font-size: 13px; font-weight: 800; }
+.anime-season-track small { color: var(--popup-muted, var(--muted)); font-size: 12px; }

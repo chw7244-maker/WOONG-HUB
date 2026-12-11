@@ -23,6 +23,7 @@ import { handleWebtoonSearch } from './webtoon.mjs';
 import { archiveNewWebtoonCovers, handleWebtoonCover } from './webtoon-cover.mjs';
 import { handleMusicCover } from './music-cover.mjs';
 import { handleWeather, weatherForecast } from './weather.mjs';
+import { handleWishlist } from './wishlist.mjs';
 import { defaultWeatherCity } from '../src/lib/weather-cities.ts';
 
 const MAX_BYTES = 1024 * 1024;
@@ -92,6 +93,7 @@ export async function handleApi(request, env, ctx, footballCrests) {
       ? handleWebtoonCover(request,env.WEBTOON_COVERS,readEntries)
       : handleReadingCover(request,env,readEntries);
   }
+  if(path==='/api/wishlist'||path.startsWith('/api/wishlist/'))return handleWishlist(request,env,ctx);
   if(path==='/api/weather')return handleWeather(request,ctx);
   if(path==='/api/games/steam')return handleSteam(request,env,ctx);
   if(path==='/api/games/steam/search')return handleSteamSearch(request,env,ctx);

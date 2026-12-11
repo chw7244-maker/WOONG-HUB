@@ -27,6 +27,7 @@ const load = {
   settings: () => import('./connection-settings'),
   football: () => import('./football-hub'),
   watch: () => import('./watch-hub'),
+  wishlist: () => import('./wishlist-hub'),
 };
 type Chunk = keyof typeof load;
 
@@ -50,12 +51,13 @@ export const WorkHub = dynamic(load.work);
 export const ConnectionSettings = dynamic(load.settings);
 export const FootballHub = dynamic(load.football);
 export const WatchHub = dynamic(load.watch);
+export const WishlistHub = dynamic(load.wishlist);
 export const WatchEntryModal = dynamic(() => load.watch().then(m => m.WatchEntryModal));
 
 const sectionChunks: Record<string, Chunk[]> = {
   news: ['news'], audio: ['audio'], music: ['music', 'quickAdd'], local: ['local'], spotify: ['spotify'],
   calendar: ['calendar'], library: ['library'], work: ['work'], settings: ['settings'],
-  football: ['football'], watch: ['watch'], steam: ['games'], xbox: ['games'], games: ['games'],
+  football: ['football'], watch: ['watch'], wishlist: ['wishlist'], steam: ['games'], xbox: ['games'], games: ['games'],
 };
 
 /** Starts downloading the current tab right away, in parallel with the saved data. */

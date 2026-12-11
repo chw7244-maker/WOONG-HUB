@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { ArrowUpRight, Bell, BriefcaseBusiness, CalendarDays, ChevronDown, Ellipsis, House, Layers3, Newspaper, PanelLeft, Settings2, StickyNote, type LucideIcon } from 'lucide-react';
+import { ArrowUpRight, Bell, BriefcaseBusiness, CalendarDays, ChevronDown, Ellipsis, House, Layers3, Newspaper, PanelLeft, Settings2, ShoppingBag, StickyNote, type LucideIcon } from 'lucide-react';
 import Dialog from './dialog';
 import { hobbyOf, hobbyPages } from './hobby-library';
 
@@ -14,14 +14,15 @@ const sharedPages = [
 ];
 const libraryPage = { id: 'library', label: '기록', icon: StickyNote };
 const newsPage = { id: 'news', label: '뉴스', icon: Newspaper };
-const desktopPages = [sharedPages[0], sharedPages[1], newsPage, libraryPage];
+const wishlistPage = { id: 'wishlist', label: '관심 상품', icon: ShoppingBag };
+const desktopPages = [sharedPages[0], sharedPages[1], newsPage, libraryPage, wishlistPage];
 const hobbyShortcuts = (['watch', 'games', 'music', 'audio', 'football'] as const).map(id => hobbyPages[id]);
 const mobilePages = [...sharedPages, newsPage];
 const utilityPages = [
   { id: 'work', label: '업무', icon: BriefcaseBusiness },
   { id: 'settings', label: '설정', icon: Settings2 },
 ];
-const morePages = [libraryPage, ...utilityPages];
+const morePages = [libraryPage, wishlistPage, ...utilityPages];
 const pageHref = (id: string) => id === 'home' ? '/' : `/${id}/`;
 
 function DesktopRail({ section }: { section: string }) {

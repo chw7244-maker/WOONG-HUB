@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
-import { AudioLines, Bell, CalendarDays, Check, ChevronDown, ChevronLeft, Gamepad2, Headphones, ListTodo, Moon, Newspaper, Plus, SlidersHorizontal, Sun, X, BriefcaseBusiness, Database, type LucideIcon, SquarePen } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { AudioLines, Bell, CalendarDays, ShoppingBag, Check, ChevronDown, ChevronLeft, Gamepad2, Headphones, ListTodo, Moon, Newspaper, Plus, SlidersHorizontal, Sun, X, BriefcaseBusiness, Database, type LucideIcon, SquarePen } from 'lucide-react';
 import WeatherCard, { WeatherCitySelect, useForecast } from './weather';
 import {musicSummary,spotifyMusicDraft} from '@/lib/music';
 import {rememberTheme} from '@/lib/theme-boot';
@@ -23,7 +23,8 @@ import { HobbyMatch, useFootball } from './football-core';
 import { saveFixture, savedFixtureEvents, type Fixture } from '@/lib/football';
 import HomeWidgetControls from './home-widget-controls';
 import { HomeFootball, HomeNews, HomeWorks, useHomeDesktop } from './home-stories';
-import { AlbumQuickAdd, AudioEntryModal, AudioHub, CalendarHub, ConnectionSettings, FootballHub, GameEntryModal, GamePlatforms, HomeEventDialog, LibraryHub, LocalMusic, MusicEntryModal, MusicHub, NewsHub, NoteEditor, SpotifyAccount, UnifiedSearch, WatchEntryModal, WatchHub, WorkEditor, WorkHub, preloadSection, preloadAll } from './hub-lazy';
+import { AlbumQuickAdd, AudioEntryModal, AudioHub, CalendarHub, ConnectionSettings, FootballHub, GameEntryModal, GamePlatforms, HomeEventDialog, LibraryHub, LocalMusic, MusicEntryModal, MusicHub, NewsHub, NoteEditor, SpotifyAccount, UnifiedSearch, WatchEntryModal, WatchHub, WishlistHub, WorkEditor, WorkHub, preloadSection, preloadAll } from './hub-lazy';
+import { reachedTarget, won, type WishItem } from '@/lib/wishlist';
 import { MobileHalfRow, MobileNextMatch, MobileStandings, MobileTasks, MobileUpcoming, MobileWork } from './home-mobile';
 
 const details: Record<string,{title:string;description:string;kind?:Kind}> = {
@@ -36,6 +37,7 @@ const details: Record<string,{title:string;description:string;kind?:Kind}> = {
   football:{title:'축구',description:'맨시티 경기 일정과 프리미어리그 순위표'},
   calendar:{title:'캘린더',description:'노션과 구글 일정, 나의 약속을 한곳에서.',kind:'event'},
   library:{title:'기록',description:'메모, 할 일과 북마크',kind:'note'},
+  wishlist:{title:'관심 상품',description:'사고 싶은 상품과 가격 기록'},
   settings:{title:'설정',description:'내 일상에 맞게, 나만의 HUB를 가꾸세요.'}
 };
 const kindLabels: Record<Kind,string> = {todo:'할 일',note:'메모',bookmark:'북마크',audio:'오디오 장비',games:'게임',music:'앨범',event:'일정',work:'업무 기록',watch:'작품'};
@@ -62,6 +64,8 @@ export default function Hub({section}:{section:string}) {
   const [toast,setToast]=useState<HubToast|null>(null);
   const [modal,setModal]=useState<{kind:Kind;entry?:Entry;watchType?:WatchType;workType?:WorkType;workCategory?:string;homeEventDate?:string}|null>(null),[searchOpen,setSearchOpen]=useState(false),[query,setQuery]=useState(''),[pendingImport,setPendingImport]=useState<HubData|null>(null),[deleteEntry,setDeleteEntry]=useState<Entry|null>(null),[notificationOpen,setNotificationOpen]=useState(false),[editWidgets,setEditWidgets]=useState(false);
   const [workView,setWorkView]=useState(initialWorkView);
+  const [wishAlerts,setWishAlerts]=useState<WishItem[]>([]);
+  const takeWishAlerts=useCallback((items:WishItem[])=>setWishAlerts(items.filter(reachedTarget)),[]);
   const [watchTab,setWatchTab]=useState<WatchType|'all'>('all');
   const fileRef=useRef<HTMLInputElement>(null);
   const homeChosenDay=useRef('');
@@ -74,6 +78,8 @@ export default function Hub({section}:{section:string}) {
     return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',resume);};
   },[]);
   useEffect(()=>{if(ready)preloadAll();},[ready]);
+  // 관심 상품 that reached their target price show in the bell. Opening any page also lets the daily price check start.
+  useEffect(()=>{if(!ready||section==='wishlist')return;let live=true;fetch('/api/wishlist',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(body=>{if(live&&Array.isArray(body?.items))takeWishAlerts(body.items);}).catch(()=>{});return()=>{live=false;};},[ready,section,sync.userId,takeWishAlerts]);
   useEffect(()=>{if(!ready)return;document.documentElement.dataset.theme=data.preferences.theme;rememberTheme(data.preferences.theme);const color=getComputedStyle(document.documentElement).getPropertyValue('--theme-color').trim();if(color)document.querySelector('meta[name="theme-color"]')?.setAttribute('content',color);},[ready,data.preferences.theme]);
   useEffect(()=>{setToast(null);setWorkView(initialWorkView);},[sync.userId]);
   useLayoutEffect(()=>{
@@ -253,12 +259,12 @@ export default function Hub({section}:{section:string}) {
   const openEntry=(entry:Entry)=>setModal({kind:entry.kind,entry});
   return <div className={section==='home'?'app-shell journal-home':'app-shell'}>
     <HubNavigation section={section}
-      hasNotifications={events.some(event=>event.date.startsWith(today))} notificationOpen={notificationOpen}
+      hasNotifications={events.some(event=>event.date.startsWith(today))||wishAlerts.length>0} notificationOpen={notificationOpen}
       onSearch={()=>setSearchOpen(true)}
       onNotifications={()=>setNotificationOpen(value=>!value)}
       onQuickAdd={section==='home'&&ready?()=>setQuickAddOpen(true):undefined}/>
     <div className="workspace hub-workspace">
-      {notificationOpen&&<section className="notification-popover panel"><PanelHeading title="오늘의 알림"><button className="icon-button" aria-label="알림 닫기" onClick={()=>setNotificationOpen(false)}><X size={16}/></button></PanelHeading>{events.filter(e=>e.date.startsWith(today)).length?events.filter(e=>e.date.startsWith(today)).map(e=><button key={e.id} className="notification-row" onClick={()=>{setNotificationOpen(false);setModal({kind:'event',entry:e});}}><CalendarDays size={16}/><span>{e.title}<small>{koreanDate(e.date)}</small></span></button>):<Empty icon={Bell} title="지금은 새 알림이 없어요" description="오늘 등록한 일정이 여기에 표시돼요."/>}</section>}
+      {notificationOpen&&<section className="notification-popover panel"><PanelHeading title="오늘의 알림"><button className="icon-button" aria-label="알림 닫기" onClick={()=>setNotificationOpen(false)}><X size={16}/></button></PanelHeading>{wishAlerts.map(item=><Link key={item.id} href="/wishlist/" className="notification-row" onClick={()=>setNotificationOpen(false)}><ShoppingBag size={16}/><span>{item.title}<small>목표 가격에 닿았어요 · {won(item.price??0)}원</small></span></Link>)}{events.filter(e=>e.date.startsWith(today)).length?events.filter(e=>e.date.startsWith(today)).map(e=><button key={e.id} className="notification-row" onClick={()=>{setNotificationOpen(false);setModal({kind:'event',entry:e});}}><CalendarDays size={16}/><span>{e.title}<small>{koreanDate(e.date)}</small></span></button>):wishAlerts.length?null:<Empty icon={Bell} title="지금은 새 알림이 없어요" description="오늘 등록한 일정이 여기에 표시돼요."/>}</section>}
       <main className="main-content">
         <div className="sync-status-row"><SyncIndicator/></div>
         <SyncNotice onLegacyBackup={exportLegacy}/>
@@ -314,7 +320,7 @@ export default function Hub({section}:{section:string}) {
             <input ref={fileRef} hidden type="file" accept=".json,application/json" onChange={e=>importFile(e.target.files?.[0])}/>
             <details className="panel settings-panel integration-settings settings-services"><summary>공개 정보와 기타 서비스<ChevronDown size={16}/></summary>{[{name:'날씨 · Open-Meteo',desc:'선택한 지역의 날씨를 화면을 열 때 조회',state:'API 조회'},{name:'WOONG 뉴스 허브',desc:'공개 매체 RSS 직접 수집 · 읽음 · 스크랩 동기화',state:'연결됨'},{name:'음악 DB · MusicBrainz',desc:'앨범 정보 검색 · 별점과 감상은 직접 기록',state:'API 조회'},{name:'Steam 상점',desc:'상점 링크로 게임 정보 조회 · 플레이 기록은 직접 입력',state:'API 조회'},{name:'개인 서버 저장소',desc:'ChatGPT 로그인 · 사용자별 DB · 기기 간 동기화',state:sync.phase==='synced'?'연결됨':'동기화 확인'},{name:'AI 브리핑 · 가격 알림',desc:'별도 API와 수집 작업 연결 후 제공',state:'연결 전'}].map(x=><div className="integration-row" key={x.name}><div><strong>{x.name}</strong><small>{x.desc}</small></div><span className={`badge ${['API 조회','연결됨'].includes(x.state)?'blue':''}`}>{x.state}</span></div>)}</details>
           </div>:section==='news'?<NewsHub games={entries('games')} documentRevision={sync.revision}/>:section==='audio'?<AudioHub title={currentInfo?.title??'오디오'} description={currentInfo?.description??''} entries={entries('audio')} pinned={data.preferences.pinnedAudioSetup} recent={data.preferences.audioSetupRecent} onUse={chooseSetup} onSaveSetup={saveSetup} onAdd={()=>setModal({kind:'audio'})} onEdit={entry=>setModal({kind:'audio',entry})} onDelete={setDeleteEntry} onImport={({added,updated})=>bulkSave([...added,...updated],`CSV에서 ${[added.length?`장비 ${added.length}개를 추가`:'',updated.length?`${updated.length}개를 수정`:''].filter(Boolean).join('하고 ')}했어요.`,true)} onRecategorize={changes=>{const next=new Map(changes.map(change=>[change.id,change.category]));if(persist({...data,entries:data.entries.map(e=>next.has(e.id)?{...e,category:next.get(e.id)!}:e)}))setToast({message:`장비 ${changes.length}개의 분류를 바꿨어요`});}}/>:gameSection?<GamePlatforms key={sync.userId} active={gameSection} entries={entries('games')} onAdd={()=>setModal({kind:'games'})} onEdit={entry=>setModal({kind:'games',entry})} onDelete={setDeleteEntry} onSave={save} onQuickAdd={quickAdd} onQuickSave={quickSave} onBulkSave={bulkSave}/>:section==='local'?<><Link href="/music/" className="text-button muted spotify-back"><ChevronLeft size={14}/>앨범 컬렉션으로 돌아가기</Link><LocalMusic collection={entries('music')} onCollect={quickAdd} onUpdate={quickSave} onUpdateMany={(list,message)=>bulkSave(list,message,true)}/></>:section==='spotify'?<><Link href="/music/" className="text-button muted spotify-back"><ChevronLeft size={14}/>앨범 컬렉션으로 돌아가기</Link><SpotifyAccount detailed collections={entries('music')} onCollect={entity=>setModal({kind:'music',entry:spotifyMusicDraft(entity)})}/></>:section==='music'?<MusicHub onSave={save} entries={entries('music')} audio={entries('audio')} audioRecent={data.preferences.audioSetupRecent} audioPinned={data.preferences.pinnedAudioSetup} title={currentInfo?.title??'음악'} summary={entries('music').length&&today?musicSummary(entries('music'),today):currentInfo?.description??''} quickAdd={<AlbumQuickAdd entries={entries('music')} onAdd={quickAdd}/>} onAdd={()=>setModal({kind:'music'})} onEdit={entry=>setModal({kind:'music',entry})} onDelete={setDeleteEntry}/>:section==='calendar'?<CalendarHub calendar={calendar} entries={calendarEntries} matches={matchEvents} onRemoveMatch={removeFixture} today={today} hidden={data.preferences.calendarHiddenSources??[]} onHiddenChange={ids=>preference({calendarHiddenSources:ids})} onAdd={addCalendarEvent} onEdit={entry=>setModal({kind:'event',entry})}/>:<>
-            {section==='library'?<LibraryHub entries={[...entries('note'),...entries('todo'),...entries('bookmark')]} today={today} pinnedId={data.preferences.pinnedNote} onPin={id=>preference({pinnedNote:id})} onAdd={quickAdd} onChange={quickSave} onOpen={openEntry} onToggle={toggle} onDelete={setDeleteEntry}/>:section==='work'&&
+            {section==='wishlist'?<WishlistHub onAlerts={takeWishAlerts}/>:section==='library'?<LibraryHub entries={[...entries('note'),...entries('todo'),...entries('bookmark')]} today={today} pinnedId={data.preferences.pinnedNote} onPin={id=>preference({pinnedNote:id})} onAdd={quickAdd} onChange={quickSave} onOpen={openEntry} onToggle={toggle} onDelete={setDeleteEntry}/>:section==='work'&&
               <WorkHub entries={workEntries} view={workView} storeUrl={shortcuts[3].url} onViewChange={setWorkView}
                 onAdd={()=>setModal({kind:'work',workType:workView.type==='all'?'note':workView.type,workCategory:workView.category??undefined})}
                 onEdit={openEntry} onToggle={toggle}/>}

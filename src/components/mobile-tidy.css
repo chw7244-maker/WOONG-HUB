@@ -1,0 +1,60 @@
+/* Mobile tidy-up (2026-12-11). Loaded last, phones only (≤760px); PC keeps its own layout in page-titles.css.
+   1. 게임 · 오디오 · 음악 · 뉴스: the + / ⋯ buttons (뉴스: 관심 설정 · 새 기사 확인) no longer take a row of their own.
+      They sit in one glass capsule at the right end of the view bar (내 게임 · Steam · Xbox, 장비 컬렉션 · 청음 조합 …).
+   2. No text under 12px on phones. */
+
+@media (max-width: 760px) {
+  /* 1. Buttons beside the view bar */
+  .app-shell .main-content :is(.audio-hub, .games-hub, .music-hub) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; }
+  .app-shell .main-content :is(.audio-hub, .games-hub, .music-hub) > * { grid-column: 1 / -1; min-width: 0; }
+  .app-shell .main-content :is(.audio-hub, .games-hub, .music-hub) > .page-heading.section-heading { grid-column: 2; align-self: start; margin: 0; }
+  .app-shell .main-content :is(.audio-hub, .games-hub, .music-hub) > :is(.game-platform-nav, .audio-view-tabs, .music-view-tabs) { grid-column: 1; }
+  /* 게임: the platform bar is first. */
+  .app-shell .main-content .games-hub > .page-heading.section-heading,
+  .app-shell .main-content .games-hub > .game-platform-nav { grid-row: 1; }
+  /* 오디오: the bar is first, or second under the 청음 조합 card when there is one. */
+  .app-shell .main-content .audio-hub > .page-heading.section-heading,
+  .app-shell .main-content .audio-hub > .audio-view-tabs { grid-row: 1; }
+  .app-shell .main-content .audio-hub:has(> .audio-feature) > .audio-feature { grid-row: 1; }
+  .app-shell .main-content .audio-hub:has(> .audio-feature) > :is(.page-heading.section-heading, .audio-view-tabs) { grid-row: 2; }
+  /* 음악: the Spotify card or cover flow stays first, the bar second. */
+  .app-shell .main-content .music-hub > .music-hero { grid-row: 1; }
+  .app-shell .main-content .music-hub > :is(.page-heading.section-heading, .music-view-tabs) { grid-row: 2; }
+  /* Four music views share a narrower bar: each takes the width of its label. */
+  .app-shell .main-content .music-hub > .music-view-tabs { grid-auto-columns: auto; justify-content: space-between; }
+  .app-shell .main-content .music-hub > .music-view-tabs button { gap: 3px; padding-inline: 7px; font-size: 13px; }
+
+  /* The capsule that holds the round buttons */
+  .app-shell .main-content :is(.audio-hub, .games-hub, .music-hub) .page-actions,
+  .app-shell .main-content .news-hub .news-page-heading .news-heading-actions {
+    gap: 2px;
+    padding: 3px;
+    border: 1px solid color-mix(in srgb, #fff 50%, transparent);
+    border-radius: 999px;
+    background: linear-gradient(180deg, color-mix(in srgb, #fff 34%, transparent), color-mix(in srgb, #fff 18%, transparent));
+    box-shadow: 0 6px 16px #0000001a, inset 0 1px 0 #ffffff80;
+  }
+  :root[data-theme='dark'] .app-shell .main-content :is(.audio-hub, .games-hub, .music-hub) .page-actions,
+  :root[data-theme='dark'] .app-shell .main-content .news-hub .news-page-heading .news-heading-actions { background: color-mix(in srgb, var(--panel) 60%, transparent); border-color: var(--border); }
+  .app-shell .main-content :is(.audio-hub, .games-hub, .music-hub) .page-actions :is(.page-action-add, .page-action-menu > summary) { width: 42px; height: 42px; }
+  .app-shell .main-content :is(.audio-hub, .games-hub, .music-hub) .page-actions .page-action-menu > summary,
+  .app-shell .main-content .news-hub .news-page-heading .news-heading-actions .button.secondary { border: 0; background: transparent; box-shadow: none; }
+
+  /* 뉴스: the two buttons go to the right end of the 관심 뉴스 · 전체 최신 · 스크랩 bar. */
+  .app-shell .main-content .news-hub { position: relative; }
+  .app-shell .main-content .news-hub > .news-page-heading { position: absolute; top: 0; right: 0; z-index: 2; margin: 0; }
+  .app-shell .main-content .news-hub .news-page-heading .news-heading-actions .button.secondary { width: 42px; height: 42px; min-height: 42px; padding: 0; border-radius: 50%; justify-content: center; }
+  .app-shell:not(.journal-home) .main-content .news-hub > .news-page-heading + .news-editorial-layout .news-controls .news-view-tabs { width: calc(100% - 100px); }
+
+  /* 2. Nothing under 12px */
+  .today-dashboard .home-weather-meta,
+  .mobile-match-crests i,
+  .mobile-standings thead th,
+  .my-games-continue-title small,
+  .my-games-continue-meta,
+  .my-games-status-tabs button > span,
+  .my-games .game-tile-copy small,
+  .my-games .game-result-bar .game-result-count,
+  .football-mini,
+  .fb-mini-stats { font-size: 12px; }
+}

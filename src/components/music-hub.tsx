@@ -55,7 +55,7 @@ function MusicCoverFlow({entries,onOpen}:{entries:Entry[];onOpen:(entry:Entry)=>
   </section>;
 }
 
-export default function MusicHub({entries,title,summary,quickAdd,onAdd,onEdit,onDelete,onSave}:{entries:Entry[];title:string;summary:string;quickAdd:ReactNode;onAdd:()=>void;onEdit:(entry:Entry)=>void;onDelete:(entry:Entry)=>void;onSave:(entry:Entry)=>boolean}){
+export default function MusicHub({entries,audio=[],audioRecent,audioPinned,title,summary,quickAdd,onAdd,onEdit,onDelete,onSave}:{entries:Entry[];audio?:Entry[];audioRecent?:string[];audioPinned?:string;title:string;summary:string;quickAdd:ReactNode;onAdd:()=>void;onEdit:(entry:Entry)=>void;onDelete:(entry:Entry)=>void;onSave:(entry:Entry)=>boolean}){
   const [view,setView]=useState('albums'),[favoritesOnly,setFavoritesOnly]=useState(true);
   const [spotifyCopyId,setSpotifyCopyId]=useState<string|null>(null);
   const allEntries=entries;
@@ -89,7 +89,7 @@ export default function MusicHub({entries,title,summary,quickAdd,onAdd,onEdit,on
     </div>
     <MusicCoverFlow entries={allEntries.filter(e=>e.music?.type!=='playlist')} onOpen={entry=>setSelectedId(entry.id)}/>
     <div className="glass-segment music-view-tabs" role="group" aria-label="음악 보기">{[['albums','앨범',albumCount],['playlists','플레이리스트',playlistCount],['journal','감상 기록',null],['listening','결산',null]].map(([id,label,count])=><button key={String(id)} type="button" className={view===id?'selected':''} aria-pressed={view===id} onClick={()=>pick(String(id))}>{label}{count!==null&&<span>{count}</span>}</button>)}</div>
-    {view==='listening'?<MusicListening/>:view==='journal'?<ListeningJournal entries={allEntries} onSave={onSave}/>:<>
+    {view==='listening'?<MusicListening/>:view==='journal'?<ListeningJournal entries={allEntries} audio={audio} audioRecent={audioRecent} audioPinned={audioPinned} onSave={onSave}/>:<>
     {view==='playlists'&&<div className="playlist-toolbar"><label><input type="checkbox" checked={favoritesOnly} onChange={e=>setFavoritesOnly(e.target.checked)}/>즐겨찾기만 보기</label></div>}
     <div className="collection-bar"><span className="collection-count" role="status">{albums.length}{view==='playlists'?'개 플레이리스트':'장의 앨범'}</span>
       <SectionFilters active={Number(status!=='전체')+Number(format!=='전체')+Number(sort!=='recent')}><label><span>상태</span><select aria-label="음악 상태" value={status} onChange={e=>setStatus(e.target.value)}>{['전체',...new Set([...musicStatuses,...entries.map(e=>e.status).filter(Boolean)])].map(s=><option key={s} value={s}>{s==='전체'?'전체':`${s} (${entries.filter(e=>e.status===s).length})`}</option>)}</select></label><label><span>포맷</span><select aria-label="음악 포맷" value={format} onChange={e=>setFormat(e.target.value)}>{['전체',...new Set([...musicFormats,...entries.map(e=>e.category).filter(Boolean)])].map(f=><option key={f}>{f}</option>)}</select></label><label><span>정렬</span><select aria-label="앨범 정렬" value={sort} onChange={e=>setSort(e.target.value)}><option value="recent">최근 등록순</option><option value="name">앨범명순</option><option value="artist">아티스트순</option><option value="rating">별점순</option><option value="listened">최근 감상일순</option></select></label></SectionFilters></div>

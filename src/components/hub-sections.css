@@ -107,9 +107,6 @@
 .hub-workspace .album-card-footer { padding-top: 7px; border-top: 1px solid var(--border); }
 .album-detail .album-specs { margin-top: 18px; }
 
-.audio-feature { background: var(--panel); border: 0; border-radius: 12px; padding: 15px; }
-.audio-feature .hub-section-heading { margin-bottom: 7px; }
-.audio-feature-main { padding: 2px 0 9px; }
 .audio-connection-path { display: flex; list-style: none; flex-wrap: wrap; gap: 7px 11px; align-items: center; margin: 0; padding: 0 9px; }
 .audio-connection-path li { display: inline-flex; gap: 8px; align-items: center; color: var(--accent); overflow-wrap: anywhere; }
 .audio-connection-path li + li::before { content: '→'; color: var(--muted); flex: none; }

@@ -75,3 +75,28 @@ test('오디오 상세의 오프라인 변경이 재시작 후 서버와 다른 
   const other=device(new MemoryStorage());await other.refresh();
   assert.deepEqual(other.getSnapshot().data,data);
 });
+
+test('청음 조합: 칸 순서·자동 이름·최근 순서와 설정 저장',async()=>{
+  const {slotOf,slotsFromSetup,orderPresets,autoSetupName,recentSetups,pushRecentSetup,setupsUsing,slotCandidates}=await import('../src/lib/audio-setups.ts');
+  const g=(id,category,title,manufacturer='',status='보유 중')=>({...record(id,{...emptyGear(),manufacturer}),title,category,status});
+  const cable=g('c','케이블','Effect Audio Ares','Effect Audio'),iem=g('i','이어폰','FiR Audio VxV','FiR Audio'),tip=g('t','이어팁','SpinFit W1','SpinFit'),dap=g('d','DAP','iBasso DX180','iBasso'),old=g('o','케이블 · 이어팁','SpinFit 샘플 이어팁'),wish=g('w','이어폰','위시 이어폰','', '위시리스트');
+  const combo={...setup(['c','i','t']),id:'s1',title:'출퇴근'},other={...setup(['d','i']),id:'s2',title:'집',createdAt:'2026-11-18T00:00:00Z'};
+  const all=[cable,iem,tip,dap,old,wish,combo,other];
+  assert.equal(slotOf(dap),'소스');assert.equal(slotOf(old),'이어팁');
+  assert.deepEqual(slotsFromSetup(combo,all),[{slot:'케이블',id:'c'},{slot:'이어폰',id:'i'},{slot:'이어팁',id:'t'}]);
+  assert.deepEqual(orderPresets(all)[0],['케이블','이어폰','이어팁']);
+  assert.equal(orderPresets(all).length,3);
+  assert.equal(autoSetupName(['d','c','i','t'],all),'DX180 + VxV');
+  assert.equal(autoSetupName(['i','t'],all),'VxV + W1');
+  assert.deepEqual(slotCandidates('이어폰',all).map(e=>e.id),['i']);
+  assert.deepEqual(recentSetups(all,['s1']).map(e=>e.id),['s1','s2']);
+  assert.deepEqual(recentSetups(all).map(e=>e.id),['s2','s1']);
+  assert.deepEqual(pushRecentSetup(['s2','s1'],'s1'),['s1','s2']);
+  assert.equal(pushRecentSetup(Array.from({length:40},(_,i)=>'x'+i),'new').length,30);
+  assert.deepEqual(setupsUsing('i',all,'s1'),['집']);
+  const doc={...document(...all),preferences:{...initial.preferences,pinnedAudioSetup:'s1',audioSetupRecent:['s1','s2']}};
+  assert.deepEqual(validateData(JSON.parse(JSON.stringify(doc))).preferences.audioSetupRecent,['s1','s2']);
+  assert.throws(()=>validateData({...doc,preferences:{...doc.preferences,audioSetupRecent:'s1'}}));
+  const base=structuredClone(doc),local={...structuredClone(doc),preferences:{...doc.preferences,audioSetupRecent:['s2','s1']}};
+  assert.deepEqual(mergeData(base,local,structuredClone(doc)).data.preferences.audioSetupRecent,['s2','s1']);
+});

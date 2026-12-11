@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { BookOpen, Search } from 'lucide-react';
 import { bookCoverUrl, bookIsbnKey, daumBookCoverSource, nationalLibraryCoverSource, normalizeReadingCoverUrl, type BookCoverSource, type ReadingCandidate } from '@/lib/reading';
-import { watchCoverUrl, watchPosterUrl, watchTypes, type WatchCatalogItem, type WatchEntry, type WatchType } from '@/lib/watch';
+import { catalogCoverUrl, watchCoverUrl, watchTypes, type WatchCatalogItem, type WatchEntry, type WatchType } from '@/lib/watch';
 import Dialog from './dialog';
 
 type CoverType = Exclude<WatchType, 'webtoon'>;
@@ -87,8 +87,9 @@ async function screenCandidates(type: 'movie' | 'tv' | 'anime', entry: WatchEntr
   const params = new URLSearchParams({ q: (query || entry.title).slice(0, 100), type });
   const { ok, result } = await fetchJson(`/api/watch/search?${params}`, signal);
   if (!ok) throw new Error(result?.error ?? 'lookup_failed');
-  return (result.items as WatchCatalogItem[]).filter(item => item.posterPath).slice(0, candidateLimit).map(item => ({
-    title: item.title, image: watchPosterUrl(item.posterPath), info: [item.year, 'TMDB'].filter(Boolean).join(' · '),
+  return (result.items as WatchCatalogItem[]).filter(item => catalogCoverUrl(item)).slice(0, candidateLimit).map(item => ({
+    title: item.title, image: catalogCoverUrl(item),
+    info: [item.year, type === 'anime' && (item.media === 'movie' ? '극장판' : 'TV'), item.source === 'anilist' ? 'AniList' : 'TMDB'].filter(Boolean).join(' · '),
     apply: current => ({ ...current, watch: { ...current.watch, catalog: item, updatedAt: new Date().toISOString() } }) }));
 }
 

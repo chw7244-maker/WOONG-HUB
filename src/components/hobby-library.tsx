@@ -70,7 +70,7 @@ export default function HobbyLibrary({ entries, favoriteIds, onFavorite, onOpen,
       </div>
       {shown.length > firstShelf && <ul className="hobby-cover-grid" aria-label="컬렉션의 다른 기록">{shown.slice(firstShelf).map(renderCard)}</ul>}
       {cards.length > limit && <button className="button secondary hobby-library-more" type="button" onClick={() => setLimit(limit + moreShelf)}>기록 더 보기</button>}
-      {shown.some(card => card.poster && card.entry.watch && isScreenType(card.entry.watch.type)) && <TmdbCredit/>}
+      {shown.some(card => card.poster && card.entry.watch && isScreenType(card.entry.watch.type) && !card.entry.watch.catalog?.source) && <TmdbCredit/>}
       {shown.some(card => card.entry.watch?.webtoonCover?.source === 'kmas') && <KmasCredit/>}
       {shown.some(card => card.entry.watch?.webtoonCover?.source === 'naver') && <NaverCoverCredit/>}
     </section>

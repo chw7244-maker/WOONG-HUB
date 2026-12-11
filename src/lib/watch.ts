@@ -45,11 +45,19 @@ export type WatchDetails = {
   readingCoverSource?: BookCoverSource;
   edition?: string;
 };
-export type WatchCatalogItem = { id: number; title: string; year?: string; posterPath?: string; media?: 'tv' | 'movie' };
+/** A TMDB title, or for anime an AniList one (source 'anilist', its cover in coverUrl). media says whether an anime is a series or a film. */
+export type WatchCatalogItem = { id: number; title: string; year?: string; posterPath?: string; media?: 'tv' | 'movie'; source?: 'anilist'; coverUrl?: string };
+const anilistCover = /^https:\/\/s4\.anilist\.co\/file\/anilistcdn\/media\/anime\/cover\/(?:small|medium|large)\/[a-zA-Z0-9_-]{1,100}\.(?:jpg|png|webp)$/;
 export const watchPosterUrl = (path?: string) => path ? `https://image.tmdb.org/t/p/w342${path}` : '';
+export const catalogCoverUrl = (item?: WatchCatalogItem) => item?.posterPath ? watchPosterUrl(item.posterPath) : item?.coverUrl ?? '';
+/** The catalog page of a title: TMDB, or AniList for an anime found there. */
+export function catalogLink(type: 'movie' | 'tv' | 'anime', item: WatchCatalogItem) {
+  if (item.source === 'anilist') return `https://anilist.co/anime/${item.id}`;
+  return `https://www.themoviedb.org/${type === 'anime' ? item.media ?? 'tv' : type}/${item.id}?language=ko-KR`;
+}
 export function watchCoverUrl(watch: WatchDetails, entry?: Pick<Entry, 'id' | 'url'>) {
   if (watch.type === 'webtoon') return watch.webtoonCover ? savedWebtoonCoverUrl(watch.webtoonCover) : '';
-  if (isScreenType(watch.type)) return watchPosterUrl(watch.catalog?.posterPath);
+  if (isScreenType(watch.type)) return catalogCoverUrl(watch.catalog);
   if (watch.readingCoverHidden) return '';
   if (watch.readingCoverUrl) return watch.readingCoverSource
     ? bookCoverUrl(watch.readingCoverUrl, watch.readingCoverSource) ?? '' : savedReadingCoverUrl(watch.readingCoverUrl);
@@ -62,13 +70,15 @@ export const isWatchEntry = (entry: Entry): entry is WatchEntry => entry.kind ==
 
 export function validateWatchCatalog(value: unknown): WatchCatalogItem {
   if (!value || typeof value !== 'object') throw new Error('작품 검색 정보를 확인해주세요.');
-  const { id, title, year, posterPath, media } = value as WatchCatalogItem;
+  const { id, title, year, posterPath, media, source, coverUrl } = value as WatchCatalogItem;
   if (!Number.isSafeInteger(id) || id < 1 || typeof title !== 'string' || !title.trim() || title.length > 200 ||
     (year !== undefined && (typeof year !== 'string' || !/^\d{4}$/.test(year))) ||
-    (posterPath !== undefined && (typeof posterPath !== 'string' || !/^\/[a-zA-Z0-9_-]{1,100}\.(jpg|png|webp)$/.test(posterPath)))) {
+    (posterPath !== undefined && (typeof posterPath !== 'string' || !/^\/[a-zA-Z0-9_-]{1,100}\.(jpg|png|webp)$/.test(posterPath))) ||
+    (media !== undefined && media !== 'tv' && media !== 'movie') || (source !== undefined && source !== 'anilist') ||
+    (coverUrl !== undefined && (source !== 'anilist' || typeof coverUrl !== 'string' || !anilistCover.test(coverUrl)))) {
     throw new Error('작품 검색 정보를 확인해주세요.');
   }
-  return { id, title, ...(year && { year }), ...(posterPath && { posterPath }), ...((media === 'tv' || media === 'movie') && { media }) };
+  return { id, title, ...(year && { year }), ...(posterPath && { posterPath }), ...(media && { media }), ...(source && { source }), ...(coverUrl && { coverUrl }) };
 }
 
 export function validateWatch(value: unknown): WatchDetails {

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { ArrowUpRight, Bell, BriefcaseBusiness, CalendarDays, ChevronDown, Ellipsis, House, Layers3, Newspaper, PanelLeft, Settings2, ShoppingBag, StickyNote, type LucideIcon } from 'lucide-react';
 import Dialog from './dialog';
-import { hobbyOf, hobbyPages } from './hobby-library';
+import { hobbyOf, hobbyShortcuts } from './hobby-library';
 
 const sharedPages = [
   { id: 'home', label: '홈', icon: House },
@@ -16,7 +16,6 @@ const libraryPage = { id: 'library', label: '기록', icon: StickyNote };
 const newsPage = { id: 'news', label: '뉴스', icon: Newspaper };
 const wishlistPage = { id: 'wishlist', label: '관심 상품', icon: ShoppingBag };
 const desktopPages = [sharedPages[0], sharedPages[1], newsPage, libraryPage, wishlistPage];
-const hobbyShortcuts = (['watch', 'games', 'music', 'audio', 'football'] as const).map(id => hobbyPages[id]);
 const mobilePages = [...sharedPages, newsPage];
 const utilityPages = [
   { id: 'work', label: '업무', icon: BriefcaseBusiness },
@@ -57,7 +56,7 @@ function DesktopRail({ section }: { section: string }) {
   }, [expanded]);
 
   function pageLink({ id, label, icon: Icon }: { id: string; label: string; icon: LucideIcon }) {
-    return <Link key={id} className="hub-rail-link" href={pageHref(id)} aria-label={label}
+    return <Link key={id} className="hub-rail-link" title={expanded ? undefined : label} href={pageHref(id)} aria-label={label}
       aria-current={id === section ? 'page' : id === activeHobby ? 'location' : undefined}
       onClick={() => setExpanded(false)}>
       <Icon size={18} aria-hidden="true"/>

@@ -20,6 +20,8 @@ export const hobbyPages = {
 };
 
 /* Service pages keep the corresponding hobby selected. */
+export const hobbyShortcuts = (['watch', 'games', 'music', 'audio', 'football'] as const).map(id => hobbyPages[id]);
+
 export function hobbyOf(section: string) {
   if (section === 'spotify' || section === 'local') return 'music';
   if (section === 'steam' || section === 'xbox') return 'games';
@@ -48,6 +50,10 @@ export default function HobbyLibrary({ entries, favoriteIds, onFavorite, onOpen,
   return <>
     <div className="page-heading section-heading hobby-library-heading"><h1>취미 라이브러리</h1></div>
     <section className="hobby-library" aria-labelledby="hobby-collection-title">
+      <nav className="hobby-destinations" aria-label="취미 분야">
+        {hobbyShortcuts.map(({id, label, icon: Icon}) =>
+          <Link key={id} href={`/${id}/`}><Icon size={20} aria-hidden="true"/>{label}</Link>)}
+      </nav>
       <div className="hobby-library-toolbar">
         <div className="hobby-library-views" role="group" aria-label="컬렉션 보기">
           {views.map(option => <button type="button" key={option.id} aria-pressed={view.id === option.id} onClick={() => {

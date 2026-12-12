@@ -137,6 +137,17 @@
   .app-shell:not(.journal-home) .main-content .news-hub .news-topics-nav > button { padding: 0 12px; }
   .app-shell:not(.journal-home) .main-content .news-hub .news-reading-list { margin-top: 10px; padding: 4px 4px 8px; border-radius: 18px; }
   .app-shell:not(.journal-home) .main-content .news-hub .news-day { padding: 12px 10px 4px; }
+}
+.news-reading-list { container-type: inline-size; }
+@container (max-width: 880px) {
+  .news-line-title strong {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.5;
+  }
   .news-line {
     grid-template-columns: 6px minmax(0, 1fr) 34px; grid-template-areas: 'dot title mark' 'dot meta more';
     gap: 2px 10px; min-height: 64px; padding: 8px 2px 8px 10px;

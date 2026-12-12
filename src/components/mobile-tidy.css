@@ -20,7 +20,7 @@
   /* 음악: the Spotify card or cover flow stays first, the bar second. */
   .app-shell .main-content .music-hub > .music-hero { grid-row: 1; }
   .app-shell .main-content .music-hub > :is(.page-heading.section-heading, .music-view-tabs) { grid-row: 2; }
-  /* Four music views share a narrower bar: each takes the width of its label. */
+  /* Keep all four views legible, including on phones with narrow screens. */
   .app-shell .main-content .music-hub > .music-view-tabs { grid-auto-columns: auto; justify-content: space-between; }
   .app-shell .main-content .music-hub > .music-view-tabs button { gap: 3px; padding-inline: 7px; font-size: 13px; }
 
@@ -57,4 +57,30 @@
   .my-games .game-result-bar .game-result-count,
   .football-mini,
   .fb-mini-stats { font-size: 12px; }
+}
+
+@media (max-width: 480px) {
+  .app-shell .main-content .music-hub > .music-view-tabs {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(4, auto);
+    width: 100%;
+  }
+  .app-shell .main-content .music-hub > .page-heading.section-heading {
+    grid-row: 3;
+    grid-column: 1 / -1;
+    justify-content: space-between;
+  }
+  .app-shell .main-content .music-hub > .music-view-tabs button span { display: none; }
+  .app-shell .main-content .music-hub > .page-heading.section-heading > div:first-child {
+    display: block;
+  }
+}
+@media (max-width: 760px) {
+  .settings-grid.settings-sections { grid-template-columns: minmax(0, 1fr); }
+  .settings-sections > * { min-width: 0; overflow-wrap: anywhere; }
+  .settings-panel .theme-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .settings-panel .theme-choice { width: 100%; min-width: 0; }
+}
+@media (max-width: 359px) {
+  .settings-panel .theme-choices { grid-template-columns: minmax(0, 1fr); }
 }

@@ -190,7 +190,7 @@ export default function WishlistHub({ onAlerts }: { onAlerts?: (items: WishItem[
             <summary aria-label={`정렬: ${sortLabels[sort]}`} title={sortLabels[sort]}><ArrowDownWideNarrow size={17} aria-hidden="true"/></summary>
             <div className="wish-sort-panel">{(Object.keys(sortLabels) as Sort[]).map(s => <button key={s} type="button" aria-pressed={sort === s} onClick={() => { setSort(s); if (sortMenu.current) sortMenu.current.open = false; }}>{sortLabels[s]}{sort === s && <Check size={14} aria-hidden="true"/>}</button>)}</div>
           </details>
-          <button type="button" className="add" aria-label="관심 상품 담기" onClick={() => setEditor({ draft: blank(), fromPage: false, isNew: true })}><Plus size={18} aria-hidden="true"/></button>
+          <button type="button" className="add" aria-label="관심 상품 직접 입력" title="상품 직접 입력" onClick={() => setEditor({ draft: blank(), fromPage: false, isNew: true })}><Plus size={18} aria-hidden="true"/></button>
         </div>
       </div>
       <div className="wish-cat-strip" role="group" aria-label="분류">

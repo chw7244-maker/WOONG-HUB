@@ -252,7 +252,7 @@ export default function CalendarHub({calendar,entries,matches,onRemoveMatch,toda
         </div>
         <div className="calendar-month-sync">
           <span><i aria-hidden="true"/>{snapshot?`${shortStamp.format(new Date(snapshot.syncedAt))} 반영 · ${shortDay.format(new Date(lastCalendarDay(snapshot.rangeEnd)+'T00:00:00Z'))}까지`:'외부 일정 반영 전'}</span>
-          <button type="button" className="icon-button" aria-label="저장된 반영본 다시 읽기" onClick={calendar.reload} disabled={calendar.loading}><RefreshCw size={14}/></button>
+          <button type="button" className="icon-button" aria-label="저장된 일정 새로고침" onClick={calendar.reload} disabled={calendar.loading}><RefreshCw size={14}/></button>
         </div>
         {calendar.error&&<p className="form-error" role="alert">{calendar.error}</p>}
       </section>
@@ -262,7 +262,7 @@ export default function CalendarHub({calendar,entries,matches,onRemoveMatch,toda
     <section className="calendar-sync-info calendar-sync-row" aria-label="캘린더 반영 상태">
       <div><Clock3 size={15}/><span>{snapshot?`마지막 수동 반영 · ${stamp.format(new Date(snapshot.syncedAt))} KST`:'외부 일정 반영 전'}</span></div>
       {snapshot&&<p>{snapshot.rangeStart} ~ {lastCalendarDay(snapshot.rangeEnd)}</p>}
-      <p>새 외부 일정은 이 채팅에서 ‘캘린더 일정 다시 반영해줘’라고 요청하면 반영됩니다.</p>
+      <p>Notion·Google의 변경 사항은 ChatGPT에서 ‘캘린더 일정 다시 반영해줘’라고 요청하세요. 아래 버튼은 저장된 일정만 다시 읽습니다.</p>
       <button type="button" className="text-button muted" onClick={calendar.reload} disabled={calendar.loading}><RefreshCw size={14}/>저장된 반영본 다시 읽기</button>
       {calendar.error&&<p className="form-error" role="alert">{calendar.error}</p>}
     </section>

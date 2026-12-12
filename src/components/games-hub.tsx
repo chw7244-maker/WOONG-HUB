@@ -178,10 +178,10 @@ export default function GamesHub({active,entries,goneIds,xboxGames,onAdd,onEdit,
       <ChevronRight size={17} className="my-games-continue-arrow" aria-hidden="true"/>
     </button>}
     {steamStats.error&&<p className="form-error" role="alert">{steamStats.error}</p>}
-    <div className="game-toolbar"><div className="my-games-status-tabs underline-tabs" role="group" aria-label="게임 상태 필터">
+    {(entries.length > 0 || status !== '전체') && <div className="game-toolbar"><div className="my-games-status-tabs underline-tabs" role="group" aria-label="게임 상태 필터">
       {['전체',...new Set([...gameStatuses,...entries.map(e=>e.status).filter(Boolean)])].map(value=><button key={value}
         className={status===value?'selected':''} aria-pressed={status===value} type="button" onClick={()=>setStatus(value)}>{value}<span>{value==='전체'?entries.length:entries.filter(e=>e.status===value).length}</span></button>)}
-    </div></div>
+    </div></div>}
     <div className="game-result-bar">
       <div className="my-games-results-heading"><h2>내 게임</h2><span className="game-result-count" role="status">{records.length.toLocaleString('ko-KR')}개</span></div>
       <div className="game-result-actions"><GameLibraryFilter values={filters} count={records.length} onChange={setFilters} active={active} groupBy={groupBy} onGroupChange={setGroupBy}/>

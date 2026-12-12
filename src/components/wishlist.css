@@ -267,3 +267,10 @@
   .wd-chart { grid-template-rows: 140px auto; }
   .wish-detail .wish-dialog-head { right: 10px; top: 10px; }
 }
+
+@media (max-width: 760px) {
+  .wish-capture .wish-go .ghost { display: inline-flex; }
+  .wish-capture .wish-go { width: 100%; justify-content: flex-end; }
+  .wish-capture { flex-wrap: wrap; }
+  .wish-capture .wish-link { flex-basis: 100%; }
+}

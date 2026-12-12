@@ -87,10 +87,10 @@ export default function WorkHub({ entries, view, storeUrl, onViewChange, onAdd, 
             </li>;
           })}
         </ul> : <div className="work-empty">
-          <p>{entries.length ? '이 조건에 맞는 업무 기록이 없어요.' : '아직 업무 기록이 없어요.'}</p>
-          <button type="button" className="button secondary" aria-haspopup="dialog" onClick={onAdd}>
-            <Plus size={15} aria-hidden="true" />{activeCategory === null ? '업무 기록 추가' : categoryLabel(activeCategory) + ' 기록 추가'}
-          </button>
+          <p>{entries.length ? '이 조건에 맞는 업무 기록이 없어요.' : '위의 ‘업무 기록 추가’에서 첫 메모나 할 일을 남겨보세요.'}</p>
+          {activeCategory !== null && <button type="button" className="button secondary" aria-haspopup="dialog" onClick={onAdd}>
+            <Plus size={15} aria-hidden="true" />{categoryLabel(activeCategory)} 기록 추가
+          </button>}
         </div>}
       </section>
 

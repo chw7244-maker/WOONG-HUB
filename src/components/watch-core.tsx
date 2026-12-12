@@ -127,7 +127,7 @@ export function WatchOverviewShelf({ type, count, items, onOpen, onNavigate }: {
           </button>
         </li>;
       })}
-    </ul> : <p className="watch-overview-empty">{count ? '검색 결과가 없어요.' : '등록된 작품이 없어요.'}</p>}
+    </ul> : count ? <p className="watch-overview-empty">검색 결과가 없어요.</p> : null}
   </section>;
 }
 

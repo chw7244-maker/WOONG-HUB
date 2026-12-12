@@ -38,7 +38,7 @@ export function MobileUpcoming({ today, events, loading, holidays }: { today: st
     </div>
     <Link href={'/calendar/?date=' + today} className="mobile-upcoming-today">
       {first ? <>오늘 · {first.allDay ? '종일' : clock.format(new Date(first.start))} {first.title}{todays.length > 1 && ` 외 ${todays.length - 1}개`}</>
-        : loading ? '일정을 불러오는 중이에요' : '오늘은 일정이 없어요'}
+        : loading ? '일정을 불러오는 중이에요' : upcoming.length ? '오늘은 일정이 없어요' : '예정된 일정이 없어요. 캘린더 열기'}
     </Link>
     {upcoming.length ? <ul>{upcoming.map(event => {
       const day = eventStartDay(event), holiday = holidays.has(event.sourceId);
@@ -49,7 +49,7 @@ export function MobileUpcoming({ today, events, loading, holidays }: { today: st
           <em>{dayGap(today, day)}일 뒤</em>
         </Link>
       </li>;
-    })}</ul> : !loading && <p className="home-empty">앞으로 예정된 일정이 없어요.</p>}
+    })}</ul> : !loading && first && <p className="home-empty">앞으로 예정된 일정이 없어요.</p>}
   </section>;
 }
 

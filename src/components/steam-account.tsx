@@ -58,6 +58,7 @@ export default function SteamAccount({entries,onEdit,onSave}:{entries:Entry[];on
       <h2 id="steam-library-title">저장된 Steam 라이브러리</h2>
       <a className="text-button muted" href="#steam-wishlist" aria-label="찜 목록·상점 정보">찜 목록<ArrowDownRight size={13} aria-hidden="true"/></a>
     </div>
+    {!loading && status && !hasAccounts && <p className="muted">아래에서 계정을 연결한 다음 라이브러리를 불러오세요.</p>}
     {loading&&!status&&<p role="status">Steam 연결 상태를 확인하고 있어요.</p>}
     {hasAccounts&&status&&<div className="steam-account-bar">
       <label>Steam 계정

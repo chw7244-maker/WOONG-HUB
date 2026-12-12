@@ -66,7 +66,7 @@ export default function HobbyLibrary({ entries, favoriteIds, onFavorite, onOpen,
       </div>
       <div className="hobby-library-label"><h2 id="hobby-collection-title">내 컬렉션</h2><span role="status">{cards.length}개</span></div>
       {cards.length ? <ul className="hobby-cover-grid">{shown.slice(0, firstShelf).map(renderCard)}</ul>
-        : <p className="hobby-library-empty">{view.empty}</p>}
+        : <p className="hobby-library-empty">{view.id === views[0].id ? '위에서 작품, 게임, 음악을 열고 첫 기록을 추가해 보세요.' : view.empty}</p>}
       <div className="hobby-library-notes">
         {match}
         {setup ? <button type="button" className="hobby-library-note" onClick={() => onOpen(setup)}>

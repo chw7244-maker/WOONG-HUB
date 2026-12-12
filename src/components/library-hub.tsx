@@ -42,7 +42,7 @@ export default function LibraryHub({entries,today,pinnedId,onPin,onAdd,onChange,
       <section className="library-capture" aria-label="무엇이든 적기">
         <label htmlFor="library-capture-input">무엇이든 적기</label>
         <textarea id="library-capture-input" rows={4} value={text} maxLength={10000} placeholder="생각, 할 일, 링크를 그냥 적어요" onChange={event=>{setText(event.target.value);}} onKeyDown={event=>{if(event.key==='Enter'&&(event.metaKey||event.ctrlKey)){event.preventDefault();save();}}}/>
-        <div className="library-capture-bar"><span className="library-capture-kind" role="status">{captureLabel(capture,today)}</span><button type="button" className="button primary" onClick={save} disabled={capture.kind==='empty'}>저장</button></div>
+        <div className="library-capture-bar"><span className="library-capture-kind" role="status">{captureLabel(capture,today)}</span><button type="button" className="button primary" onClick={save} disabled={capture.kind==='empty'} title="Ctrl + Enter로 저장">저장</button></div>
         {last&&!text?<div className="library-capture-last"><span>방금 {kindLabel[last.kind as keyof typeof kindLabel]}로 저장했어요 · 바꾸기</span>{(['note','todo','bookmark'] as const).filter(k=>k!==last.kind&&(k!=='bookmark'||!!last.url)).map(k=><button key={k} type="button" onClick={()=>convert(k)}>{kindLabel[k]}로</button>)}</div>
         :<p className="library-capture-hint">링크는 북마크, ‘내일’·‘금요일’·‘12. 1.’ 같은 날짜가 있으면 할 일, 나머지는 메모예요. Ctrl+Enter로 저장하고, 저장 뒤 종류를 바꿀 수 있어요.</p>}
       </section>

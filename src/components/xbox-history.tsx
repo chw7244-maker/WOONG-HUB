@@ -102,7 +102,7 @@ export default function XboxHistory({history,entries,onEdit,onSave}:{
         <span className="games-summary-icon"><Gamepad2 size={18} aria-hidden="true"/></span>
         <span className="games-summary-copy">
           <h2 id="xbox-history-title">Xbox 플레이 기록</h2>
-          <small>{snapshot ? `조회된 게임 ${snapshot.games.length}개` : '최근 플레이 날짜 · 게임별 누적 플레이 시간'}</small>
+          <small>{snapshot ? `조회된 게임 ${snapshot.games.length}개` : '연결된 계정에서 게임별 최근 플레이 날짜와 누적 시간을 가져옵니다.'}</small>
         </span>
       </div>
       <div className="xbox-history" aria-busy={loading}>

@@ -156,7 +156,7 @@ export default function LocalMusic({collection,onCollect,onUpdate,onUpdateMany}:
   return <div className="local-music">
     <input ref={input} type="file" multiple hidden onChange={e=>{const files=[...(e.target.files??[])];e.target.value='';void read(files);}}/>
     <div className="local-head">
-      <div className="local-head-text"><p>{loading?'불러오는 중…':library?`${library.folder}에서 읽은 앨범 ${albums.length}장 · ${library.tracks.length.toLocaleString('ko-KR')}곡 · ${when(library.scannedAt)} 읽음`:'PC의 음악 폴더를 고르면 곡 정보와 표지를 읽어 앨범 표지 벽을 만들어요.'}</p>
+      <div className="local-head-text"><p>{loading?'불러오는 중…':library?`${library.folder}에서 읽은 앨범 ${albums.length}장 · ${library.tracks.length.toLocaleString('ko-KR')}곡 · ${when(library.scannedAt)} 읽음`:'PC용 Chrome 또는 Edge에서 음악 폴더를 선택하면 곡 정보와 표지로 앨범을 정리해요.'}</p>
         {library&&<div className="local-chips local-scope" role="group" aria-label="컬렉션">{([['','전체',albums.length],['in','컬렉션에 있는 앨범',ownedCount],['out','컬렉션에 없는 앨범',albums.length-ownedCount]] as const).map(([v,l,n])=><button key={v} type="button" aria-pressed={scope===v} onClick={()=>setScope(v)}>{l}<span>{n}</span></button>)}</div>}</div>
       <div className="local-head-actions">
         {library&&<label className="local-search"><Search size={16} aria-hidden="true"/><input aria-label="앨범 검색" placeholder="앨범, 아티스트, 곡 검색" value={query} onChange={e=>setQuery(e.target.value)}/></label>}

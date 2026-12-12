@@ -33,7 +33,7 @@
   }
 }
 
-:root[data-theme="light"] :is(.home-card, .settings-panel, .news-reading-list, .hobby-destinations a) {
+:root[data-theme="light"] :is(.home-card, .settings-panel, .news-reading-list) {
   box-shadow: 0 3px 12px rgb(43 68 54 / 8%);
 }
 :root:not([data-theme="light"]) :is(.settings-panel, .home-card, .unified-search-dialog) .muted {

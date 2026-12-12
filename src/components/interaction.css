@@ -48,3 +48,27 @@
     overscroll-behavior-inline: contain;
   }
 }
+
+:root[data-theme="light"] :is(.home-card, .settings-panel, .news-reading-list, .hobby-destinations a) {
+  box-shadow: 0 3px 12px rgb(43 68 54 / 8%);
+}
+:root:not([data-theme="light"]) :is(.settings-panel, .home-card, .unified-search-dialog) .muted {
+  color: color-mix(in srgb, var(--muted) 85%, var(--text));
+}
+:is(.news-line, .hobby-destinations a, .unified-search-filters button, .home-add-options button) {
+  transition: background-color .16s, border-color .16s, color .16s;
+}
+.news-line.article-read .news-line-title strong { font-weight: 400; }
+.news-hub .news-line .news-bookmark[aria-pressed=true] svg { fill: currentColor; }
+@media (prefers-reduced-motion: no-preference) {
+  .dialog { animation: hub-appear .14s ease-out; }
+  @keyframes hub-appear { from { opacity: 0; transform: translateY(5px); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  html, body, body *, body *::before, body *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0s !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

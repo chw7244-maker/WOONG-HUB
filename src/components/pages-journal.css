@@ -6,7 +6,7 @@
 
 /* ---------- Page title ---------- */
 
-.app-shell:not(.journal-home) .main-content .page-heading h1 { font-size: clamp(30px, 3.4vw, 40px); font-weight: 800; letter-spacing: -.035em; line-height: 1.1; }
+.app-shell:not(.journal-home) .main-content .page-heading h1 { font-size: var(--hub-title); font-weight: 800; letter-spacing: -.035em; line-height: 1.1; }
 .app-shell:not(.journal-home) .main-content .page-heading p { color: var(--muted); font-size: 14px; }
 
 /* ---------- Cards: a floating panel surface instead of a thin border ---------- */
@@ -19,7 +19,7 @@
   .spotify-browser, .steam-profile, .listening-journal, .catalog-player, .hub-highlight
 ) {
   border: 0;
-  border-radius: 28px;
+  border-radius: var(--hub-card);
   background: var(--card-surface);
   box-shadow: var(--raise);
 }
@@ -27,14 +27,14 @@
 /* Collection tiles and rows sit in grids, so they use a slightly tighter corner. */
 .app-shell:not(.journal-home) .main-content :is(.album-card, .news-reading-row) {
   border: 0;
-  border-radius: 22px;
+  border-radius: var(--hub-tile);
   background: var(--card-surface);
   box-shadow: var(--raise);
 }
 .app-shell:not(.journal-home) .main-content .album-card-footer { border-top-color: var(--hair); }
 
 /* The audio equipment list sits in one card, like the games list, with soft lines between rows. */
-.app-shell:not(.journal-home) .main-content .audio-record-list { padding: 6px 18px; border-radius: 28px; background: var(--panel); box-shadow: var(--raise); }
+.app-shell:not(.journal-home) .main-content .audio-record-list { padding: 6px 18px; border-radius: var(--hub-card); background: var(--panel); box-shadow: var(--raise); }
 .app-shell:not(.journal-home) .main-content .audio-record-list > article + article { border-top-color: var(--hair); }
 
 /* Drawers that used to be a line between sections get the same padding as a card. */
@@ -76,25 +76,25 @@
 
 /* ---------- Buttons: pills ---------- */
 
-.app-shell:not(.journal-home) .main-content .button { min-height: 40px; padding-inline: 16px; border-radius: 999px; font-size: 13px; font-weight: 600; }
-.app-shell:not(.journal-home) .main-content .button.small { min-height: 32px; padding-inline: 12px; font-size: 12px; }
+.app-shell:not(.journal-home) .main-content .button { min-height: var(--hub-hit); padding-inline: 16px; border-radius: var(--hub-pill); font-size: var(--hub-label); font-weight: 600; }
+.app-shell:not(.journal-home) .main-content .button.small { min-height: var(--hub-small-hit); padding-inline: 12px; font-size: var(--hub-caption); }
 .app-shell:not(.journal-home) .main-content .button.secondary { border-color: transparent; background: var(--panel); box-shadow: var(--raise); color: var(--text); }
 .app-shell:not(.journal-home) .main-content .button.secondary:hover { border-color: transparent; background: var(--hover); }
 /* On a card the raised pill would float twice, so it becomes a soft pill like the home's buttons. */
 .app-shell:not(.journal-home) .main-content :is(.panel, .hub-summary-card, .album-card, .news-source-section, .news-reading-row, .spotify-browser, .steam-profile) .button.secondary { background: var(--panel-soft); box-shadow: none; }
 .app-shell:not(.journal-home) .main-content :is(.panel, .hub-summary-card, .album-card, .news-source-section, .news-reading-row, .spotify-browser, .steam-profile) .button.secondary:hover { background: var(--hover); }
 
-.app-shell:not(.journal-home) .main-content .news-row-actions button { border: 0; border-radius: 999px; background: var(--panel-soft); }
+.app-shell:not(.journal-home) .main-content .news-row-actions button { border: 0; border-radius: var(--hub-pill); background: var(--panel-soft); }
 .app-shell:not(.journal-home) .main-content .news-row-actions button:hover { background: var(--hover); }
 .app-shell:not(.journal-home) .main-content .news-row-actions button[aria-pressed=true] { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent); }
 
 /* Jump links, today and bookmark controls become pills; labels lose their outline. */
-.app-shell:not(.journal-home) .main-content :is(.settings-jump a, .calendar-today) { border: 0; border-radius: 999px; background: var(--panel); box-shadow: var(--raise); }
+.app-shell:not(.journal-home) .main-content :is(.settings-jump a, .calendar-today) { border: 0; border-radius: var(--hub-pill); background: var(--panel); box-shadow: var(--raise); }
 .app-shell:not(.journal-home) .main-content :is(.settings-jump a, .calendar-today):hover { background: var(--hover); }
 .app-shell:not(.journal-home) .main-content .connected-month .calendar-today { background: var(--panel-soft); box-shadow: none; }
 .app-shell:not(.journal-home) .main-content .news-bookmark { border: 0; border-radius: 50%; background: var(--panel-soft); }
 .app-shell:not(.journal-home) .main-content .news-bookmark:hover { background: var(--hover); }
-.app-shell:not(.journal-home) .main-content .badge { border-color: transparent; border-radius: 999px; background: var(--panel-soft); }
+.app-shell:not(.journal-home) .main-content .badge { border-color: transparent; border-radius: var(--hub-pill); background: var(--panel-soft); }
 
 /* ---------- Tabs: a pill bar like the header menu ---------- */
 
@@ -108,13 +108,13 @@
   box-shadow: var(--raise);
 }
 .app-shell:not(.journal-home) .main-content :is(.tabs, .news-view-tabs) > button {
-  min-height: 40px;
+  min-height: var(--hub-hit);
   padding: 0 16px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--hub-pill);
   background: transparent;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--hub-label);
 }
 .app-shell:not(.journal-home) .main-content :is(.tabs, .news-view-tabs) > button:hover { background: var(--panel-soft); color: var(--text); }
 .app-shell:not(.journal-home) .main-content :is(.tabs, .news-view-tabs) > button.selected { background: var(--accent-strong); color: var(--on-accent); font-weight: 700; }
@@ -123,7 +123,7 @@
 .app-shell:not(.journal-home) .main-content :is(.panel, .hub-summary-card, .spotify-browser, .steam-profile) .tabs { background: var(--panel-soft); box-shadow: none; }
 
 /* News topic chips scroll sideways, so they stay single pills without a bar. */
-.app-shell:not(.journal-home) .main-content .news-topics-nav > button { min-height: 40px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--panel); box-shadow: var(--raise); font-size: 13px; }
+.app-shell:not(.journal-home) .main-content .news-topics-nav > button { min-height: var(--hub-hit); padding: 0 14px; border: 0; border-radius: var(--hub-pill); background: var(--panel); box-shadow: var(--raise); font-size: var(--hub-label); }
 .app-shell:not(.journal-home) .main-content .news-topics-nav > button:hover { background: var(--hover); }
 .app-shell:not(.journal-home) .main-content .news-topics-nav > button.selected { background: var(--accent-strong); color: var(--on-accent); font-weight: 700; }
 .app-shell:not(.journal-home) .main-content .news-topics-nav { padding-block: 4px 16px; }
@@ -132,7 +132,7 @@
 
 .app-shell:not(.journal-home) .main-content :is(.music-search, .game-search, .audio-search, .news-search) {
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--hub-pill);
   background: var(--panel);
   box-shadow: var(--press);
 }
@@ -142,20 +142,22 @@
 .app-shell:not(.journal-home) .main-content :is(.music-filters, .game-filters, .audio-filters, .section-filter-fields, .hub-section-heading) select,
 .app-shell:not(.journal-home) .main-content .section-filters summary {
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--hub-pill);
   background: var(--panel);
   box-shadow: var(--raise);
 }
 .app-shell:not(.journal-home) .main-content .section-filters summary:hover { background: var(--hover); }
 
-.app-shell:not(.journal-home) .main-content .news-condition { border: 0; border-radius: 999px; background: var(--panel); box-shadow: var(--raise); }
+.app-shell:not(.journal-home) .main-content .news-condition { border: 0; border-radius: var(--hub-pill); background: var(--panel); box-shadow: var(--raise); }
 .app-shell:not(.journal-home) .main-content .news-condition:hover { color: var(--accent); box-shadow: var(--raise), inset 0 0 0 1.5px var(--accent); }
-.app-shell:not(.journal-home) .main-content input.news-date-filter { border-color: transparent; border-radius: 999px; background: var(--panel-soft); box-shadow: var(--press); }
+.app-shell:not(.journal-home) .main-content input.news-date-filter { border-color: transparent; border-radius: var(--hub-pill); background: var(--panel-soft); box-shadow: var(--press); }
 
 /* Fields inside cards (settings, account keys, forms) use the pressed surface. */
 .app-shell:not(.journal-home) .main-content :is(.panel, .hub-summary-card, .news-topic-setting, .listening-journal, .steam-key-form) :is(input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file]), select, textarea) {
   border-color: transparent;
-  border-radius: 14px;
+  border-radius: var(--hub-field);
+  min-height: var(--hub-hit);
+  font-size: var(--hub-input);
   background: var(--panel-soft);
   box-shadow: var(--press);
 }
@@ -164,14 +166,6 @@
 /* ---------- Narrow screens ---------- */
 
 @media (max-width: 760px) {
-  .app-shell:not(.journal-home) .main-content :is(
-    .panel, .hub-summary-card, .collection-empty,
-    .music-overview, .game-overview, .audio-overview,
-    .news-source-section, .news-notice, .news-language, .news-topic-setting,
-    .calendar-saved-matches, .calendar-source-drawer,
-    .spotify-browser, .steam-profile, .listening-journal, .catalog-player, .hub-highlight
-  ) { border-radius: 24px; }
-  .app-shell:not(.journal-home) .main-content :is(.album-card, .news-reading-row) { border-radius: 20px; }
   .app-shell:not(.journal-home) .main-content :is(.calendar-source-drawer, .calendar-saved-matches) { padding-inline: 16px; }
   .app-shell:not(.journal-home) .main-content .page-heading h1 { font-size: 30px; }
   /* The phone calendar shows the day list straight on the page, without a card. */
@@ -182,7 +176,7 @@
   .app-shell:not(.journal-home) .main-content :is(.tabs, .news-view-tabs) > button { flex: none; padding-inline: 14px; min-height: 44px; white-space: nowrap; }
 }
 
-@media (max-width: 760px) { .app-shell:not(.journal-home) .main-content .audio-record-list { padding: 4px 14px; border-radius: 24px; } }
+@media (max-width: 760px) { .app-shell:not(.journal-home) .main-content .audio-record-list { padding: 4px 14px; } }
 
 
 /* Hobby switcher above every hobby page: a pill bar of links, like the header menu. */
@@ -194,13 +188,13 @@
   margin: 4px 0 4px;
   padding: 5px;
   overflow-x: auto;
-  border-radius: 999px;
+  border-radius: var(--hub-pill);
   background: var(--panel);
   box-shadow: var(--raise);
   scrollbar-width: none;
 }
 .hobby-tabs::-webkit-scrollbar { display: none; }
-.hobby-tabs a { display: inline-flex; flex: none; align-items: center; gap: 7px; min-height: 40px; padding: 0 16px; border-radius: 999px; color: var(--muted); font-size: 14px; font-weight: 600; white-space: nowrap; }
+.hobby-tabs a { display: inline-flex; flex: none; align-items: center; gap: 7px; min-height: var(--hub-hit); padding: 0 16px; border-radius: var(--hub-pill); color: var(--muted); font-size: 14px; font-weight: 600; white-space: nowrap; }
 .hobby-tabs a:hover { background: var(--panel-soft); color: var(--text); }
 .hobby-tabs a[aria-current] { background: var(--accent-strong); color: var(--on-accent); font-weight: 700; }
 .hobby-tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -208,6 +202,6 @@
 
 @media (max-width: 760px) {
   .hobby-tabs { width: auto; }
-  .hobby-tabs a { flex: 1 1 auto; justify-content: center; min-height: 44px; padding: 0 6px; font-size: 13px; }
+  .hobby-tabs a { flex: 1 1 auto; justify-content: center; min-height: 44px; padding: 0 6px; font-size: var(--hub-label); }
   .hobby-tabs a svg { display: none; }
 }

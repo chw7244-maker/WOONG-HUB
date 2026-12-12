@@ -228,7 +228,7 @@ export default function NewsHub({ games, documentRevision }: { games: Entry[]; d
         {view === 'hidden' && <h2>{viewLabel}</h2>}
         {view === 'saved' && <a href="/api/news/export" className="text-button muted" download><ArrowDownToLine size={15}/>스크랩 백업</a>}
       </div>}
-      {news.loading && !response ? <div className="news-loading"><RefreshCw className="spinning" size={22}/><p>기사를 불러오는 중이에요.</p></div>
+      {news.loading && !response ? <div className="news-loading" role="status"><RefreshCw className="spinning" size={22}/><p>기사를 불러오는 중이에요.</p></div>
         : visible.length ? <div className="news-reading-list">
           {visible.map((article, index) => {
             const day = dayHeading(new Date(article.publishedAt));

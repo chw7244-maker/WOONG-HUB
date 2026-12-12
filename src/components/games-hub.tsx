@@ -187,7 +187,7 @@ export default function GamesHub({active,entries,goneIds,xboxGames,onAdd,onEdit,
       <div className="game-result-actions"><GameLibraryFilter values={filters} count={records.length} onChange={setFilters} active={active} groupBy={groupBy} onGroupChange={setGroupBy}/>
         <GameViewToggle view={view} onChange={setView} label="게임 보기 방식" coverFirst iconOnly/></div>
     </div>
-    {!records.length?<section className="panel games-empty"><Gamepad2 size={42} strokeWidth={1.1}/><h2>{filtered?'조건에 맞는 게임이 없어요':'다음 모험을 기록해보세요.'}</h2><p>{filtered?'상태나 필터의 플랫폼, 별점을 바꿔보세요.':'Steam 상점 정보와 나만의 플레이 기록으로 게임 라이브러리를 채워보세요.'}</p><button className="button primary" onClick={onAdd}><Plus size={15}/>게임 추가하기</button></section>
+    {!records.length?<section className="panel collection-start"><Gamepad2 size={40} strokeWidth={1.5} aria-hidden="true"/><h2>{filtered?'조건에 맞는 게임이 없어요':'다음 모험을 기록해보세요.'}</h2><p>{filtered?'상태나 필터의 플랫폼, 별점을 바꿔보세요.':'Steam 상점 정보와 나만의 플레이 기록으로 게임 라이브러리를 채워보세요.'}</p><button className="button primary" onClick={onAdd}><Plus size={15}/>게임 추가하기</button></section>
     :view==='list'?<section className="game-list" aria-label="게임 목록">{groups.map(group=><div className="game-group" key={group.label||'all'}>
       {group.label&&<div className="game-group-heading"><h2>{group.label}</h2><span>{group.total}개</span></div>}
       <ul>{group.entries.map((entry,index)=><li className="game-row" key={entry.id}>

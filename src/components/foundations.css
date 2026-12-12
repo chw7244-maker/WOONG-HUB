@@ -1,0 +1,107 @@
+/* Dimensions shared by the journal, library, forms and dialogs.
+   Theme colors and surface lighting are inherited from globals.css. */
+:root {
+  --hub-title: clamp(28px, 3vw, 36px);
+  --hub-heading: clamp(18px, 1.4vw, 20px);
+  --hub-section: 16px;
+  --hub-body: 14px;
+  --hub-label: 13px;
+  --hub-caption: 12px;
+  --hub-gap: 8px;
+  --hub-gutter: 16px;
+  --hub-inset: clamp(16px, 4vw, 24px);
+  --hub-card: 24px;
+  --hub-tile: 18px;
+  --hub-field: 14px;
+  --hub-pill: 999px;
+  --hub-hit: 40px;
+  --hub-small-hit: 32px;
+  --hub-input: var(--hub-body);
+  --hub-focus: var(--accent);
+  --hub-selected: var(--accent-strong);
+  --hub-selected-ink: var(--on-accent);
+  --hub-danger: #a63743;
+}
+@media (max-width: 760px), (pointer: coarse) {
+  :root { --hub-hit: 44px; --hub-small-hit: 44px; --hub-input: 16px; }
+}
+@media (max-width: 760px) {
+  :root { --hub-card: 20px; --hub-tile: 16px; }
+}
+
+/* Compact status text and descriptive copy are distinct from headings. */
+.panel-heading h2, .dialog-heading h2, .collection-bar h2 {
+  font-size: var(--hub-section);
+  line-height: 1.4;
+  letter-spacing: -.025em;
+  font-weight: 700;
+}
+.dialog .dialog-heading h2 { font-size: var(--hub-heading); }
+.dialog :is(.entry-form label, .dialog-description) { font-size: var(--hub-label); }
+.dialog .dialog-heading > .icon-button {
+  width: var(--hub-hit);
+  height: var(--hub-hit);
+  flex: none;
+}
+.dialog .entry-form { padding-inline: var(--hub-inset); gap: var(--hub-gutter); }
+.dialog .entry-form :is(input:not([type=radio],[type=checkbox],[type=file],[type=range],[type=color]), select, textarea) {
+  min-height: var(--hub-hit);
+  font-size: var(--hub-input);
+  line-height: 1.5;
+}
+.dialog .entry-form textarea { min-height: 96px; resize: vertical; }
+:is(.dialog,.app-shell) .button:not(.small) {
+  min-height: var(--hub-hit);
+  padding-inline: var(--hub-gutter);
+  font-size: var(--hub-label);
+  font-weight: 650;
+  border-radius: var(--hub-pill);
+}
+.dialog .button.danger, .app-shell .button.danger { color: white; background: var(--hub-danger); }
+.button.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--hub-danger), black 12%); }
+.button:disabled { opacity: .55; cursor: not-allowed; }
+.dialog .form-error, .app-shell .form-error {
+  color: var(--late);
+  font-size: var(--hub-label);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.dialog [aria-invalid=true] { outline: 2px solid var(--late); outline-offset: 1px; }
+.loading-state, .news-loading { gap: var(--hub-gutter); color: var(--accent); }
+:is(.loading-state,.news-loading) p { font-size: var(--hub-body); color: var(--muted); }
+
+/* Album, equipment and game libraries share one first-record layout. */
+.panel.collection-start {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: clamp(280px, 38vh, 352px);
+  padding: 32px var(--hub-inset);
+  text-align: center;
+}
+.collection-start > svg {
+  box-sizing: content-box;
+  padding: 14px;
+  border-radius: 50%;
+  color: var(--accent);
+  background: var(--accent-soft);
+  margin-bottom: var(--hub-gutter);
+}
+.collection-start h2 {
+  font-size: var(--hub-heading);
+  font-weight: 700;
+  letter-spacing: -.025em;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+.collection-start p {
+  margin: var(--hub-gap) 0 24px;
+  max-width: 28em;
+  font-size: var(--hub-body);
+  color: var(--muted);
+  line-height: 1.65;
+  text-wrap: pretty;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}

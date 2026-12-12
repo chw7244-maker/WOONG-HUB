@@ -75,7 +75,7 @@
 .page-action-csv .button:hover { background: var(--hover); }
 
 /* One glass track; only the chosen view rises as a white pill. */
-.glass-segment {
+.glass-segment, .app-shell .main-content .game-platform-nav {
   display: grid;
   grid-auto-columns: 1fr;
   grid-auto-flow: column;
@@ -88,12 +88,12 @@
   background: linear-gradient(180deg, color-mix(in srgb, #fff 34%, transparent), color-mix(in srgb, #fff 18%, transparent));
   box-shadow: inset 0 1px 2px #00000014;
 }
-.glass-segment button {
+.glass-segment button, .app-shell .main-content .game-platform-nav a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 5px;
-  min-height: 42px;
+  min-height: var(--hub-hit);
   padding: 0 8px;
   border: 0;
   border-radius: 999px;
@@ -104,9 +104,10 @@
   white-space: nowrap;
   cursor: pointer;
 }
+.app-shell .main-content .game-platform-nav a { padding: 0; }
 .glass-segment button span { opacity: .65; font-weight: 600; }
-.glass-segment button.selected { background: var(--panel); color: var(--text); box-shadow: 0 4px 12px #0000001f; }
-:root[data-theme='dark'] .glass-segment { background: color-mix(in srgb, var(--panel) 60%, transparent); border-color: var(--border); }
+.glass-segment button.selected, .app-shell .main-content .game-platform-nav a[aria-current] { background: var(--hub-selected); color: var(--hub-selected-ink); box-shadow: 0 2px 6px #00000014; }
+:root:not([data-theme='light']) :is(.glass-segment, .app-shell .main-content .game-platform-nav) { background: color-mix(in srgb, var(--panel) 60%, transparent); border-color: var(--border); }
 
 /* Underline tabs with counts; the filter button sits at the end of the row. */
 .underline-bar,
@@ -274,32 +275,7 @@
 .music-hero .spotify-play-button { background: #fff; color: #1d2422; }
 
 /* Games: platform links as the glass segment, results bar with filter + view icons. */
-.app-shell .main-content .game-platform-nav {
-  display: grid;
-  grid-auto-columns: 1fr;
-  grid-auto-flow: column;
-  width: 100%;
-  margin: 0 0 14px;
-  padding: 4px;
-  border: 1px solid color-mix(in srgb, #fff 50%, transparent);
-  border-radius: 999px;
-  background: linear-gradient(180deg, color-mix(in srgb, #fff 34%, transparent), color-mix(in srgb, #fff 18%, transparent));
-  box-shadow: inset 0 1px 2px #00000014;
-}
-.app-shell .main-content .game-platform-nav a {
-  display: grid;
-  place-items: center;
-  min-height: 42px;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: none;
-  color: var(--muted);
-  font-weight: 700;
-  text-decoration: none;
-}
 .app-shell .main-content .game-platform-nav a::after { display: none; }
-.app-shell .main-content .game-platform-nav a[aria-current] { background: var(--panel); color: var(--text); box-shadow: 0 4px 12px #0000001f; }
 .app-shell .main-content .my-games .game-toolbar { margin: 0 0 6px; border-bottom: 1px solid var(--hair); }
 .app-shell .main-content .my-games .my-games-status-tabs { padding: 0; border: 0; background: none; box-shadow: none; }
 .game-result-actions { display: flex; align-items: center; gap: 8px; }

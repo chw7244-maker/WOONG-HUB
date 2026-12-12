@@ -1,17 +1,17 @@
 /* Dialog fields use the pressed surface of in-page cards (mockup A, 2026-12-07).
    Imported right after globals.css with low specificity, so a dialog that styles its own fields still wins. */
-:where(.modal-backdrop) .dialog { border-color: transparent; border-radius: 24px; }
+:where(.modal-backdrop) .dialog { border-color: transparent; border-radius: var(--hub-card); }
 :where(.modal-backdrop .dialog) .dialog-heading { border-bottom-color: transparent; padding-bottom: 8px; }
 :where(.modal-backdrop .dialog) .dialog-footer { border-top-color: transparent; padding-top: 8px; }
-:where(.modal-backdrop .dialog-heading) .icon-button { border-radius: 999px; background: var(--panel); box-shadow: var(--raise); }
+:where(.modal-backdrop .dialog-heading) .icon-button { border-radius: var(--hub-pill); background: var(--panel); box-shadow: var(--raise); }
 
 :where(.modal-backdrop .dialog) :is(input:where(:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file], [type=hidden])), select, textarea) {
   border-color: transparent;
-  border-radius: 14px;
+  border-radius: var(--hub-field);
   background-color: var(--panel-soft);
   box-shadow: var(--press);
 }
-:where(.modal-backdrop .dialog) :is(input, select, textarea):focus { outline: none; border-color: transparent; box-shadow: var(--press), 0 0 0 2px var(--accent); }
+:where(.modal-backdrop .dialog) :is(input, select, textarea):focus { outline: none; border-color: transparent; box-shadow: var(--press); }
 :where(.modal-backdrop .dialog) select {
   appearance: none;
   padding-right: 38px;
@@ -19,11 +19,11 @@
   background-repeat: no-repeat;
   background-position: right 14px center;
 }
-:where(.modal-backdrop .dialog) .button { border-radius: 999px; }
+:where(.modal-backdrop .dialog) .button { border-radius: var(--hub-pill); }
 :where(.modal-backdrop .dialog) .button.secondary { border-color: transparent; background: var(--panel); box-shadow: var(--raise); color: var(--text); }
-:where(.modal-backdrop .dialog) .watch-segments { border-color: transparent; border-radius: 999px; background: var(--panel-soft); box-shadow: var(--press); }
-:where(.modal-backdrop .dialog) .watch-segments button { border-radius: 999px; }
+:where(.modal-backdrop .dialog) .watch-segments { border-color: transparent; border-radius: var(--hub-pill); background: var(--panel-soft); box-shadow: var(--press); }
+:where(.modal-backdrop .dialog) .watch-segments button { border-radius: var(--hub-pill); }
 :where(.modal-backdrop .dialog) .watch-segments button[aria-pressed=true] { background: var(--panel); box-shadow: var(--raise); }
 :where(.modal-backdrop .dialog) .home-work-poster { border-color: transparent; border-radius: 20px; background: var(--panel-soft); box-shadow: var(--press); }
-/* The search dialog's field sits in its own header row and keeps no ring. */
+/* The search row shows a shared underline on focus. */
 :where(.modal-backdrop .dialog) .search-field input:focus { box-shadow: none; }

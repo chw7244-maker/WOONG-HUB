@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
+import '../components/foundations.css';
 import '../components/dialog-fields.css';
 import '../components/sync.css';
 import '../components/news.css';

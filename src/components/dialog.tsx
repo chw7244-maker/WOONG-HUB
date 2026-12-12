@@ -72,7 +72,7 @@ export default function Dialog({title,onClose,children,onKeyDown,className='',ba
 
   return <div ref={backdropRef} className={`modal-backdrop ${backdropClassName}`} style={backdropStyle} onMouseDown={event=>{if(event.target===event.currentTarget)onClose();}}>
     <div className={`dialog ${className}`} ref={ref} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} onKeyDown={onKeyDown}>
-      {header===undefined?<div className="dialog-heading"><h2>{title}</h2><button type="button" className="icon-button" aria-label="창 닫기" onClick={onClose}><X size={19}/></button></div>:header}
+      {header===undefined?<div className="dialog-heading"><h2>{title}</h2><button type="button" className="icon-button" aria-label="창 닫기" onClick={onClose}><X size={18} aria-hidden="true"/></button></div>:header}
       {children}
     </div>
   </div>;

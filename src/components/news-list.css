@@ -39,11 +39,11 @@
   border: 1px solid var(--news-glass-edge); background: var(--news-glass); box-shadow: var(--news-inset);
 }
 .app-shell:not(.journal-home) .main-content .news-hub .news-view-tabs > button {
-  justify-content: center; gap: 5px; min-height: 36px; padding: 0 15px; border-radius: 999px;
+  justify-content: center; gap: 5px; min-height: var(--hub-hit); padding: 0 15px; border-radius: var(--hub-pill);
   color: var(--muted); font-size: 13px; font-weight: 650; background: none; box-shadow: none;
 }
 .app-shell:not(.journal-home) .main-content .news-hub .news-view-tabs > button::after { display: none; }
-.app-shell:not(.journal-home) .main-content .news-hub .news-view-tabs > button.selected { background: var(--news-raised); color: var(--news-raised-ink); box-shadow: var(--news-lift); }
+.app-shell:not(.journal-home) .main-content .news-hub .news-view-tabs > button.selected { background: var(--hub-selected); color: var(--hub-selected-ink); box-shadow: var(--news-lift); }
 .app-shell:not(.journal-home) .main-content .news-hub .news-filters { flex: 0 1 440px; width: auto; min-width: 0; gap: 8px; }
 .app-shell:not(.journal-home) .main-content .news-hub .news-search {
   flex: 1; width: auto; min-height: 44px; padding: 0 14px; border-radius: 999px;

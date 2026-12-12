@@ -28,3 +28,23 @@
 @media (max-width: 760px) {
   .dialog :is(input:not([type=checkbox],[type=radio]),select,textarea) { font-size: 16px; }
 }
+
+.unified-search-dialog .unified-search-filters {
+  flex-wrap: wrap;
+  overflow-y: auto;
+  max-height: 25dvh;
+  scroll-padding: 6px;
+}
+.unified-search-filters button { min-height: var(--hub-hit); }
+@media (max-height: 560px) {
+  .unified-search-dialog .unified-search-filters { flex-wrap: nowrap; }
+  .unified-search-dialog .unified-search-results { min-height: 64px; }
+  .unified-search-dialog .unified-search-footnote { display: none; }
+}
+@media (max-width: 760px) {
+  .news-hub .news-topics-nav, .wish-tools .glass-segment {
+    scroll-padding-inline: 12px;
+    scrollbar-width: thin;
+    overscroll-behavior-inline: contain;
+  }
+}

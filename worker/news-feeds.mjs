@@ -27,7 +27,7 @@ export const FEEDS=[
   {id:'weiv',name:'웨이브 [weiv]',website:'https://www.weiv.co.kr/',url:'https://www.weiv.co.kr/feed',category:'music',language:'ko'},
   {id:'visla',name:'VISLA · 음악',website:'https://visla.kr/',url:'https://visla.kr/category/article/music/feed/',category:'music',language:'ko'},
   {id:'cineplay',name:'씨네플레이',website:'https://www.cineplay.co.kr/',url:'https://www.cineplay.co.kr/rss/category/code/S1N8',category:'screen',language:'ko'},
-  {id:'moviepress',name:'무비프레스',website:'https://moviepress.kr/',url:'https://moviepress.kr/rss/ko-kr.xml',category:'screen',language:'ko'},
+  // Moviepress retired its advertised ko-kr.xml endpoint (HTTP 410, 2026-12-12).
   googleNewsPublisher('extmovie','익스트림무비 · 영화수다','https://extmovie.com/movietalk','extmovie.com/movietalk','screen',
     {sourceLabel:'익스트림무비',scope:/개봉|공개|예고편|상영|박스오피스|영화제|감독|인터뷰|속편|제작|넷플릭스|OTT/iu}),
   {id:'webtoonguide',name:'웹툰가이드',website:'https://www.webtoonguide.com/ko/board/news-column',url:'https://www.webtoonguide.com/ko/board/news-column',category:'webtoon',language:'ko',format:'webtoon-news'},

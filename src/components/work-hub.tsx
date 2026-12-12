@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { ArrowUpRight, Bookmark, BriefcaseBusiness, Circle, CircleCheck, FileText, Link2, Pencil, Plus } from 'lucide-react';
 import { sortTodos } from '@/lib/capture';
 import { safeUrl, workTypes, type Entry, type WorkType } from '@/lib/store';
@@ -18,11 +19,21 @@ export default function WorkHub({ entries, view, storeUrl, onViewChange, onAdd, 
   onViewChange: (view: WorkView) => void;
   onAdd: () => void; onEdit: (entry: Entry) => void; onToggle: (entry: Entry) => void;
 }) {
+  const [query, setQuery] = useState('');
+  const term = query.trim().toLocaleLowerCase('ko');
   const activeCategory = view.category;
+  const constrained = Boolean(term) || activeCategory !== null || view.type !== 'all';
+  function clearFilters() {
+    setQuery('');
+    onViewChange({ ...view, type: 'all', category: null });
+  }
   const categories = [...new Set([...workCategories, ...entries.map(entry => entry.category), ...(activeCategory === null ? [] : [activeCategory])])];
-  const categoryEntries = entries.filter(entry => activeCategory === null || entry.category === activeCategory);
-  const counts = { all: entries.length, note: 0, todo: 0, bookmark: 0 };
-  for (const entry of entries) counts[workType(entry)]++;
+  const categoryEntries = entries.filter(entry =>
+    (activeCategory === null || entry.category === activeCategory) &&
+    (!term || [entry.title, entry.detail, entry.category, entry.url].some(value => value.toLocaleLowerCase('ko').includes(term)))
+  );
+  const counts = { all: categoryEntries.length, note: 0, todo: 0, bookmark: 0 };
+  for (const entry of categoryEntries) counts[workType(entry)]++;
   const matching = categoryEntries.filter(entry => view.type === 'all' || workType(entry) === view.type);
   const records = view.type === 'todo' ? sortTodos(matching) : matching;
   const selected = records.find(entry => entry.id === view.selectedId) ?? records[0];
@@ -62,9 +73,14 @@ export default function WorkHub({ entries, view, storeUrl, onViewChange, onAdd, 
       </aside>
 
       <section className="work-records" aria-labelledby="work-records-heading">
+        {(entries.length > 0 || constrained) && <div className="work-find">
+          <input type="search" value={query} aria-label="업무 기록 검색" placeholder="제목, 내용, 분류, 링크 검색"
+            onChange={event=>setQuery(event.target.value)} onKeyDown={event=>{if(event.key==='Escape')setQuery('');}}/>
+          {constrained && <button type="button" onClick={clearFilters}>전체 보기</button>}
+        </div>}
         <header className="work-records-heading">
           <h2 id="work-records-heading">{activeCategory === null ? '업무 기록' : categoryLabel(activeCategory) + ' 기록'}</h2>
-          <span>{records.length}개</span>
+          <span role="status">{records.length}개</span>
         </header>
         {records.length ? <ul className="work-records-list">
           {records.map(entry => {
@@ -88,7 +104,7 @@ export default function WorkHub({ entries, view, storeUrl, onViewChange, onAdd, 
           })}
         </ul> : <div className="work-empty">
           <p>{entries.length ? '이 조건에 맞는 업무 기록이 없어요.' : '위의 ‘업무 기록 추가’에서 첫 메모나 할 일을 남겨보세요.'}</p>
-          {activeCategory !== null && <button type="button" className="button secondary" aria-haspopup="dialog" onClick={onAdd}>
+          {!term && activeCategory !== null && <button type="button" className="button secondary" aria-haspopup="dialog" onClick={onAdd}>
             <Plus size={15} aria-hidden="true" />{categoryLabel(activeCategory)} 기록 추가
           </button>}
         </div>}

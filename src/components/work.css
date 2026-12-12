@@ -249,3 +249,14 @@
   .work-editor-actions { justify-content: flex-end; min-height: auto; padding-top: 3px; }
   .work-editor-actions:not(:has(.work-editor-delete)) { display: none; }
 }
+
+.work-find, .active-scope { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.work-find input {
+  flex: 1; min-width: 0; min-height: var(--hub-hit); font-size: var(--hub-input);
+  border-radius: var(--hub-field); border: 0; background: var(--panel-soft); box-shadow: var(--press);
+}
+.work-find button, .active-scope button, .date-jump > button {
+  min-height: var(--hub-hit); padding-inline: 12px; border-radius: var(--hub-pill);
+  flex: none; color: var(--accent); background: var(--accent-soft); font-weight: 650;
+}
+.active-scope { justify-content: space-between; color: var(--muted); overflow-wrap: anywhere; }

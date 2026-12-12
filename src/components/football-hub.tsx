@@ -119,6 +119,7 @@ function UpcomingRail({ matches, total, actions, onAll }: { matches: Fixture[]; 
         <div className="football-rail-crests"><Crest name={match.home}/><span className="football-versus">vs</span><Crest name={match.away}/></div>
         <strong>{clubName(opponent(match))}</strong>
         <div className="football-rail-meta">
+          {actions.saved.has(match.id) && <span className="football-mini">일정에 담음</span>}
           <small><time dateTime={match.kickOff}>{kickOffTime.format(new Date(match.kickOff))}</time> · {venueSide(match)}</small>
           {!isLeagueMatch(match) && <span className="football-mini">{competitionName(match.competition)}</span>}
           {kickOffLabel(match) && <span className="football-mini warn">{kickOffLabel(match)}</span>}

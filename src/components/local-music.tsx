@@ -48,12 +48,13 @@ function AlbumDetail({album,entry,onCollect,onAddCover}:{album:LocalAlbum;entry?
  * albums as framed covers on a wall, with the picked album's details beside it (a sheet on phones).
  */
 export default function LocalMusic({collection,onCollect,onUpdate,onUpdateMany}:{collection:Entry[];onCollect:(entry:Entry,message:string)=>boolean;onUpdate:(entry:Entry,message:string)=>void;onUpdateMany:(entries:Entry[],message:string)=>void}){
+  const [folderSupported,setFolderSupported]=useState<boolean|null>(null);
   const [library,setLibrary]=useState<LocalLibrary|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState('');
   const [playlist,setPlaylist]=useState(false);
   const [progress,setProgress]=useState<ScanProgress|null>(null),[result,setResult]=useState<ScanResult|null>(null),[saving,setSaving]=useState('');
   const [query,setQuery]=useState(''),[genre,setGenre]=useState(''),[tier,setTier]=useState(''),[sort,setSort]=useState<AlbumSort>('recent'),[selected,setSelected]=useState(''),[sheet,setSheet]=useState(false),[finding,setFinding]=useState<string|null>(null),[scope,setScope]=useState<''|'in'|'out'>('');
   const input=useRef<HTMLInputElement>(null),abort=useRef<AbortController|null>(null),stopFind=useRef(false);
-  useEffect(()=>{input.current?.setAttribute('webkitdirectory','');input.current?.setAttribute('directory','');},[]);
+  useEffect(()=>{setFolderSupported('webkitdirectory' in document.createElement('input'));input.current?.setAttribute('webkitdirectory','');input.current?.setAttribute('directory','');},[]);
   useEffect(()=>{void (async()=>{try{const r=await fetch('/api/music/local',{credentials:'same-origin',cache:'no-store'});if(!r.ok)throw new Error();const body=await r.json();setLibrary(body.library?validateLocalLibrary(body.library):null);}catch{setError('라이브러리를 불러오지 못했어요. 잠시 후 다시 열어 주세요.');}finally{setLoading(false);}})();return()=>{abort.current?.abort();stopFind.current=true;};},[]);
 
   const albums=useMemo(()=>library?groupAlbums(library):[],[library]);
@@ -161,7 +162,7 @@ export default function LocalMusic({collection,onCollect,onUpdate,onUpdateMany}:
       <div className="local-head-actions">
         {library&&<label className="local-search"><Search size={16} aria-hidden="true"/><input aria-label="앨범 검색" placeholder="앨범, 아티스트, 곡 검색" value={query} onChange={e=>setQuery(e.target.value)}/></label>}
         {shown.length>0&&<button type="button" className="button secondary local-pill" onClick={()=>setPlaylist(true)}><Sparkles size={16} aria-hidden="true"/>AI 플레이리스트</button>}
-        <button type="button" className="button secondary local-pill" onClick={()=>input.current?.click()} disabled={!!progress}><FolderOpen size={16} aria-hidden="true"/>{library?'폴더 다시 읽기':'음악 폴더 고르기'}</button>
+        <button type="button" className="button secondary local-pill" onClick={()=>input.current?.click()} disabled={!!progress || folderSupported===false}><FolderOpen size={16} aria-hidden="true"/>{folderSupported===false?'폴더 선택 미지원':library?'폴더 다시 읽기':'음악 폴더 고르기'}</button>
       </div>
     </div>
     {error&&<p className="form-error" role="alert">{error}</p>}

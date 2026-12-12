@@ -30,6 +30,7 @@ const stamp = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 
 export default function CalendarHub({calendar,entries,matches,onRemoveMatch,today,hidden,onHiddenChange,onAdd,onEdit}: Props) {
   const [selectedDay, setSelectedDay] = useState('');
   const [sourcesOpen, setSourcesOpen] = useState(false);
+  const [jumpOpen, setJumpOpen] = useState(false);
   const [monthOpen, setMonthOpen] = useState(false);
   const sourcePanel = useRef<HTMLElement>(null);
   const sourceToggle = useRef<HTMLButtonElement>(null);
@@ -175,7 +176,7 @@ export default function CalendarHub({calendar,entries,matches,onRemoveMatch,toda
           </div>
           <div className="month-arrows">
             <button type="button" className="icon-button" aria-label="이전 달" onClick={()=>moveMonth(-1)}><ChevronLeft size={17}/></button>
-            <button type="button" className="calendar-today" onClick={()=>setSelectedDay(today)}>오늘</button>
+            <button type="button" className="calendar-today" onClick={()=>chooseDay(today)}>오늘</button>
             <button type="button" className="icon-button" aria-label="다음 달" onClick={()=>moveMonth(1)}><ChevronRight size={17}/></button>
           </div>
         </div>
@@ -202,8 +203,29 @@ export default function CalendarHub({calendar,entries,matches,onRemoveMatch,toda
       <div className="calendar-side">
       <section className="panel connected-agenda" aria-labelledby="calendar-agenda-heading">
         <div className="calendar-agenda-title">
-          <div><h2 id="calendar-agenda-heading" ref={agendaHeading} tabIndex={-1}>{dateLabel.format(new Date(selected+'T00:00:00Z'))}</h2><small>{selectedEvents.length}개 일정 · KST</small></div>
+          <div><h2 id="calendar-agenda-heading" ref={agendaHeading} tabIndex={-1}>{selected.slice(0,4)!==today.slice(0,4) && selected.slice(0,4)+'년 '}{dateLabel.format(new Date(selected+'T00:00:00Z'))}</h2><small>{selectedEvents.length}개 일정 · KST</small></div>
           <button type="button" className="text-button blue" onClick={()=>onAdd(selected)}><Plus size={16}/>일정 추가</button>
+        </div>
+        <div className="date-jump">
+          <button type="button" aria-expanded={jumpOpen} aria-controls={jumpOpen?"jump-form":undefined} onClick={()=>setJumpOpen(!jumpOpen)}>
+            <CalendarDays size={16} aria-hidden="true"/>날짜로 이동
+          </button>
+          {jumpOpen && <form id="jump-form" key={selected} onSubmit={event=>{
+            event.preventDefault();
+            const date=String(new FormData(event.currentTarget).get('day'));
+            if(!isCalendarDay(date))return;
+            setJumpOpen(false);
+            chooseDay(date);
+            requestAnimationFrame(()=>agendaHeading.current?.focus());
+          }} onKeyDown={event=>{
+            if(event.key==='Escape'){
+              event.currentTarget.parentElement?.querySelector('button')?.focus();
+              setJumpOpen(false);
+            }
+          }}>
+            <input type="date" min="0100-01-01" max="9999-12-31" name="day" aria-label="이동할 날짜" defaultValue={selected} required autoFocus/>
+            <button type="submit" className="button primary">이동</button>
+          </form>}
         </div>
         <div className="calendar-agenda-nav">
           <button type="button" className="icon-button" aria-label="이전 날짜" onClick={()=>setSelectedDay(addCalendarDays(selected,-1))}><ChevronLeft size={18}/></button>
@@ -244,7 +266,7 @@ export default function CalendarHub({calendar,entries,matches,onRemoveMatch,toda
       </section>
 
       <section className="panel calendar-month-card" aria-labelledby="calendar-month-card-heading">
-        <div className="calendar-card-title"><h2 id="calendar-month-card-heading">이번 달</h2><small>{month}월</small></div>
+        <div className="calendar-card-title"><h2 id="calendar-month-card-heading">{selected.slice(0,7)===today.slice(0,7)?'이번 달':'선택한 달'}</h2><small>{month}월</small></div>
         <div className="calendar-month-stats">
           <div><b>{monthEvents.length}</b><small>일정</small></div>
           <div><b>{monthHolidays}</b><small>휴일</small></div>

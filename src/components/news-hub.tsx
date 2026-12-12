@@ -207,6 +207,13 @@ export default function NewsHub({ games, documentRevision }: { games: Entry[]; d
 
     <NewsBriefing/>
     <div className="news-editorial-feed">
+    <select className="mobile-topic" aria-label="뉴스 분야 선택" value={category} onChange={event=>{
+      const chosen = newsCategories.find(item=>item.id===event.target.value);
+      selectView(view,chosen?.id ?? 'all');
+    }}>
+      <option value="all">전체 분야</option>
+      {newsCategories.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}
+    </select>
     <nav className="news-topics-nav" aria-label="뉴스 분야">
       <button type="button" aria-pressed={category === 'all'} className={category === 'all' ? 'selected' : ''} onClick={() => selectView(view, 'all')}>전체 분야</button>
       {newsCategories.map(item => <button key={item.id} type="button" aria-pressed={category === item.id} className={category === item.id ? 'selected' : ''} style={{ '--news-color': categoryColors[item.id] } as CSSProperties} onClick={() => selectView(view, item.id)}><i aria-hidden="true"/>{item.label}</button>)}
@@ -302,7 +309,7 @@ function NewsRow({ article, news, onMute, onSource, savingPreferences }: {
   return <article className={`news-line ${article.read ? 'article-read' : ''} ${open ? 'is-open' : ''}`} style={{ '--news-color': categoryColors[category.id] } as CSSProperties}>
     <span className="news-line-unread" aria-label={article.read ? undefined : '안 읽음'}/>
     <span className="news-line-category"><i aria-hidden="true"/>{category.label}</span>
-    <a className="news-line-title" href={article.url} target="_blank" rel="noreferrer" title={article.title} onClick={markRead}>
+    <a className="news-line-title" aria-label={`${article.read?'읽음':'안 읽음'} · ${article.title} · 새 창에서 열기`} href={article.url} target="_blank" rel="noreferrer" title={article.title} onClick={markRead}>
       <strong>{article.title}</strong>{chip && <em>{chip}</em>}
     </a>
     <span className="news-line-meta"><i aria-hidden="true"/>{category.label} · {article.sourceName}{clock && ` · ${clock}`}{chip && <b> · {chip}</b>}</span>

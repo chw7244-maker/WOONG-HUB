@@ -24,7 +24,7 @@ function matchTime(kickOff: string) {
   return `${parts.month}.${parts.day} (${parts.weekday}) ${parts.hour}:${parts.minute}`;
 }
 
-export function MobileUpcoming({ today, events, loading, holidays }: { today: string; events: CalendarEvent[]; loading: boolean; holidays: ReadonlySet<string> }) {
+export function MobileUpcoming({ today, events, loading, holidays, onAdd }: { onAdd: () => void; today: string; events: CalendarEvent[]; loading: boolean; holidays: ReadonlySet<string> }) {
   if (!today) return null;
   const todays = dashboardDay(events, today).filter(event => !event.cancelled);
   const upcoming = events.filter(event => !event.cancelled && eventStartDay(event) > today)
@@ -36,10 +36,12 @@ export function MobileUpcoming({ today, events, loading, holidays }: { today: st
       <h2 id="mobile-upcoming-title">다가오는 일정</h2>
       <Link href="/calendar/" className="home-card-link">캘린더<ChevronRight size={14} aria-hidden="true"/></Link>
     </div>
-    <Link href={'/calendar/?date=' + today} className="mobile-upcoming-today">
+    {!loading && !first ? <button type="button" className="today-create" aria-label="오늘 일정 추가" onClick={onAdd} aria-haspopup="dialog">
+      <span>오늘은 일정이 없어요</span><strong><Plus size={15} aria-hidden="true"/>오늘 일정 추가</strong>
+    </button> : <Link href={'/calendar/?date=' + today} className="mobile-upcoming-today">
       {first ? <>오늘 · {first.allDay ? '종일' : clock.format(new Date(first.start))} {first.title}{todays.length > 1 && ` 외 ${todays.length - 1}개`}</>
-        : loading ? '일정을 불러오는 중이에요' : upcoming.length ? '오늘은 일정이 없어요' : '예정된 일정이 없어요. 캘린더 열기'}
-    </Link>
+        : '일정을 불러오는 중이에요'}
+    </Link>}
     {upcoming.length ? <ul>{upcoming.map(event => {
       const day = eventStartDay(event), holiday = holidays.has(event.sourceId);
       return <li key={event.sourceId + ':' + event.id}>
@@ -63,7 +65,7 @@ export function MobileTasks({ entries, today, onAdd }: { entries: Entry[]; today
     </div>
     <Link href="/library/?tab=todo" className="mobile-tasks-body" aria-label={`할 일 ${count}개, 전체 할 일 보기`}>
       <b>{count}</b>
-      <small>{overdue.length ? `지난 할 일 ${overdue.length}개` : dueToday.length ? `오늘 마감 ${dueToday.length}개` : '오늘 마감 없음'}</small>
+      <small>{overdue.length > 0 && <span className="due-late">기한 지남 {overdue.length}개<br/></span>}오늘 마감 {dueToday.length || '없음'}{dueToday.length ? '개' : ''}</small>
     </Link>
   </section>;
 }

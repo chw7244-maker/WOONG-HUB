@@ -83,22 +83,34 @@ export default function WatchHub({ entries, type, onTypeChange, onAdd, onEdit, o
     <header className="watch-heading">
       <p>취미 / 작품</p>
       <h1>작품</h1>
-      <p className="watch-overview-intro">종류별로 둘러보고, 찾는 제목은 바로 검색해 보세요.</p>
+      <p className="watch-overview-intro">{collection.length ? '종류별로 둘러보고, 찾는 제목은 바로 검색해 보세요.' : '보고 싶은 작품과 감상 기록을 모아보세요.'}</p>
       <div className="watch-heading-actions">
         <button type="button" className="button primary watch-add" aria-haspopup="dialog" onClick={() => onAdd('webtoon')}><Plus size={16} aria-hidden="true"/>작품 추가</button>
       </div>
-      <label className="watch-library-search"><Search size={16} aria-hidden="true"/><input type="search" aria-label="내 작품 검색" placeholder="내 작품 검색" value={query} onChange={event => setQuery(event.target.value)}/></label>
+      {collection.length>0 && <label className="watch-library-search"><Search size={16} aria-hidden="true"/><input type="search" aria-label="내 작품 검색" placeholder="내 작품 검색" value={query} onChange={event => setQuery(event.target.value)}/></label>}
       <nav className="watch-overview-types" aria-label="작품 종류">
         {watchTypeOrder.map(value => <WatchTypeLink key={value} type={value} onNavigate={onTypeChange}>{watchTypes[value]}</WatchTypeLink>)}
       </nav>
     </header>
     {linked && <button type="button" className="watch-news-link" aria-haspopup="dialog" onClick={() => setSelectedId(linked.id)}><span>뉴스에서 연 작품</span><strong>{linked.title}</strong><ChevronRight size={16} aria-hidden="true"/></button>}
     {linkedId && !linked && <p className="watch-feedback" role="status">연결된 작품 기록을 찾을 수 없어요.</p>}
-    <div className="watch-overview-shelves">
-      {watchTypeOrder.map(value => <WatchOverviewShelf key={value} type={value}
+    {!collection.length ? <section className="panel first-work">
+      <h2>어떤 작품을 기록할까요?</h2>
+      <p>종류를 선택하면 바로 등록할 수 있어요.</p>
+      <div>{watchTypeOrder.map(value => {
+        const Icon = icons[value];
+        return <button key={value} type="button" aria-haspopup="dialog" onClick={()=>onAdd(value)}>
+          <Icon size={20} aria-hidden="true"/>{watchTypes[value]} 추가
+        </button>;
+      })}</div>
+    </section> : !matches.length ? <section className="panel first-work" role="status">
+      <h2>일치하는 작품이 없어요</h2>
+      <button className="button secondary" type="button" onClick={()=>setQuery('')}>검색 지우기</button>
+    </section> : <div className="watch-overview-shelves">
+      {watchTypeOrder.filter(value=>matches.some(item=>item.watch.type===value)).map(value => <WatchOverviewShelf key={value} type={value}
         count={collection.filter(entry => entry.watch.type === value).length}
         items={matches.filter(entry => entry.watch.type === value)} onOpen={setSelectedId} onNavigate={onTypeChange}/>)}
-    </div>
+    </div>}
     <WorkSources works={collection}/>
     {selected && <WatchDetails key={selected.id} entry={selected} onClose={() => setSelectedId(null)}
       onEdit={entry => openAction(onEdit, entry)} onDelete={entry => openAction(onDelete, entry)} onSave={onSave} onStatus={onStatus}/>}

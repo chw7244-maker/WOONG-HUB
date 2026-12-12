@@ -66,7 +66,7 @@ function Card({ item, onOpen, onFavorite }: { item: WishItem; onOpen: () => void
       <span className="wish-price">
         {item.price !== null ? <b>{won(item.price)}원</b> : <b className="none">가격 없음</b>}
         {item.previousPrice !== null && item.price !== null && item.previousPrice > item.price && <s>{won(item.previousPrice)}</s>}
-        {item.targetPrice !== null && !drop && item.status !== 'done' && <em>목표 {won(item.targetPrice)}</em>}
+        {item.targetPrice !== null && item.status !== 'done' && <em className={reachedTarget(item)?'at-target':''}>{reachedTarget(item)?'목표 달성':'목표'} {won(item.targetPrice)}원</em>}
       </span>
       <span className={`wish-state ${item.status}`}>{item.status === 'done' && item.boughtAt ? `${shortDay(kstDay(new Date(item.boughtAt)))} 샀어요` : wishStatusLabels[item.status]}</span>
     </button>
@@ -110,6 +110,7 @@ export default function WishlistHub({ onAlerts }: { onAlerts?: (items: WishItem[
     return b.createdAt.localeCompare(a.createdAt);
   });
   const toBuy = all.filter(item => item.status === 'buy');
+  const unpriced = toBuy.filter(item => item.price === null).length;
   const toBuyTotal = toBuy.reduce((sum, item) => sum + (item.price ?? 0), 0);
   const dropped = all.filter(item => item.status !== 'done' && dropPercent(item));
   const droppedTotal = dropped.reduce((sum, item) => sum + ((item.previousPrice ?? 0) - (item.price ?? 0)), 0);
@@ -165,8 +166,8 @@ export default function WishlistHub({ onAlerts }: { onAlerts?: (items: WishItem[
       </form>
       <section className="wish-card wish-sum" aria-label="살 거예요 합계">
         <h2>살 거예요</h2>
-        <div className="big">{won(toBuyTotal)}<small>원</small></div>
-        <p>{toBuy.length}개 · 지금 가격 기준</p>
+        <div className="big">{toBuy.length && unpriced===toBuy.length ? '가격 미정' : <>{won(toBuyTotal)}<small>원</small></>}</div>
+        <p>{toBuy.length}개 · {unpriced ? `가격 미정 ${unpriced}개 제외` : '현재가 기준'}</p>
         <ul>
           <li>가격 내려감<b>{dropped.length ? `${dropped.length}개 · ${won(droppedTotal)}원 ↓` : '없음'}</b></li>
           {closestTarget && <li>목표 가격까지<b>{won(closestTarget.price! - closestTarget.targetPrice!)}원</b></li>}
@@ -193,13 +194,20 @@ export default function WishlistHub({ onAlerts }: { onAlerts?: (items: WishItem[
           <button type="button" className="add" aria-label="관심 상품 직접 입력" title="상품 직접 입력" onClick={() => setEditor({ draft: blank(), fromPage: false, isNew: true })}><Plus size={18} aria-hidden="true"/></button>
         </div>
       </div>
+      {all.length>0 && <div className="wish-mobile-sort">
+        <span role="status">상품 {shown.length}개</span>
+        <select aria-label="상품 정렬" value={sort} onChange={event=>setSort(event.target.value as Sort)}>
+          {(Object.keys(sortLabels) as Sort[]).map(key=><option key={key} value={key}>{sortLabels[key]}</option>)}
+        </select>
+      </div>}
       <div className="wish-cat-strip" role="group" aria-label="분류">
         <button type="button" aria-pressed={!category} onClick={() => setCategory('')}>전체 {all.length}</button>
         {categories.filter(c => catCount(c)).map(c => <button key={c} type="button" aria-pressed={category === c} onClick={() => setCategory(category === c ? '' : c)}>{c} {catCount(c)}</button>)}
       </div>
       {error && <div className="wish-empty"><p>{error}</p><button type="button" className="wish-pill ghost" onClick={() => void load()}>다시 불러오기</button></div>}
       {!error && items === null && <div className="wish-empty"><p>관심 상품을 불러오고 있어요.</p></div>}
-      {!error && items !== null && !shown.length && <div className="wish-empty"><h2>{all.length ? '여기에 맞는 상품이 없어요' : '아직 담은 상품이 없어요'}</h2><p>{all.length ? '다른 상태나 분류를 골라 보세요.' : '쇼핑몰 링크를 붙여 넣거나 ‘직접 적기’로 사고 싶은 상품을 담아 보세요.'}</p></div>}
+      {!error && items !== null && !shown.length && <div className="wish-empty"><h2>{all.length ? '여기에 맞는 상품이 없어요' : '아직 담은 상품이 없어요'}</h2><p>{all.length ? '다른 상태나 분류를 골라 보세요.' : '쇼핑몰 링크를 붙여 넣거나 ‘직접 적기’로 사고 싶은 상품을 담아 보세요.'}</p>
+        {all.length>0 && <button type="button" className="wish-pill ghost" onClick={()=>{setStatus('all');setCategory('');}}>전체 상품 보기</button>}</div>}
       {shown.length > 0 && <div className="wish-grid">{shown.map(item => <Card key={item.id} item={item} onOpen={() => setOpenId(item.id)} onFavorite={() => void patch(item, { favorite: !item.favorite })}/>)}</div>}
     </section>
     {editor && <WishEditor key={editor.draft.id} {...editor} categories={categories} onClose={() => setEditor(null)}

@@ -174,3 +174,12 @@
   .app-shell:not(.journal-home) .main-content .news-hub .news-controls { flex-wrap: wrap; row-gap: 10px; }
   .app-shell:not(.journal-home) .main-content .news-hub .news-filters { flex: 1 1 260px; max-width: 440px; }
 }
+
+.mobile-topic { display: none; }
+@media (max-width: 760px) {
+  .app-shell:not(.journal-home) .main-content .news-hub .news-topics-nav { display: none; }
+  .news-hub .mobile-topic {
+    display: block; margin-block: 12px; min-height: var(--hub-hit); font-size: var(--hub-input);
+    color: var(--text); background: var(--panel); border: 0; border-radius: var(--hub-pill);
+  }
+}

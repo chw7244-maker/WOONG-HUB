@@ -520,3 +520,18 @@
 .anime-season-track span { display: grid; line-height: 1.2; text-align: left; }
 .anime-season-track strong { color: inherit; font-size: 13px; font-weight: 800; }
 .anime-season-track small { color: var(--popup-muted, var(--muted)); font-size: 12px; }
+
+.first-work { margin: 20px 0; padding: var(--hub-inset); }
+.first-work h2 { font-size: var(--hub-heading); margin-bottom: 8px; }
+.first-work p { color: var(--muted); }
+.first-work > div { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,135px),1fr)); gap: 8px; margin-top: 18px; }
+.first-work > div button {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 60px; border-radius: var(--hub-field); background: var(--panel-soft); font-weight: 650;
+}
+.first-work button svg { color: var(--accent); }
+.first-work > div button:hover { background: var(--accent-soft); }
+@media (max-width: 480px) {
+  .first-work > div { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .first-work > div button { flex-direction: column; padding: 12px 4px; }
+}

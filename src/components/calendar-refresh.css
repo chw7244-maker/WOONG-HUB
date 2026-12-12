@@ -65,3 +65,9 @@
   .calendar-month-sync i { width: 6px; height: 6px; border-radius: 50%; background: #e3a04f; }
   .calendar-month-sync .icon-button { width: 30px; height: 30px; }
 }
+
+.date-jump { margin: 8px 0; }
+.date-jump > button { display: inline-flex; align-items: center; gap: 6px; }
+.date-jump form { display: flex; gap: 8px; margin-block: 10px; }
+.date-jump input { flex: 1; min-width: 0; font-size: var(--hub-input); }
+.calendar-agenda-title h2 { text-wrap: balance; }

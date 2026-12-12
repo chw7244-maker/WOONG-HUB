@@ -73,3 +73,11 @@
   .journal-home .today-settings { margin-top: 12px; padding-inline: 4px; }
 }
 :root:not([data-theme=light]) .home-card, :root:not([data-theme=light]) .journal-home .today-dashboard .home-weather > :is(summary, .home-weather-trigger) { border-color: var(--border); }
+
+.today-create {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 4px; width: 100%; padding: 0; min-height: 44px; color: var(--today-muted);
+}
+.today-create strong { display: inline-flex; align-items: center; gap: 4px; color: var(--today-action); }
+.today-create:has(+ ul) { border-bottom: 1px solid var(--today-line); }
+.mobile-tasks-body .due-late { color: var(--late); }

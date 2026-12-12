@@ -20,23 +20,32 @@ export default function LibraryHub({entries,today,pinnedId,onPin,onAdd,onChange,
   const [text,setText]=useState(''),[filter,setFilter]=useState<Filter>('all'),[tag,setTag]=useState(''),[lastId,setLastId]=useState<string|null>(null),[showDone,setShowDone]=useState(false);
   useEffect(()=>{const tab=new URLSearchParams(window.location.search).get('tab');if(tab==='note'||tab==='todo'||tab==='bookmark')setFilter(tab);},[]);
   const capture=detectCapture(text,today||todayKST());
-  const byTag=(e:Entry)=>!tag||e.category===tag;
+  const byTag=(e:Entry)=>!tag||e.category.trim()===tag;
   const notes=entries.filter(e=>e.kind==='note'),todos=entries.filter(e=>e.kind==='todo'),bookmarks=entries.filter(e=>e.kind==='bookmark');
-  const counts:Record<Filter,number>={all:notes.length+todos.length+bookmarks.length,note:notes.length,todo:todos.length,bookmark:bookmarks.length};
+
   const tags=[...new Set(entries.map(e=>e.category.trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ko'));
   const shownTodos=sortTodos(todos.filter(byTag)),openTodos=shownTodos.filter(e=>!e.done),doneTodos=shownTodos.filter(e=>e.done);
   const shownNotes=notes.filter(byTag).sort((a,b)=>Number(b.id===pinnedId)-Number(a.id===pinnedId)||b.createdAt.localeCompare(a.createdAt));
   const shownBookmarks=bookmarks.filter(byTag).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+  const counts:Record<Filter,number>={
+    all:shownNotes.length+shownTodos.length+shownBookmarks.length,
+    note:shownNotes.length,todo:shownTodos.length,bookmark:shownBookmarks.length
+  };
+  function reveal(entry:Entry){
+    if(filter!=='all')setFilter(entry.kind as Filter);
+    if(tag && entry.category.trim()!==tag)setTag('');
+    if(entry.done)setShowDone(true);
+  }
   const pinned=notes.find(e=>e.id===pinnedId),week=dueThisWeek(todos,today),last=entries.find(e=>e.id===lastId);
   const show=(kind:Exclude<Filter,'all'>)=>filter==='all'||filter===kind;
   function save(){
     if(capture.kind==='empty')return;
     const entry=captureEntry(capture);
     onAdd(entry,`${kindLabel[entry.kind as keyof typeof kindLabel]}${entry.kind==='todo'&&entry.date?`(${dueLabel(entry.date,today)})`:''}로 저장했어요.`);
-    setText('');setLastId(entry.id);
+    reveal(entry);setText('');setLastId(entry.id);
   }
-  function convert(kind:'note'|'todo'|'bookmark'){if(!last)return;const next=convertEntry(last,kind);if(next&&next!==last)onChange(next,`${kindLabel[kind]}로 바꿨어요.`);}
-  const empty=!counts.all;
+  function convert(kind:'note'|'todo'|'bookmark'){if(!last)return;const next=convertEntry(last,kind);if(next&&next!==last){reveal(next);onChange(next,`${kindLabel[kind]}로 바꿨어요.`);}}
+  const empty=!notes.length&&!todos.length&&!bookmarks.length;
   return <div className="library-hub">
     <aside className="library-side">
       <section className="library-capture" aria-label="무엇이든 적기">
@@ -52,7 +61,8 @@ export default function LibraryHub({entries,today,pinnedId,onPin,onAdd,onChange,
 
     <section className="library-main" aria-label="기록 목록">
       {empty&&<div className="library-empty"><h2>아직 기록이 없어요</h2><p>입력란에 생각, 할 일, 링크를 적어 보세요.</p></div>}
-      {show('todo')&&todos.length>0&&<div className="library-todos">
+      {tag&&<div className="active-scope"><span>#{tag} · {counts[filter]}개</span><button type="button" onClick={()=>setTag('')}>분류 해제</button></div>}
+      {show('todo')&&shownTodos.length>0&&<div className="library-todos">
         <div className="library-card-heading"><h2>할 일</h2><span>{openTodos.length}개 남음</span></div>
         {openTodos.map(todo=><TodoRow key={todo.id} todo={todo} today={today} onToggle={onToggle} onOpen={onOpen}/>)}
         {!openTodos.length&&<p className="library-muted">남은 할 일이 없어요.</p>}
@@ -68,7 +78,7 @@ export default function LibraryHub({entries,today,pinnedId,onPin,onAdd,onChange,
           :<button type="button" className="library-bookmark-link" onClick={()=>onOpen(mark)}><span className="library-bookmark-initial" aria-hidden="true">{mark.title.slice(0,1)}</span><span><strong>{mark.title}</strong><small>링크 없음</small></span></button>}
         <button type="button" className="icon-button" aria-label={`${mark.title} 수정`} onClick={()=>onOpen(mark)}><Pencil size={15}/></button>
       </article>;})}</div>}
-      {!empty&&filter!=='all'&&!counts[filter]&&<p className="library-muted">{filterLabels[filter]} 기록이 없어요.</p>}
+      {!empty&&!counts[filter]&&<p className="library-muted">{tag?'선택한 분류에 맞는 기록이 없어요.':filterLabels[filter]+' 기록이 없어요.'}</p>}
     </section>
 
     <aside className="library-aside">

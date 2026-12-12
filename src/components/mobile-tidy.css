@@ -69,10 +69,15 @@
     grid-row: 3;
     grid-column: 1 / -1;
     justify-content: space-between;
+    margin-bottom: 10px;
   }
   .app-shell .main-content .music-hub > .music-view-tabs button span { display: none; }
-  .app-shell .main-content .music-hub > .page-heading.section-heading > div:first-child {
-    display: block;
+  .app-shell .main-content .music-hub > .page-heading.section-heading::before {
+    content: "음악";
+    align-self: center;
+    font-size: 17px;
+    font-weight: 700;
+    margin-right: auto;
   }
 }
 @media (max-width: 760px) {

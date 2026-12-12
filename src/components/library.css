@@ -109,3 +109,8 @@
   .library-week { display: none; }
   .library-pinned:not(:has(.library-pinned-open)) { display: none; }
 }
+
+@media (max-width: 400px) {
+  .library-filters { flex-wrap: wrap; }
+  .library-filters button { flex: 1 0 auto; justify-content: center; padding-inline: 8px; }
+}

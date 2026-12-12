@@ -51,7 +51,7 @@ export default function LibraryHub({entries,today,pinnedId,onPin,onAdd,onChange,
     </aside>
 
     <section className="library-main" aria-label="기록 목록">
-      {empty&&<div className="library-empty"><h2>아직 기록이 없어요</h2><p>왼쪽 ‘무엇이든 적기’에 생각, 할 일, 링크를 적어 보세요.</p></div>}
+      {empty&&<div className="library-empty"><h2>아직 기록이 없어요</h2><p>입력란에 생각, 할 일, 링크를 적어 보세요.</p></div>}
       {show('todo')&&todos.length>0&&<div className="library-todos">
         <div className="library-card-heading"><h2>할 일</h2><span>{openTodos.length}개 남음</span></div>
         {openTodos.map(todo=><TodoRow key={todo.id} todo={todo} today={today} onToggle={onToggle} onOpen={onOpen}/>)}

@@ -280,6 +280,8 @@ TMDB 검색(영화·드라마·애니 제목, 포스터, 공개 연도 가져오
 
 ## 개발
 
+빌드 후 `node --test scripts/check-page-titles.mjs`로 17개 화면의 브라우저 탭 제목을 검사할 수 있습니다.
+
 Node.js 24 이상과 pnpm 11.25.0이 필요합니다.
 
 ```powershell

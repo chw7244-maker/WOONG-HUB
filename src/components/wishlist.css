@@ -274,3 +274,18 @@
   .wish-capture { flex-wrap: wrap; }
   .wish-capture .wish-link { flex-basis: 100%; }
 }
+
+@media (max-width: 760px) {
+  /* The capture form already provides the manual entry action. */
+  .wish-bar .wish-tools { display: none; }
+  .wish-bar .glass-segment {
+    display: flex;
+    flex-wrap: wrap;
+    max-width: 100%;
+    border-radius: 22px;
+  }
+  .wish-bar .glass-segment button { flex: 1 0 auto; padding-inline: 6px; }
+}
+@media (max-width: 359px) {
+  .wish-bar .glass-segment button { flex-basis: 45%; }
+}

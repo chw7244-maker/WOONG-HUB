@@ -42,7 +42,7 @@
   .unified-search-dialog .unified-search-footnote { display: none; }
 }
 @media (max-width: 760px) {
-  .news-hub .news-topics-nav, .wish-tools .glass-segment {
+  .news-hub .news-topics-nav, .wish-bar .glass-segment {
     scroll-padding-inline: 12px;
     scrollbar-width: thin;
     overscroll-behavior-inline: contain;

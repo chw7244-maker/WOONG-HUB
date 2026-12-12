@@ -199,7 +199,7 @@ export default function WishlistHub({ onAlerts }: { onAlerts?: (items: WishItem[
       </div>
       {error && <div className="wish-empty"><p>{error}</p><button type="button" className="wish-pill ghost" onClick={() => void load()}>다시 불러오기</button></div>}
       {!error && items === null && <div className="wish-empty"><p>관심 상품을 불러오고 있어요.</p></div>}
-      {!error && items !== null && !shown.length && <div className="wish-empty"><h2>{all.length ? '여기에 맞는 상품이 없어요' : '아직 담은 상품이 없어요'}</h2><p>{all.length ? '다른 상태나 분류를 골라 보세요.' : '쇼핑몰 링크를 붙여 넣거나 + 버튼으로 사고 싶은 상품을 담아 보세요.'}</p></div>}
+      {!error && items !== null && !shown.length && <div className="wish-empty"><h2>{all.length ? '여기에 맞는 상품이 없어요' : '아직 담은 상품이 없어요'}</h2><p>{all.length ? '다른 상태나 분류를 골라 보세요.' : '쇼핑몰 링크를 붙여 넣거나 ‘직접 적기’로 사고 싶은 상품을 담아 보세요.'}</p></div>}
       {shown.length > 0 && <div className="wish-grid">{shown.map(item => <Card key={item.id} item={item} onOpen={() => setOpenId(item.id)} onFavorite={() => void patch(item, { favorite: !item.favorite })}/>)}</div>}
     </section>
     {editor && <WishEditor key={editor.draft.id} {...editor} categories={categories} onClose={() => setEditor(null)}

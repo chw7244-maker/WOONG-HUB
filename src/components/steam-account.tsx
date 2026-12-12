@@ -1,4 +1,5 @@
 'use client';
+import LoadingRows from './loading-rows';
 import Link from 'next/link';
 import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
 import {ArrowDownRight,ArrowUpRight,Check,ChevronDown,ChevronLeft,ChevronRight,Gamepad2,KeyRound,Link2,Plus,RefreshCw,Search,ShieldCheck,Timer,Unlink} from 'lucide-react';
@@ -59,7 +60,7 @@ export default function SteamAccount({entries,onEdit,onSave}:{entries:Entry[];on
       <a className="text-button muted" href="#steam-wishlist" aria-label="찜 목록·상점 정보">찜 목록<ArrowDownRight size={13} aria-hidden="true"/></a>
     </div>
     {!loading && status && !hasAccounts && <p className="muted">아래에서 계정을 연결한 다음 라이브러리를 불러오세요.</p>}
-    {loading&&!status&&<p role="status">Steam 연결 상태를 확인하고 있어요.</p>}
+    {loading&&!status&&<LoadingRows label="Steam 연결 상태를 확인하고 있어요." artwork />}
     {hasAccounts&&status&&<div className="steam-account-bar">
       <label>Steam 계정
         <select aria-label="Steam 계정 선택" value={selected} disabled={busy} onChange={e=>void choose(e.target.value)}>

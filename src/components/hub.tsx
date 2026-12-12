@@ -1,5 +1,6 @@
 'use client';
 
+import LoadingRows from './loading-rows';
 import Link from 'next/link';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { AudioLines, Bell, CalendarDays, ShoppingBag, Check, ChevronDown, ChevronLeft, Gamepad2, Headphones, ListTodo, Moon, Newspaper, Plus, SlidersHorizontal, Sun, X, BriefcaseBusiness, Database, type LucideIcon, SquarePen } from 'lucide-react';
@@ -268,7 +269,10 @@ export default function Hub({section}:{section:string}) {
       <main className="main-content">
         <div className="sync-status-row"><SyncIndicator/></div>
         <SyncNotice onLegacyBackup={exportLegacy}/>
-        {!ready?<div className="loading-state" role="status"><AudioLines size={36}/><p>{sync.phase==='connecting'?'나의 서버 저장소를 확인하고 있어요.':'서버에 다시 연결하면 기록을 불러옵니다.'}</p>{sync.phase!=='connecting'&&<button className="button secondary" onClick={()=>void sync.client.retry()}>다시 연결</button>}</div>:section==='home'?<section className="today-dashboard" aria-label="홈">
+        {!ready?(sync.phase==='connecting'
+          ? <LoadingRows label="나의 서버 저장소를 확인하고 있어요." rows={4} artwork />
+          : <div className="loading-state" role="status"><AudioLines size={36}/><p>서버에 다시 연결하면 기록을 불러옵니다.</p>
+            <button className="button secondary" onClick={()=>void sync.client.retry()}>다시 연결</button></div>):section==='home'?<section className="today-dashboard" aria-label="홈">
           <div className="today-primary">
             <header className="today-hero">
               <HomeHero today={today}/>

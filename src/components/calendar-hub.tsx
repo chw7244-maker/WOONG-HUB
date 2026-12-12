@@ -1,4 +1,5 @@
 'use client';
+import LoadingRows from './loading-rows';
 import { useEffect, useRef, useState } from 'react';
 import {ArrowUpRight,CalendarDays,ChevronDown,ChevronLeft,ChevronRight,Clock3,Plus,RefreshCw} from 'lucide-react';
 import {type Entry} from '@/lib/store';
@@ -247,7 +248,7 @@ export default function CalendarHub({calendar,entries,matches,onRemoveMatch,toda
               {event.note && <small className="calendar-match-notice">{event.note}</small>}
             </div>
           </li>;
-        })}</ul>:<p className="calendar-agenda-empty">{calendar.loading?'일정을 불러오는 중이에요.':'이 날짜에 표시할 일정이 없어요.'}</p>}
+        })}</ul>:calendar.loading ? <LoadingRows label="일정을 불러오는 중이에요." rows={2} /> : <p className="calendar-agenda-empty">이 날짜에 표시할 일정이 없어요.</p>}
         {outside&&<p className="calendar-range-warning">선택한 날짜는 외부 일정의 반영 기간 밖이에요.</p>}
       </section>
 
@@ -262,7 +263,7 @@ export default function CalendarHub({calendar,entries,matches,onRemoveMatch,toda
               <em className={`kind-${kind}`}>{gap===0?'오늘':`${gap}일 뒤`}</em>
             </button>
           </li>;
-        })}</ul>:<p className="calendar-agenda-empty">{calendar.loading?'일정을 불러오는 중이에요.':'다가오는 일정이 없어요.'}</p>}
+        })}</ul>:calendar.loading ? <LoadingRows label="일정을 불러오는 중이에요." rows={2} /> : <p className="calendar-agenda-empty">다가오는 일정이 없어요.</p>}
       </section>
 
       <section className="panel calendar-month-card" aria-labelledby="calendar-month-card-heading">

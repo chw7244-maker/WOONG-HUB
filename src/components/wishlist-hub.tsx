@@ -1,5 +1,6 @@
 'use client';
 
+import LoadingRows from './loading-rows';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ArrowDownWideNarrow, ArrowUpRight, Bell, Check, ChevronLeft, Gamepad2, Headphones, Heart, ImagePlus, Link2, Monitor, Package, Plus, RefreshCw, Search, Shirt, Sofa, Trash2, X, type LucideIcon } from 'lucide-react';
 import Dialog from './dialog';
@@ -205,7 +206,7 @@ export default function WishlistHub({ onAlerts }: { onAlerts?: (items: WishItem[
         {categories.filter(c => catCount(c)).map(c => <button key={c} type="button" aria-pressed={category === c} onClick={() => setCategory(category === c ? '' : c)}>{c} {catCount(c)}</button>)}
       </div>
       {error && <div className="wish-empty"><p>{error}</p><button type="button" className="wish-pill ghost" onClick={() => void load()}>다시 불러오기</button></div>}
-      {!error && items === null && <div className="wish-empty"><p>관심 상품을 불러오고 있어요.</p></div>}
+      {!error && items === null && <LoadingRows label="관심 상품을 불러오고 있어요." artwork />}
       {!error && items !== null && !shown.length && <div className="wish-empty"><h2>{all.length ? '여기에 맞는 상품이 없어요' : '아직 담은 상품이 없어요'}</h2><p>{all.length ? '다른 상태나 분류를 골라 보세요.' : '쇼핑몰 링크를 붙여 넣거나 ‘직접 적기’로 사고 싶은 상품을 담아 보세요.'}</p>
         {all.length>0 && <button type="button" className="wish-pill ghost" onClick={()=>{setStatus('all');setCategory('');}}>전체 상품 보기</button>}</div>}
       {shown.length > 0 && <div className="wish-grid">{shown.map(item => <Card key={item.id} item={item} onOpen={() => setOpenId(item.id)} onFavorite={() => void patch(item, { favorite: !item.favorite })}/>)}</div>}

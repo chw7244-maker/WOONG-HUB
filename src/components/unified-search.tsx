@@ -1,4 +1,5 @@
 'use client';
+import LoadingRows from './loading-rows';
 import Link from 'next/link';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {ArrowUpRight,Clapperboard,FileText,Gamepad2,Music2,RefreshCw,Search,X} from 'lucide-react';
@@ -63,7 +64,7 @@ export default function UnifiedSearch({entries,query,onQuery,onClose,onEdit}:{en
       {filter!=='steam'&&<section aria-label="HUB 기록 검색 결과"><div className="unified-search-group"><h3>{specific?kinds[filter]:q?'HUB 기록':'최근 저장한 기록'}</h3><span>{records.length}개</span></div>{records.slice(0,shown).map(hit=><button className="search-result" key={hit.entry.id} onClick={()=>onEdit(hit.entry)}>{hit.entry.kind==='music'?<Music2 size={18}/>:hit.entry.kind==='games'?<Gamepad2 size={18}/>:hit.entry.kind==='watch'?<Clapperboard size={18}/>:<FileText size={18}/>}<span><strong>{hit.entry.title}</strong><small>{hit.label} · {hit.matchedIn}</small><p>{hit.excerpt}</p></span><ArrowUpRight size={14}/></button>)}{!records.length&&<p className="unified-search-empty">{q?'일치하는 기록이 없어요. 검색어를 줄여 보세요.':'이 범위에 저장한 기록이 없어요.'}
         {filter!=='all'&&<button className="text-button blue" onClick={resetScope}>전체에서 찾기</button>}</p>}{records.length>shown&&<button className="unified-search-more text-button blue" onClick={()=>setShown(n=>n+20)}>HUB 결과 더 보기 ({shown}/{records.length})</button>}</section>}
       {withSteam&&<section aria-label="Steam 보유 게임 검색 결과"><div className="unified-search-group"><h3>Steam 보유 게임</h3><span>{steam?`${steam.count}개`:loading?'검색 중':''}</span></div><p className="unified-search-hint">연결한 모든 계정의 마지막 조회 라이브러리에서 찾습니다.</p>
-        {!q?<p className="unified-search-empty">게임 이름·App ID·계정 이름을 입력해주세요.</p>:loading?<p className="unified-search-empty" role="status">저장된 Steam 게임을 찾고 있어요.</p>:null}
+        {!q?<p className="unified-search-empty">게임 이름·App ID·계정 이름을 입력해주세요.</p>:loading?<LoadingRows label="저장된 Steam 게임을 찾고 있어요." rows={2} />:null}
         {steam?.items.map(item=><a className="search-result steam-search-result" key={item.steamId+':'+item.appId} href={steamLibraryHref(item.steamId,item.appId)} onClick={onClose}><Gamepad2 size={18}/><span><strong>{item.name}</strong><small>Steam · {item.accountName} · {playTime(item.totalMinutes)}</small><p>{steamStamp(item.checkedAt)} 조회{item.error?' · 이전 조회 정보':''} · 라이브러리에서 보기</p></span><ArrowUpRight size={14}/></a>)}
         {steam&&!steam.count&&<p className="unified-search-empty">{!steam.accounts.length?'Steam 계정을 연결하면 보유 게임도 검색할 수 있어요.':steam.accounts.every(a=>!a.checkedAt)?'Steam 라이브러리를 먼저 불러와주세요.':'조건에 맞는 보유 게임이 없어요.'}{filter==='steam'&&<button className="text-button blue" onClick={resetScope}>전체에서 찾기</button>}</p>}
         {steam?.accounts.filter(a=>a.error||!a.checkedAt).map(a=><p className="unified-search-warning" key={a.steamId}>{a.name}: {a.error?steamMessage(a.error):'아직 라이브러리를 조회하지 않았어요.'}</p>)}

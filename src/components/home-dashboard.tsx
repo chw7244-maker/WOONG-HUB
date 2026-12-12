@@ -1,5 +1,6 @@
 'use client';
 
+import LoadingRows from './loading-rows';
 import Link from 'next/link';
 import { ChevronDown, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
@@ -38,7 +39,7 @@ export function HomeUpcoming({ today, events, loading }: { today: string; events
           <strong>{event.title}</strong><ChevronRight size={14} aria-hidden="true"/>
         </Link>
       </li>;
-    })}</ul> : <p className="home-empty" role="status">{loading ? '일정을 불러오는 중이에요.' : '앞으로 7일 동안 예정된 일정이 없어요.'}</p>}
+    })}</ul> : loading ? <LoadingRows label="일정을 불러오는 중이에요." rows={2} /> : <p className="home-empty" role="status">앞으로 7일 동안 예정된 일정이 없어요.</p>}
   </section>;
 }
 
@@ -127,8 +128,8 @@ export default function WeekBoard({ today, events, entries, hidden, calendar, us
             {source && <small>{source}</small>}
           </div>
         </li>;
-      })}</ul> : <p className="home-empty" role="status">{calendar.loading ? '일정을 불러오는 중이에요.'
-        : calendar.error ? '표시할 일정이 없어요.' : selected === today ? '오늘은 일정이 없어요.' : '이날은 일정이 없어요.'}</p>}
+      })}</ul> : calendar.loading ? <LoadingRows label="일정을 불러오는 중이에요." rows={2} />
+        : <p className="home-empty" role="status">{calendar.error ? '표시할 일정이 없어요.' : selected === today ? '오늘은 일정이 없어요.' : '이날은 일정이 없어요.'}</p>}
       {outside && <p className="home-empty">외부 캘린더의 수동 반영 기간 밖이에요.</p>}
       {calendar.error && <p className="form-error" role="alert">{calendar.error}</p>}
       <div className="today-agenda-actions">

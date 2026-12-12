@@ -1,5 +1,6 @@
 'use client';
 
+import LoadingRows from './loading-rows';
 import Link from 'next/link';
 import { BookOpen, ChevronRight, Plus } from 'lucide-react';
 import { useState, type ComponentProps, type ReactNode } from 'react';
@@ -36,7 +37,8 @@ export function MobileUpcoming({ today, events, loading, holidays, onAdd }: { on
       <h2 id="mobile-upcoming-title">다가오는 일정</h2>
       <Link href="/calendar/" className="home-card-link">캘린더<ChevronRight size={14} aria-hidden="true"/></Link>
     </div>
-    {!loading && !first ? <button type="button" className="today-create" aria-label="오늘 일정 추가" onClick={onAdd} aria-haspopup="dialog">
+    {loading && !first && !upcoming.length ? <LoadingRows label="일정을 불러오는 중이에요." rows={2} />
+      : !loading && !first ? <button type="button" className="today-create" aria-label="오늘 일정 추가" onClick={onAdd} aria-haspopup="dialog">
       <span>오늘은 일정이 없어요</span><strong><Plus size={15} aria-hidden="true"/>오늘 일정 추가</strong>
     </button> : <Link href={'/calendar/?date=' + today} className="mobile-upcoming-today">
       {first ? <>오늘 · {first.allDay ? '종일' : clock.format(new Date(first.start))} {first.title}{todays.length > 1 && ` 외 ${todays.length - 1}개`}</>
@@ -80,7 +82,7 @@ export function MobileNextMatch({ football, now }: { football: ReturnType<typeof
       <span className="mobile-match-crests"><Crest name={next.home} featured unframed/><i>vs</i><Crest name={next.away} featured unframed/></span>
       <strong><time dateTime={next.kickOff}>{matchTime(next.kickOff)}</time></strong>
       <small>{clubName(cityHome ? next.away : next.home)} {cityHome ? '홈' : '원정'}</small>
-    </Link> : <p className="home-empty">{busy ? '불러오는 중이에요' : '예정된 경기가 없어요'}</p>}
+    </Link> : busy ? <LoadingRows label="경기 일정을 불러오는 중이에요." rows={1} /> : <p className="home-empty">예정된 경기가 없어요</p>}
   </section>;
 }
 
@@ -130,7 +132,7 @@ export function MobileStandings({ football }: { football: ReturnType<typeof useF
         <th scope="row"><span><Crest name={team.name} unframed/>{team.city ? '맨시티' : clubName(team.name)}</span></th>
         <td>{team.matches}</td><td><strong>{team.points}</strong></td>
       </tr>)}</tbody>
-    </table> : <p className="home-empty" role="status">{busy ? '순위를 불러오는 중이에요.' : '순위를 불러오지 못했어요.'}</p>}
+    </table> : busy ? <LoadingRows label="순위를 불러오는 중이에요." /> : <p className="home-empty" role="status">순위를 불러오지 못했어요.</p>}
   </section>;
 }
 

@@ -93,3 +93,71 @@
   .unified-search-dialog .unified-search-results { padding-block: 2px; }
   .unified-search-dialog .unified-search-empty { padding-block: 4px; }
 }
+
+/* Reserve space while the first response is pending. */
+.hub-loading {
+  width: 100%;
+  min-width: 0;
+  padding-block: 12px;
+  color: var(--muted);
+  font-size: var(--hub-caption);
+  line-height: 1.5;
+  text-align: start;
+}
+.main-content > .hub-loading { max-width: 740px; margin: 4vh auto 0; }
+.unified-search-results .hub-loading { padding-inline: 12px; }
+.hub-placeholders {
+  --tone: color-mix(in srgb, var(--muted) 19%, transparent);
+  display: grid;
+  gap: 14px;
+  margin-top: 14px;
+}
+.hub-placeholders > div {
+  display: grid;
+  gap: 8px;
+  align-content: center;
+  min-height: 38px;
+}
+.hub-placeholders.with-art > div {
+  padding-inline-start: 68px;
+  min-height: 56px;
+  position: relative;
+}
+.hub-placeholders i {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 56px;
+  height: 56px;
+  background: var(--tone);
+  border-radius: 10px;
+}
+.hub-placeholders > div::before, .hub-placeholders > div::after {
+  content: '';
+  height: 10px;
+  border-radius: 6px;
+  background: var(--tone);
+  width: 76%;
+}
+.hub-placeholders > div:nth-child(even)::before { width: 60%; }
+.hub-placeholders > div::after { height: 7px; width: 38%; opacity: .72; }
+
+:is(.button, .icon-button, .text-button, .wish-pill, .hub-search-trigger, .hub-round-button, .hub-more-trigger, .hub-rail-toggle, .unified-search-filters button):enabled,
+a:is(.button, .icon-button, .text-button) {
+  transition: background-color .15s, border-color .15s, color .15s, scale .1s;
+}
+@media (hover: hover) and (pointer: fine) {
+  .unified-search-filters button[aria-pressed=false]:hover,
+  .icon-button:enabled:hover { background-color: var(--hover); color: var(--text); }
+  .text-button:enabled:hover, a.text-button:hover { text-decoration: underline; text-underline-offset: 3px; }
+}
+:is(.button, .icon-button, .text-button, .wish-pill, .hub-search-trigger, .hub-round-button, .hub-more-trigger, .hub-rail-toggle, .unified-search-filters button):enabled:active {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, currentColor 36%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.button, .icon-button, .text-button, .wish-pill, .hub-search-trigger, .hub-round-button, .hub-more-trigger, .hub-rail-toggle, .unified-search-filters button):enabled:active,
+  a:is(.button, .icon-button, .text-button):active { scale: .97; }
+  .main-content { animation: hub-page-in .18s ease-out; }
+  .hub-placeholders { animation: hub-breathe 1.6s .25s ease-in-out 3; }
+  @keyframes hub-page-in { from { opacity: .64; } }
+  @keyframes hub-breathe { 50% { opacity: .52; } }
+}

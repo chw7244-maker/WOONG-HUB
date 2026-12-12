@@ -1,5 +1,6 @@
 'use client';
 
+import LoadingRows from './loading-rows';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {Gamepad2, Link2, Plus, RefreshCw} from 'lucide-react';
 import {emptyGame, playTime} from '@/lib/games';
@@ -114,6 +115,7 @@ export default function XboxHistory({history,entries,onEdit,onSave}:{
           {snapshot && <small className="muted">최근 조회 {checkedAtFormat.format(new Date(snapshot.checkedAt))}</small>}
           {!!snapshot?.games.length && <GameViewToggle view={view} onChange={setView} label="Xbox 보기 방식"/>}
         </div>
+        {loading && !snapshot && <LoadingRows label="Xbox 기록을 불러오고 있어요." artwork />}
         {error && <p className="form-error" role="alert">{error}{snapshot && ' 아래에는 마지막으로 저장한 기록이 표시돼요.'}</p>}
         {snapshot && <>
           {(snapshot.historyIncomplete || snapshot.limited) &&

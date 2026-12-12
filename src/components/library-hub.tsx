@@ -4,9 +4,8 @@ import {ArrowUpRight,Check,Pencil,Pin,PinOff,Trash2} from 'lucide-react';
 import {safeUrl,todayKST,type Entry} from '@/lib/store';
 import {captureEntry,captureLabel,convertEntry,detectCapture,dueLabel,dueThisWeek,sortTodos} from '@/lib/capture';
 
-type Filter='all'|'note'|'todo'|'bookmark';
-const filterLabels:Record<Filter,string>={all:'전체',note:'메모',todo:'할 일',bookmark:'북마크'};
-const kindLabel={note:'메모',todo:'할 일',bookmark:'북마크'} as const;
+import RecordFilters, {filterLabels, type RecordFilter as Filter} from './record-filters';
+const kindLabel: Omit<typeof filterLabels, 'all'> = filterLabels;
 const shortDate=(iso:string)=>{const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul'}).format(new Date(iso));return `${Number(day.slice(5,7))}. ${Number(day.slice(8,10))}.`;};
 const domainOf=(url:string)=>{try{return new URL(url).hostname.replace(/^www\./,'');}catch{return url;}};
 
@@ -55,13 +54,13 @@ export default function LibraryHub({entries,today,pinnedId,onPin,onAdd,onChange,
         {last&&!text?<div className="library-capture-last"><span>방금 {kindLabel[last.kind as keyof typeof kindLabel]}로 저장했어요 · 바꾸기</span>{(['note','todo','bookmark'] as const).filter(k=>k!==last.kind&&(k!=='bookmark'||!!last.url)).map(k=><button key={k} type="button" onClick={()=>convert(k)}>{kindLabel[k]}로</button>)}</div>
         :<p className="library-capture-hint">링크는 북마크, ‘내일’·‘금요일’·‘12. 1.’ 같은 날짜가 있으면 할 일, 나머지는 메모예요. Ctrl+Enter로 저장하고, 저장 뒤 종류를 바꿀 수 있어요.</p>}
       </section>
-      <nav className="library-filters" aria-label="기록 종류">{(Object.keys(filterLabels) as Filter[]).map(f=><button key={f} type="button" aria-pressed={filter===f} onClick={()=>setFilter(f)}><span>{filterLabels[f]}</span><span>{counts[f]}</span></button>)}</nav>
-      {tags.length>0&&<div className="library-tags" role="group" aria-label="분류">{tags.map(t=><button key={t} type="button" aria-pressed={tag===t} onClick={()=>setTag(tag===t?'':t)}>#{t}</button>)}</div>}
+      <RecordFilters scope="library" type={filter} counts={counts} options={tags} selected={tag || null}
+        onType={setFilter} onSelect={value=>setTag(value ?? '')} onReset={()=>{setFilter('all');setTag('');}}/>
     </aside>
 
     <section className="library-main" aria-label="기록 목록">
       {empty&&<div className="library-empty"><h2>아직 기록이 없어요</h2><p>입력란에 생각, 할 일, 링크를 적어 보세요.</p></div>}
-      {tag&&<div className="active-scope"><span>#{tag} · {counts[filter]}개</span><button type="button" onClick={()=>setTag('')}>분류 해제</button></div>}
+      {!empty && <h2 className="record-total">내 기록 <span role="status">{counts[filter]}개</span></h2>}
       {show('todo')&&shownTodos.length>0&&<div className="library-todos">
         <div className="library-card-heading"><h2>할 일</h2><span>{openTodos.length}개 남음</span></div>
         {openTodos.map(todo=><TodoRow key={todo.id} todo={todo} today={today} onToggle={onToggle} onOpen={onOpen}/>)}
@@ -78,7 +77,7 @@ export default function LibraryHub({entries,today,pinnedId,onPin,onAdd,onChange,
           :<button type="button" className="library-bookmark-link" onClick={()=>onOpen(mark)}><span className="library-bookmark-initial" aria-hidden="true">{mark.title.slice(0,1)}</span><span><strong>{mark.title}</strong><small>링크 없음</small></span></button>}
         <button type="button" className="icon-button" aria-label={`${mark.title} 수정`} onClick={()=>onOpen(mark)}><Pencil size={15}/></button>
       </article>;})}</div>}
-      {!empty&&!counts[filter]&&<p className="library-muted">{tag?'선택한 분류에 맞는 기록이 없어요.':filterLabels[filter]+' 기록이 없어요.'}</p>}
+      {!empty&&!counts[filter]&&<p className="library-muted">{tag?'선택한 태그에 맞는 기록이 없어요.':filterLabels[filter]+' 기록이 없어요.'}</p>}
     </section>
 
     <aside className="library-aside">

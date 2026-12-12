@@ -1,13 +1,14 @@
 'use client';
 
+import RecordFilters from './record-filters';
 import { useState } from 'react';
-import { ArrowUpRight, Bookmark, BriefcaseBusiness, Circle, CircleCheck, FileText, Link2, Pencil, Plus } from 'lucide-react';
+import { ArrowUpRight, Bookmark, BriefcaseBusiness, Circle, CircleCheck, FileText, Link2, Pencil, Plus, Search } from 'lucide-react';
 import { sortTodos } from '@/lib/capture';
-import { safeUrl, workTypes, type Entry, type WorkType } from '@/lib/store';
+import { safeUrl, type Entry, type WorkType } from '@/lib/store';
 import { workCategories, workLabels, workRecordDate, workType, type WorkView } from '@/lib/work-records';
 
 const narrowView = '(max-width: 860px)';
-const filters = ['all', ...workTypes] as const;
+
 
 export function WorkRecordIcon({ type, done = false }: { type: WorkType; done?: boolean }) {
   const Icon = type === 'todo' ? done ? CircleCheck : Circle : type === 'bookmark' ? Bookmark : FileText;
@@ -22,7 +23,6 @@ export default function WorkHub({ entries, view, storeUrl, onViewChange, onAdd, 
   const [query, setQuery] = useState('');
   const term = query.trim().toLocaleLowerCase('ko');
   const activeCategory = view.category;
-  const constrained = Boolean(term) || activeCategory !== null || view.type !== 'all';
   function clearFilters() {
     setQuery('');
     onViewChange({ ...view, type: 'all', category: null });
@@ -51,33 +51,18 @@ export default function WorkHub({ entries, view, storeUrl, onViewChange, onAdd, 
     </header>
 
     <div className="work-layout">
+      <div className="work-find">
+        <Search size={16} aria-hidden="true"/>
+        <input type="search" value={query} aria-label="업무 기록 검색" placeholder="제목, 내용, 분류, 링크 검색"
+          onChange={event=>setQuery(event.target.value)} onKeyDown={event=>{if(event.key==='Escape')setQuery('');}}/>
+      </div>
       <aside className="work-filters" aria-label="업무 기록 필터">
-        <div className="work-filter-group">
-          <h2>기록 종류</h2>
-          <div className="work-types" role="group" aria-label="기록 종류">
-            {filters.map(type => <button key={type} type="button" aria-pressed={view.type === type}
-              onClick={() => onViewChange({ ...view, type })}>
-              <span>{type === 'all' ? '전체' : workLabels[type]}</span>
-              <span className="work-filter-count">{counts[type]}</span>
-            </button>)}
-          </div>
-        </div>
-        <div className="work-filter-group">
-          <h2>분류</h2>
-          <div className="work-categories" role="group" aria-label="업무 분류">
-            <button type="button" aria-pressed={activeCategory === null} onClick={() => onViewChange({ ...view, category: null })}>전체</button>
-            {categories.map(category => <button key={category} type="button" aria-pressed={category === activeCategory}
-              onClick={() => onViewChange({ ...view, category })}>{categoryLabel(category)}</button>)}
-          </div>
-        </div>
+        <RecordFilters scope="work" type={view.type} counts={counts} options={categories}
+          selected={activeCategory} searching={!!query}
+          onType={type => onViewChange({...view, type})}
+          onSelect={category => onViewChange({...view, category})} onReset={clearFilters}/>
       </aside>
-
       <section className="work-records" aria-labelledby="work-records-heading">
-        {(entries.length > 0 || constrained) && <div className="work-find">
-          <input type="search" value={query} aria-label="업무 기록 검색" placeholder="제목, 내용, 분류, 링크 검색"
-            onChange={event=>setQuery(event.target.value)} onKeyDown={event=>{if(event.key==='Escape')setQuery('');}}/>
-          {constrained && <button type="button" onClick={clearFilters}>전체 보기</button>}
-        </div>}
         <header className="work-records-heading">
           <h2 id="work-records-heading">{activeCategory === null ? '업무 기록' : categoryLabel(activeCategory) + ' 기록'}</h2>
           <span role="status">{records.length}개</span>

@@ -17,6 +17,7 @@ const spotifyFeatures: { id: SpotifyFeature; label: string }[] = [
   { id: 'manage', label: '플레이리스트 편집' },
 ];
 
+const clock = new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', hour:'2-digit', minute:'2-digit', hourCycle:'h23'});
 const kst = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'Asia/Seoul',
   year: 'numeric',
@@ -30,7 +31,9 @@ const kst = new Intl.DateTimeFormat('ko-KR', {
 function StatusBadge({loading, error, label, healthy}: {
   loading: boolean; error: string; label: string; healthy: boolean;
 }) {
-  return <span role="status" className={healthy && !loading && !error ? 'badge blue' : 'badge'}>
+  const attention = ['준비 중','조회 실패','키 등록 필요','기간 밖','일부 조회됨'].includes(label);
+  const tone = loading ? 'normal' : error || attention ? 'attention' : healthy ? 'connected' : 'normal';
+  return <span role="status" className="connection-status" data-tone={tone}>
     {loading ? '확인 중' : error ? '확인 실패' : label}
   </span>;
 }
@@ -49,11 +52,11 @@ function XboxConnection({ready}: {ready: boolean}) {
         {snapshot.games.length}개 · 마지막 조회 {kst.format(new Date(snapshot.checkedAt))} KST
       </p>}
       {partial && !error && <p className="muted">일부 게임이나 플레이 시간이 누락될 수 있어요.</p>}
-      {!snapshot && !loading && !error && <p className="muted">Xbox에서 게임 이력을 불러오면 여기에 마지막 조회 시각이 표시됩니다.</p>}
+      {!snapshot && !loading && !error && <p className="muted">게임 이력을 불러오면 마지막 조회 시각을 표시해요.</p>}
       {error && <p className="form-error" role="alert">{error}{snapshot && ' 마지막 조회 결과를 표시합니다.'}</p>}
       <div className="connection-actions">
-        <Link className="text-button blue" href="/games/xbox/">{snapshot?'Xbox 이력 보기':'Xbox 조회 화면 열기'}<ArrowRight size={14}/></Link>
-        {error && <button type="button" className="text-button muted" disabled={loading} onClick={()=>void reload()}>다시 확인<RefreshCw size={14}/></button>}
+        <Link className="text-button blue" href="/games/xbox/">{snapshot?'Xbox 이력 보기':'게임 이력 조회하기'}<ArrowRight size={14}/></Link>
+        {error && <button type="button" className="text-button muted" disabled={loading} onClick={()=>void reload()}>다시 시도<RefreshCw size={14}/></button>}
       </div>
     </article>
   );
@@ -70,9 +73,9 @@ function SpotifyConnection() {
       <div className="connection-title">
         <h3><Music2 size={17} aria-hidden="true" />Spotify</h3>
         <StatusBadge loading={loading} error={error} healthy={connected}
-          label={!status?.configured?'설정 필요':connected?'연결됨':'연결 전'} />
+          label={!status?.configured?'준비 중':connected?'연결됨':'연결 전'} />
       </div>
-      {checkedAt && <p className="connection-last-read muted">상태 확인 {kst.format(checkedAt)} KST</p>}
+      {checkedAt && connected && <p className="connection-last-read muted">최근 상태 확인 · {kst.format(checkedAt)} KST</p>}
       {connected && <>
         {status?.account?.displayName && <p className="connection-account">{status.account.displayName}</p>}
         <details className="connection-detail">
@@ -86,17 +89,19 @@ function SpotifyConnection() {
         </details>
       </>}
       {!loading && !error && !connected && <p className="muted">
-        {status?.configured ? 'Spotify 계정을 연결하면 재생과 라이브러리 권한을 설정할 수 있어요.' : spotifyMessage(status?.configurationError || 'spotify_not_configured')}
+        {status?.configured ? 'Spotify 계정을 연결하면 재생과 라이브러리 권한을 설정할 수 있어요.' : status?.configurationError && status.configurationError !== 'spotify_not_configured' ? spotifyMessage(status.configurationError) : '서비스 설정이 끝나면 계정을 연결할 수 있어요.'}
       </p>}
       {error && <p className="form-error" role="alert">{error}{status && ' 마지막으로 확인한 상태를 표시합니다.'}</p>}
       <div className="connection-actions">
-        {status?.configured&&!connected?<button type="button" className="text-button blue" disabled={busy||loading} onClick={()=>void connect()}>
-          {busy?'승인 준비 중':'Spotify 연결'}<ArrowRight size={14}/>
-        </button>:<Link className="text-button blue" href="/music/spotify/">{status && !status.configured?'Spotify 설정 열기':'Spotify 관리'}<ArrowRight size={14}/></Link>}
-        {error && <button className="text-button muted" disabled={loading||busy} type="button" onClick={async()=>{
+        {status?.configured && !connected && !error && <button type="button" className="text-button blue" disabled={busy||loading} onClick={()=>void connect()}>
+          {busy?'승인 준비 중':'Spotify 연결하기'}<ArrowRight size={14}/>
+        </button>}
+        {connected && <Link className="text-button blue" href="/music/spotify/">Spotify 계정 관리<ArrowRight size={14}/></Link>}
+        {(error || !status?.configured) && <button className="text-button blue" disabled={loading||busy} type="button" onClick={async()=>{
           setRetrying(true);
           try { await refresh(); } finally { setRetrying(false); }
-        }}>다시 확인<RefreshCw size={14}/></button>}
+        }}>{error?'다시 시도':'상태 다시 확인'}<RefreshCw size={14}/></button>}
+        {checkedAt && !connected && <small className="muted">확인 <time dateTime={new Date(checkedAt).toISOString()} title={kst.format(checkedAt)}>{clock.format(checkedAt)} KST</time></small>}
       </div>
     </article>
   );
@@ -134,7 +139,7 @@ function SteamConnection({ ready }: { ready: boolean }) {
       <div className="connection-title">
         <h3><Gamepad2 size={17} aria-hidden="true" />Steam</h3>
         <StatusBadge loading={loading} error={error} healthy={!!account && !!status?.hasKey && !!status.configured && !lookupError}
-          label={!status?.configured?'설정 필요':!account?'연결 전':!status.hasKey?'키 등록 필요':lookupError?'조회 실패':'연결됨'} />
+          label={!status?.configured?'준비 중':!account?'연결 전':!status.hasKey?'키 등록 필요':lookupError?'조회 실패':'연결됨'} />
       </div>
       {status && account && <>
         <p className="connection-account">{account.name} <small>· 선택 계정</small></p>
@@ -147,18 +152,21 @@ function SteamConnection({ ready }: { ready: boolean }) {
           </dl>
         </details>
       </>}
-      {!loading && !error && !account && <p className="muted">
-        {status?.configured ? 'Steam 계정을 연결하면 보유 게임과 플레이 시간을 확인할 수 있어요.' : steamMessage('steam_not_configured')}
-      </p>}
+      {!loading && !error && status && (!status.configured || !account || !status.hasKey) &&
+        <p className="muted">{!status.configured ? '서비스 설정이 끝나면 보유 게임을 불러올 수 있어요.'
+          : !account ? 'Steam 계정을 연결하면 보유 게임을 확인할 수 있어요.'
+          : '보유 게임을 조회하려면 Steam API 키를 등록해 주세요.'}</p>}
       {!error && lookupError && <p className="form-error">{steamMessage(lookupError)}{(account?.ownedAt || account?.recentAt) && ' 조회 시각은 마지막 성공 기준입니다.'}</p>}
       {error && <p className="form-error" role="alert">{error}{status ? ' 마지막으로 확인한 상태를 표시합니다.' : ''}</p>}
       <div className="connection-actions">
-        <Link className="text-button blue" href="/games/steam/">{status && !status.configured?'Steam 설정 열기':status && !account?'Steam 연결하기':lookupError?'Steam 조회 화면 열기':'Steam 계정 관리'}<ArrowRight size={14} /></Link>
-        {error && <button className="text-button muted" type="button" onClick={() => {
+        {status?.configured && <Link className="text-button blue" href="/games/steam/">
+          {!account?'Steam 연결하기':!status.hasKey?'API 키 등록하기':lookupError?'Steam 조회 화면 열기':'Steam 계정 관리'}<ArrowRight size={14} />
+        </Link>}
+        {(error || !status?.configured) && <button className="text-button blue" disabled={loading} type="button" onClick={() => {
           setLoading(true);
           setError('');
           setAttempt((value) => value + 1);
-        }}>다시 확인<RefreshCw size={14} /></button>}
+        }}>{error?'다시 시도':'상태 다시 확인'}<RefreshCw size={14} /></button>}
       </div>
     </article>
   );
@@ -193,11 +201,11 @@ function CalendarConnection({ calendar, hidden, today }: {
         </dl>
         {outside && <p className="calendar-range-warning">오늘은 반영 기간 밖입니다.</p>}
       </>}
-      <p className="muted">새 일정은 이 채팅에서 ‘캘린더 일정 다시 반영해줘’라고 요청하면 반영됩니다.</p>
+      <p className="muted">새 일정은 채팅에서 ‘캘린더 일정 다시 반영해줘’라고 요청해 주세요.</p>
       {calendar.error && <p className="form-error" role="alert">{calendar.error}</p>}
       <div className="connection-actions">
-        <Link className="text-button blue" href="/calendar/#calendar-sources" scroll={false}>캘린더 표시 설정<ArrowRight size={14} /></Link>
-        {calendar.error && <button type="button" className="text-button muted" disabled={calendar.loading} onClick={calendar.reload}>다시 확인<RefreshCw size={14} /></button>}
+        <Link className="text-button blue" href="/calendar/#calendar-sources" scroll={false}>표시할 캘린더 선택<ArrowRight size={14} /></Link>
+        {calendar.error && <button type="button" className="text-button muted" disabled={calendar.loading} onClick={calendar.reload}>다시 시도<RefreshCw size={14} /></button>}
       </div>
     </article>
   );

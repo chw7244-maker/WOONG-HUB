@@ -5,7 +5,6 @@
 .app-shell .main-content :is(
   .page-heading.section-heading h1,
   .page-heading.section-heading > div > p,
-  .work-heading h1,
   .today-date h1,
   .webtoon-library-heading > h1
 ) {

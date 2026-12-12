@@ -1,0 +1,60 @@
+.record-filters { container-type: inline-size; min-width: 0; }
+.record-filters h2 { font-size: 13px; font-weight: 700; color: var(--text); }
+.record-filter-title, .record-filters > h2 {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.record-filter-title button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+.record-kinds, .record-options { display: flex; flex-wrap: wrap; gap: 6px; }
+.record-filters :is(.record-kinds, .record-options) button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 13px;
+  padding: 6px 9px;
+  min-width: 44px;
+  max-width: 100%;
+  min-height: 44px;
+  border-radius: 24px;
+  transition: background-color .15s, color .15s;
+}
+.record-filters button svg { stroke-width: 2.6; flex-shrink: 0; }
+.record-options span { overflow-wrap: anywhere; }
+.record-kinds button { flex: 1 0 auto; white-space: nowrap; }
+.record-kinds small, .record-total span { font-size: 12px; font-variant-numeric: tabular-nums; }
+.record-total { font-size: 16px; }
+.record-total span { color: var(--muted); font-weight: 500; }
+.record-filters :is(.record-kinds,.record-options) button:hover { background: var(--hover); }
+.record-filters :is(.record-kinds,.record-options) button[aria-pressed=true] {
+  background: var(--accent-strong);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+@container (max-width: 345px) {
+  .record-filters .record-kinds button { padding-inline: 5px; gap: 3px; font-size: 12px; }
+}
+@container (max-width: 265px) {
+  .record-kinds { flex-direction: column; }
+  .record-filters .record-kinds button { justify-content: flex-start; padding-inline: 12px; font-size: 13px; }
+  .record-kinds small { margin-inline-start: auto; }
+}
+@media (max-width: 860px) {
+  .work-hub .work-heading h1 { font-size: 20px; }
+  .work-layout { row-gap: 8px; }
+  .work-filters { padding-bottom: 8px; }
+  .record-options button { flex: 1 0 auto; }
+  .record-options:has(button:nth-child(6)) button { flex: 0 1 auto; }
+}

@@ -81,15 +81,16 @@ export default function SteamAccount({entries,onEdit,onSave}:{entries:Entry[];on
       <summary><KeyRound size={15} aria-hidden="true"/>Steam 계정·API 키 관리<ChevronDown size={16} className="section-chevron" aria-hidden="true"/></summary>
       <div id="steam-account" className="steam-disclosure-body">
         <div className="steam-account-actions">
-          <button type="button" className="steam-sign-in" disabled={busy} onClick={()=>void connect()} aria-label="Steam 로그인으로 계정 연결">
+          {status?.configured && <button type="button" className="steam-sign-in" disabled={busy} onClick={()=>void connect()} aria-label="Steam 로그인으로 계정 연결">
             <img src="/steam-sign-in.png" alt="Sign in through Steam" width="180" height="35"/>
-          </button>
+          </button>}
           <button type="button" className="text-button muted" aria-label="Steam 연결 상태 새로고침" onClick={()=>void refresh()}>
             <RefreshCw size={14} aria-hidden="true"/>연결 상태 확인
           </button>
           {hasAccounts&&<span className="badge blue"><ShieldCheck size={12} aria-hidden="true"/>{status?.accounts.length}개 계정 연결됨</span>}
         </div>
-        {status&&!hasAccounts&&<p className="steam-feedback">Steam 로그인으로 계정을 연결하면 보유 게임과 플레이 시간을 볼 수 있어요.</p>}
+        {status && !status.configured && <p className="steam-feedback">Steam 서비스 준비 중입니다. 설정이 끝나면 계정을 연결할 수 있어요.</p>}
+        {status?.configured&&!hasAccounts&&<p className="steam-feedback">Steam 로그인으로 계정을 연결하면 보유 게임과 플레이 시간을 볼 수 있어요.</p>}
         {account&&<div className="steam-profile">
           {account.avatarUrl&&<img src={account.avatarUrl} alt="" referrerPolicy="no-referrer"/>}
           <div><strong>{account.name}</strong><small>{account.steamId}</small></div>

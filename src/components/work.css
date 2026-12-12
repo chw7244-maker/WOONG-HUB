@@ -9,31 +9,14 @@
 .work-layout {
   display: grid;
   grid-template-columns: clamp(142px, 14vw, 194px) minmax(0, 1fr) minmax(222px, 26%);
-  grid-template-areas: "filters records preview" "tools records preview";
-  grid-template-rows: auto 1fr;
+  grid-template-areas: "filters find preview" "filters records preview" "tools records preview";
+  grid-template-rows: auto auto 1fr;
   gap: 16px 22px;
   min-height: 410px;
 }
 .work-filters { grid-area: filters; display: grid; align-content: start; gap: 16px; min-width: 0; }
-.work-filter-group { display: grid; gap: 9px; }
-.work-filter-group + .work-filter-group, .work-tools { border-top: 1px solid var(--border); padding-top: 15px; }
-.work-filter-group h2, .work-tools h2, .work-preview-heading h2 { font-size: 13px; color: var(--muted); }
-.work-types { display: grid; gap: 2px; }
-.work-types button {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  color: var(--muted); padding: 0 11px; min-height: 38px; border-radius: 9px;
-  text-align: start; font-size: 14px; font-weight: 550;
-}
-.work-filter-count { font-family: var(--display); font-variant-numeric: tabular-nums; }
-.work-categories { display: flex; flex-wrap: wrap; gap: 6px; }
-.work-categories button {
-  color: var(--muted); background: var(--panel); padding: 4px 10px; min-height: 32px;
-  border-radius: 999px; font-size: 13px; overflow-wrap: anywhere; text-align: start;
-}
-.work-hub :is(.work-types, .work-categories) button:hover { background: var(--hover); color: var(--text); }
-.work-hub :is(.work-types, .work-categories) button[aria-pressed=true] {
-  color: var(--accent); background: var(--accent-soft); font-weight: 700;
-}
+.work-tools { border-top: 1px solid var(--border); padding-top: 15px; }
+.work-tools h2, .work-preview-heading h2 { font-size: 13px; color: var(--muted); }
 .work-tools { grid-area: tools; min-width: 0; align-self: start; }
 .work-tools a, .work-preview-link {
   display: flex; align-items: center; gap: 6px; color: var(--accent); width: fit-content;
@@ -208,13 +191,8 @@
 
 @media (max-width: 860px) {
   .work-heading { padding: 4px 0 0; border-bottom: 0; margin-bottom: 10px; }
-  .work-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "filters" "records" "tools"; grid-template-rows: auto auto 1fr; gap: 12px; min-height: 0; }
-  .work-preview, .work-filter-group h2, .work-tools h2 { display: none; }
-  .work-filters { gap: 3px; padding-bottom: 7px; border-bottom: 1px solid var(--border); }
-  .work-filter-group + .work-filter-group { border: 0; padding: 0; }
-  .work-types, .work-categories { display: flex; flex-wrap: wrap; gap: 5px; }
-  .work-types button, .work-categories button { min-width: var(--hub-hit); min-height: var(--hub-hit); font-size: 13px; padding-inline: 9px; border-radius: 999px; background: var(--panel); }
-  .work-types button { gap: 4px; }
+  .work-layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "find" "filters" "records" "tools"; grid-template-rows: auto auto auto 1fr; gap: 12px; min-height: 0; }
+  .work-preview, .work-tools h2 { display: none; }
   .work-records { border: 0; padding-inline-start: 0; }
   .work-record-row[data-selected] { background: transparent; }
   .work-record-row[data-selected] strong { color: var(--text); }
@@ -250,13 +228,17 @@
   .work-editor-actions:not(:has(.work-editor-delete)) { display: none; }
 }
 
-.work-find, .active-scope { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.work-find { grid-area: find; position: relative; display: flex; align-items: center; min-width: 0; }
+.work-find svg { position: absolute; left: 14px; color: var(--muted); pointer-events: none; }
+.work-hub .work-find input { padding-inline-start: 38px; min-height: 46px; }
+@media (min-width: 861px) {
+  .work-find { margin-inline-start: 21px; }
+}
 .work-find input {
   flex: 1; min-width: 0; min-height: var(--hub-hit); font-size: var(--hub-input);
   border-radius: var(--hub-field); border: 0; background: var(--panel-soft); box-shadow: var(--press);
 }
-.work-find button, .active-scope button, .date-jump > button {
+.date-jump > button {
   min-height: var(--hub-hit); padding-inline: 12px; border-radius: var(--hub-pill);
   flex: none; color: var(--accent); background: var(--accent-soft); font-weight: 650;
 }
-.active-scope { justify-content: space-between; color: var(--muted); overflow-wrap: anywhere; }

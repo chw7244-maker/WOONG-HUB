@@ -135,15 +135,24 @@
 .news-hub .journal-section-heading h2 { margin: 0; font-size: 18px; }
 
 .settings-jump { grid-column: 1/-1; display: flex; flex-wrap: wrap; gap: 6px; }
-.settings-jump a { display: inline-flex; min-height: 42px; align-items: center; padding: 0 12px; border-radius: 8px; color: var(--accent); background: var(--panel); }
+.settings-jump a { display: inline-flex; min-height: 44px; align-items: center; padding: 0 12px; border-radius: 8px; color: var(--accent); background: var(--panel); }
 .settings-sections > [id] { scroll-margin-top: 12px; }
 .settings-sections .connection-grid { grid-template-columns: 1fr; gap: 0; }
 .settings-sections .connection-card { padding: 9px 0; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 12px; }
 .settings-sections .connection-card:last-child { border-bottom: 0; }
 .settings-sections .connection-card > * { grid-column: 1; }
-.settings-sections .connection-title { justify-content: flex-start; }
+.settings-sections .connection-title { justify-content: space-between; }
 .settings-sections .connection-title h3 { font-size: 15px; }
-.settings-sections .connection-title .badge { margin-left: 1px; }
+.settings-sections .connection-title .connection-status {
+  border-radius: 999px; padding: 4px 10px; background: var(--accent-soft);
+  color: var(--accent); font-weight: 700;
+}
+.settings-sections .connection-title [data-tone=attention] {
+  background: color-mix(in srgb, var(--warning) 14%, var(--panel)); color: var(--warning);
+}
+.settings-sections .connection-title [data-tone=connected] { color: var(--green); }
+.settings-sections .connection-actions small { margin-inline-start: auto; font-size: 12px; }
+.settings-sections .connection-actions .text-button { font-size: 13px; font-weight: 650; }
 .settings-sections .connection-card .connection-actions { grid-column: 2; grid-row: 1; padding: 0; margin: 0; justify-content: flex-end; }
 .settings-sections .connection-actions :is(a,button) { min-height: 44px; font-size: 12px; }
 .settings-sections .connection-permissions, .settings-sections .connection-details { max-width: 470px; }
@@ -172,6 +181,9 @@
   .section-detail > .dialog-heading .icon-button { min-width: 44px; min-height: 44px; }
   .section-detail > .dialog-footer { position: sticky; bottom: 0; z-index: 2; background: var(--panel); padding-bottom: max(16px,env(safe-area-inset-bottom)); }
   .section-detail > .dialog-footer button { min-height: 44px; }
-  .settings-sections .connection-card { grid-template-columns: 1fr; }
+  .settings-sections .connection-card { grid-template-columns: minmax(0, 1fr); padding: 16px 0 10px; gap: 6px; }
+  .settings-sections .connection-title h3 { font-size: 16px; font-weight: 700; }
+  .settings-sections .connection-card p { font-size: 13px; line-height: 1.65; word-break: keep-all; overflow-wrap: anywhere; }
+  .settings-sections .connection-actions small { min-height: 0; }
   .settings-sections .connection-card .connection-actions { grid-row: auto; grid-column: 1; justify-content: flex-start; }
 }

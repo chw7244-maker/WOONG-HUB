@@ -42,6 +42,7 @@ import '../components/audio-setups.css';
 import '../components/mobile-tidy.css';
 import '../components/wishlist.css';
 import '../components/interaction.css';
+import '../components/record-filters.css';
 import { SyncProvider } from '@/components/sync-provider';
 import { SpotifyProvider } from '@/components/spotify-provider';
 import { SpotifyPlaybackProvider } from '@/components/spotify-playback';

@@ -205,3 +205,14 @@
   .hobby-tabs a { flex: 1 1 auto; justify-content: center; min-height: 44px; padding: 0 6px; font-size: var(--hub-label); }
   .hobby-tabs a svg { display: none; }
 }
+
+.app-shell .main-content .settings-sections:not(:has(:target)) .settings-jump a[href="#connections"],
+.app-shell .main-content .settings-sections:has(#connections:target) .settings-jump a[href="#connections"],
+.app-shell .main-content .settings-sections:has(#appearance:target) .settings-jump a[href="#appearance"],
+.app-shell .main-content .settings-sections:has(#widgets:target) .settings-jump a[href="#widgets"],
+.app-shell .main-content .settings-sections:has(#sync:target) .settings-jump a[href="#sync"] {
+  background: var(--accent-strong); color: var(--on-accent); font-weight: 700;
+}
+@media (max-width: 440px) {
+  .settings-sections .settings-jump a { flex: 1 0 auto; justify-content: center; padding-inline: 6px; font-size: 12px; }
+}

@@ -28,3 +28,13 @@ test('Old backups keep their exact preferences while media widgets default to vi
 test('Media widget preferences merge with other device changes without removing records or existing widget settings',()=>{
   const base={...structuredClone(initial),entries:[record('keep')]},local={...structuredClone(base),preferences:{...base.preferences,mediaWidgets:['steam']}},remote={...structuredClone(base),preferences:{...base.preferences,city:'busan'}};const result=mergeData(base,local,remote).data;assert.equal(result.preferences.city,'busan');assert.deepEqual(result.preferences.mediaWidgets,['steam']);assert.deepEqual(result.preferences.widgets,base.preferences.widgets);assert.deepEqual(result.entries,base.entries);
 });
+
+test('Search scopes all HUB kinds and prioritizes title matches',()=>{
+  const entries=['note','todo','bookmark','event','work','audio','music','games','watch'].map(kind=>record(kind,kind,{title:'공통',detail:'공통 내용'}));
+  for(const entry of entries){
+    assert.deepEqual(searchEntries(entries,'',entry.kind).map(hit=>hit.entry),[entry]);
+    assert.equal(searchEntries(entries,'공통',entry.kind)[0].matchedIn,'제목');
+  }
+  assert.equal(searchEntries(entries,'공통','records').length,entries.length);
+  assert.deepEqual(searchEntries(entries,'공통','steam'),[]);
+});

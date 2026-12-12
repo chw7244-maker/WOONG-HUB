@@ -71,7 +71,7 @@ export function useXboxHistory(enabled:boolean) {
     };
   }, [enabled,load]);
 
-  return {snapshot,loading,error,refresh:()=>load('POST')};
+  return {snapshot,loading,error,reload:()=>load('GET'),refresh:()=>load('POST')};
 }
 
 function xboxGameDraft(game:XboxGame):Entry {

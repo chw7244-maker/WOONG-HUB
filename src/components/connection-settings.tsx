@@ -7,6 +7,7 @@ import { lastCalendarDay } from '@/lib/calendar';
 import type { SteamAccountStatus } from '@/lib/steam-account';
 import type { useCalendarSnapshot } from './calendar-snapshot';
 import { spotifyMessage, useSpotify, type SpotifyFeature } from './spotify-provider';
+import { useXboxHistory } from './xbox-history';
 import { steamFetch, steamMessage } from './steam-account';
 
 const spotifyFeatures: { id: SpotifyFeature; label: string }[] = [
@@ -26,18 +27,52 @@ const kst = new Intl.DateTimeFormat('ko-KR', {
   hourCycle: 'h23',
 });
 
+function StatusBadge({loading, error, label, healthy}: {
+  loading: boolean; error: string; label: string; healthy: boolean;
+}) {
+  return <span role="status" className={healthy && !loading && !error ? 'badge blue' : 'badge'}>
+    {loading ? '확인 중' : error ? '확인 실패' : label}
+  </span>;
+}
+
+function XboxConnection({ready}: {ready: boolean}) {
+  const {snapshot, loading, error, reload} = useXboxHistory(ready);
+  const partial = snapshot && (snapshot.limited || snapshot.historyIncomplete || snapshot.playtimeIncomplete);
+  return (
+    <article className="connection-card">
+      <div className="connection-title">
+        <h3><Gamepad2 size={17} aria-hidden="true"/>Xbox</h3>
+        <StatusBadge loading={loading} error={error} healthy={!!snapshot && !partial}
+          label={!snapshot ? '조회 전' : partial ? '일부 조회됨' : '조회됨'} />
+      </div>
+      {snapshot && <p className="connection-last-read muted">
+        {snapshot.games.length}개 · 마지막 조회 {kst.format(new Date(snapshot.checkedAt))} KST
+      </p>}
+      {partial && !error && <p className="muted">일부 게임이나 플레이 시간이 누락될 수 있어요.</p>}
+      {!snapshot && !loading && !error && <p className="muted">Xbox에서 게임 이력을 불러오면 여기에 마지막 조회 시각이 표시됩니다.</p>}
+      {error && <p className="form-error" role="alert">{error}{snapshot && ' 마지막 조회 결과를 표시합니다.'}</p>}
+      <div className="connection-actions">
+        <Link className="text-button blue" href="/games/xbox/">{snapshot?'Xbox 이력 보기':'Xbox 조회 화면 열기'}<ArrowRight size={14}/></Link>
+        {error && <button type="button" className="text-button muted" disabled={loading} onClick={()=>void reload()}>다시 확인<RefreshCw size={14}/></button>}
+      </div>
+    </article>
+  );
+}
+
 function SpotifyConnection() {
-  const { status, loading, error, busy, connect } = useSpotify();
+  const { status, loading: initial, error, busy, connect, checkedAt, refresh } = useSpotify();
+  const [retrying, setRetrying] = useState(false);
+  const loading = initial || retrying;
   const connected = status?.connected === true;
 
   return (
     <article className="connection-card">
       <div className="connection-title">
         <h3><Music2 size={17} aria-hidden="true" />Spotify</h3>
-        <span className={`badge ${connected && !error ? 'blue' : ''}`}>
-          {loading ? '확인 중' : error ? '상태 확인 필요' : status?.configured ? connected ? '연결됨' : '연결 전' : '설정 필요'}
-        </span>
+        <StatusBadge loading={loading} error={error} healthy={connected}
+          label={!status?.configured?'설정 필요':connected?'연결됨':'연결 전'} />
       </div>
+      {checkedAt && <p className="connection-last-read muted">상태 확인 {kst.format(checkedAt)} KST</p>}
       {connected && <>
         {status?.account?.displayName && <p className="connection-account">{status.account.displayName}</p>}
         <details className="connection-detail">
@@ -53,11 +88,15 @@ function SpotifyConnection() {
       {!loading && !error && !connected && <p className="muted">
         {status?.configured ? 'Spotify 계정을 연결하면 재생과 라이브러리 권한을 설정할 수 있어요.' : spotifyMessage(status?.configurationError || 'spotify_not_configured')}
       </p>}
-      {error && <p className="form-error" role="alert">{error}</p>}
+      {error && <p className="form-error" role="alert">{error}{status && ' 마지막으로 확인한 상태를 표시합니다.'}</p>}
       <div className="connection-actions">
         {status?.configured&&!connected?<button type="button" className="text-button blue" disabled={busy||loading} onClick={()=>void connect()}>
           {busy?'승인 준비 중':'Spotify 연결'}<ArrowRight size={14}/>
-        </button>:<Link className="text-button blue" href="/music/spotify/">Spotify 관리<ArrowRight size={14}/></Link>}
+        </button>:<Link className="text-button blue" href="/music/spotify/">{status && !status.configured?'Spotify 설정 열기':'Spotify 관리'}<ArrowRight size={14}/></Link>}
+        {error && <button className="text-button muted" disabled={loading||busy} type="button" onClick={async()=>{
+          setRetrying(true);
+          try { await refresh(); } finally { setRetrying(false); }
+        }}>다시 확인<RefreshCw size={14}/></button>}
       </div>
     </article>
   );
@@ -94,9 +133,8 @@ function SteamConnection({ ready }: { ready: boolean }) {
     <article className="connection-card">
       <div className="connection-title">
         <h3><Gamepad2 size={17} aria-hidden="true" />Steam</h3>
-        <span className={`badge ${status?.configured && status.hasKey && account && !error ? 'blue' : ''}`}>
-          {loading ? '확인 중' : error ? '상태 확인 필요' : !status?.configured ? '설정 필요' : !account ? '연결 전' : status.hasKey ? '연결됨' : '키 등록 필요'}
-        </span>
+        <StatusBadge loading={loading} error={error} healthy={!!account && !!status?.hasKey && !!status.configured && !lookupError}
+          label={!status?.configured?'설정 필요':!account?'연결 전':!status.hasKey?'키 등록 필요':lookupError?'조회 실패':'연결됨'} />
       </div>
       {status && account && <>
         <p className="connection-account">{account.name} <small>· 선택 계정</small></p>
@@ -112,10 +150,10 @@ function SteamConnection({ ready }: { ready: boolean }) {
       {!loading && !error && !account && <p className="muted">
         {status?.configured ? 'Steam 계정을 연결하면 보유 게임과 플레이 시간을 확인할 수 있어요.' : steamMessage('steam_not_configured')}
       </p>}
-      {lookupError && <p className="form-error">{steamMessage(lookupError)} 위 시각은 마지막 성공 기준입니다.</p>}
+      {!error && lookupError && <p className="form-error">{steamMessage(lookupError)}{(account?.ownedAt || account?.recentAt) && ' 조회 시각은 마지막 성공 기준입니다.'}</p>}
       {error && <p className="form-error" role="alert">{error}{status ? ' 마지막으로 확인한 상태를 표시합니다.' : ''}</p>}
       <div className="connection-actions">
-        <Link className="text-button blue" href="/games/steam/">Steam 계정 관리<ArrowRight size={14} /></Link>
+        <Link className="text-button blue" href="/games/steam/">{status && !status.configured?'Steam 설정 열기':status && !account?'Steam 연결하기':lookupError?'Steam 조회 화면 열기':'Steam 계정 관리'}<ArrowRight size={14} /></Link>
         {error && <button className="text-button muted" type="button" onClick={() => {
           setLoading(true);
           setError('');
@@ -138,9 +176,8 @@ function CalendarConnection({ calendar, hidden, today }: {
     <article className="connection-card">
       <div className="connection-title">
         <h3><CalendarDays size={17} aria-hidden="true" />Notion · Google 캘린더</h3>
-        <span className={`badge ${snapshot && !calendar.error ? 'blue' : ''}`}>
-          {calendar.loading ? '확인 중' : calendar.error ? '조회 오류' : snapshot ? '수동 반영됨' : '반영 전'}
-        </span>
+        <StatusBadge loading={calendar.loading} error={calendar.error} healthy={!!snapshot && !outside}
+          label={outside?'기간 밖':snapshot?'수동 반영됨':'반영 전'} />
       </div>
       {snapshot && <>
         <dl className="connection-details">
@@ -179,6 +216,7 @@ export default function ConnectionSettings({ userId, ready, calendar, hidden, to
       <div className="connection-grid">
         <SpotifyConnection />
         <SteamConnection key={userId ?? ''} ready={ready} />
+        <XboxConnection key={'xbox-'+userId} ready={ready} />
         <CalendarConnection calendar={calendar} hidden={hidden} today={today} />
       </div>
     </section>

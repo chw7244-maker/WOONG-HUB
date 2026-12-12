@@ -161,3 +161,10 @@ a:is(.button, .icon-button, .text-button) {
   @keyframes hub-page-in { from { opacity: .64; } }
   @keyframes hub-breathe { 50% { opacity: .52; } }
 }
+
+.dialog.event-close-confirm { width: min(410px, 100%); }
+.event-close-confirm .dialog-heading h2 { font-size: 18px; word-break: keep-all; }
+.event-close-confirm .dialog-footer .button { min-height: var(--hub-hit); }
+@media (max-width: 360px) {
+  .event-close-confirm .dialog-footer { flex-direction: column; align-items: stretch; }
+}

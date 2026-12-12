@@ -208,7 +208,7 @@ export default function HubNavigation({
   section, hasNotifications, notificationOpen, onSearch, onNotifications, onQuickAdd,
 }: {
   section: string; hasNotifications: boolean; notificationOpen: boolean;
-  onSearch: () => void; onNotifications: () => void;
+  onSearch: (trigger: HTMLButtonElement) => void; onNotifications: () => void;
   onQuickAdd?: () => void;
 }) {
   const [more, setMore] = useState(false);
@@ -226,7 +226,7 @@ export default function HubNavigation({
       <div className="hub-header-inner">
         <Link href="/" className="hub-wordmark" aria-label="WOONG HUB"><span className="hub-brand-mark"><span className="journal-icon journal-brand-icon" aria-hidden="true"/></span><span className="hub-brand-name">WOONG HUB</span></Link>
         <div className="hub-header-actions">
-          <button type="button" className="hub-search-trigger" aria-label="내 공간 검색" onClick={onSearch}><span className="journal-icon journal-search-icon" aria-hidden="true"/><span className="hub-search-label">검색</span><kbd>Ctrl K</kbd></button>
+          <button type="button" className="hub-search-trigger" aria-label="내 공간 검색" onClick={event=>onSearch(event.currentTarget)}><span className="journal-icon journal-search-icon" aria-hidden="true"/><span className="hub-search-label">검색</span><kbd>Ctrl K</kbd></button>
           <button type="button" className="hub-round-button notification-button" aria-label="알림 보기" aria-expanded={notificationOpen} onClick={onNotifications}><Bell size={18}/>{hasNotifications && <i/>}</button>
           {onQuickAdd && <button type="button" className="button primary journal-quick-add" aria-haspopup="dialog" aria-label="추가" onClick={event=>{event.currentTarget.focus({preventScroll:true});onQuickAdd();}}><span className="journal-icon journal-plus-icon" aria-hidden="true"/><span className="journal-quick-add-label">추가</span></button>}
         </div>

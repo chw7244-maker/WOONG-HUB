@@ -34,7 +34,7 @@ function navigate(event: React.KeyboardEvent<HTMLDivElement>) {
   next.focus({preventScroll:true});
   next.scrollIntoView({block:'nearest'});
 }
-export default function UnifiedSearch({entries,query,onQuery,onClose,onEdit}:{entries:Entry[];query:string;onQuery:(value:string)=>void;onClose:()=>void;onEdit:(entry:Entry)=>void}){
+export default function UnifiedSearch({entries,query,onQuery,onClose,onEdit,returnFocus}:{returnFocus:HTMLElement;entries:Entry[];query:string;onQuery:(value:string)=>void;onClose:()=>void;onEdit:(entry:Entry)=>void}){
   const {userId}=useHubSync(),[filter,setFilter]=useState<SearchFilter>('all'),[shown,setShown]=useState(20),[steam,setSteam]=useState<SteamSearchResult|null>(null),[loading,setLoading]=useState(false),[error,setError]=useState(''),[revision,setRevision]=useState(0);
   const [more,setMore]=useState(false),[moreError,setMoreError]=useState(''),generation=useRef(0),moreLock=useRef(false),abortMore=useRef<AbortController|null>(null);
   const results=useRef<HTMLDivElement>(null), input=useRef<HTMLInputElement>(null);
@@ -49,7 +49,7 @@ export default function UnifiedSearch({entries,query,onQuery,onClose,onEdit}:{en
     return()=>{clearTimeout(timer);controller.abort();abortMore.current?.abort();};
   },[q,withSteam,userId,revision]);
   async function nextSteam(){if(!steam?.hasMore||moreLock.current)return;moreLock.current=true;setMore(true);setMoreError('');const version=generation.current,controller=new AbortController();abortMore.current=controller;try{const data=await steamFetch<SteamSearchResult>('search?'+new URLSearchParams({q,offset:String(steam.nextOffset)}),undefined,controller.signal);if(!controller.signal.aborted&&version===generation.current)setSteam(previous=>previous?{...data,items:[...previous.items,...data.items.filter(item=>!previous.items.some(p=>p.steamId===item.steamId&&p.appId===item.appId))]}:data);}catch(e){if(!controller.signal.aborted&&version===generation.current)setMoreError((e as Error).message);}finally{if(version===generation.current){moreLock.current=false;setMore(false);}}}
-  return <Dialog viewportAware onKeyDown={navigate} title="내 공간 통합 검색" onClose={onClose} className="search-dialog unified-search-dialog"><div className="search-field"><Search size={20}/><input ref={input} aria-label="통합 검색어" maxLength={120} autoFocus placeholder="작품, 게임, 앨범, 메모 검색" value={query} onChange={e=>onQuery(e.target.value)}/>{query&&<button className="icon-button" aria-label="검색어 지우기" onClick={()=>{onQuery('');input.current?.focus();}}><X size={15}/></button>}<kbd>ESC</kbd></div>
+  return <Dialog returnFocus={returnFocus} viewportAware onKeyDown={navigate} title="내 공간 통합 검색" onClose={onClose} className="search-dialog unified-search-dialog"><div className="search-field"><Search size={20}/><input ref={input} aria-label="통합 검색어" maxLength={120} autoFocus placeholder="작품, 게임, 앨범, 메모 검색" value={query} onChange={e=>onQuery(e.target.value)}/>{query&&<button className="icon-button" aria-label="검색어 지우기" onClick={()=>{onQuery('');input.current?.focus();}}><X size={15}/></button>}<kbd>ESC</kbd></div>
     <div className="unified-search-filters" role="group" aria-label="검색 범위">
       <button aria-pressed={filter==='all'} onClick={resetScope}>전체</button>
       <button aria-pressed={filter==='records'} onClick={()=>setFilter('records')}>HUB 기록</button>

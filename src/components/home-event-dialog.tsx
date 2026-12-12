@@ -6,6 +6,7 @@ import { eventStartDay, isCalendarDay, type CalendarEvent } from '@/lib/calendar
 import { addCalendarDays, dashboardDay, dashboardWeekStart } from '@/lib/home-dashboard';
 import type { Entry } from '@/lib/store';
 import Dialog from './dialog';
+import {useEventClose} from './use-event-close';
 import { HomeMonthPicker, HomeTimePicker } from './home-event-picker';
 
 const weekday = new Intl.DateTimeFormat('ko-KR', { timeZone: 'UTC', weekday: 'long' });
@@ -23,6 +24,9 @@ export default function HomeEventDialog({ date, events, onClose, onSave }: {
   const [memo, setMemo] = useState('');
   const [error, setError] = useState('');
   const [picker, setPicker] = useState<'day' | 'time'>();
+  const {requestClose, confirmation} = useEventClose(
+    !!(title.trim() || memo.trim()) || day !== date || time !== '09:00', onClose
+  );
   const dayTrigger = useRef<HTMLButtonElement>(null);
   const timeTrigger = useRef<HTMLButtonElement>(null);
   function closePicker() {
@@ -54,9 +58,9 @@ export default function HomeEventDialog({ date, events, onClose, onSave }: {
     <span>{event.allDay ? '종일' : dateTime.format(new Date(event.start))}</span><span>{event.title}</span>
   </li>;
 
-  return <Dialog title="일정 추가" onClose={picker ? closePicker : onClose} focusField={false} viewportAware
+  return <><Dialog title="일정 추가" onClose={picker ? closePicker : requestClose} focusField={false} viewportAware
     backdropClassName="home-popup-backdrop" className="home-popup home-event-popup" header={null}>
-    <button type="button" className="home-popup-close" onClick={onClose} aria-label="창 닫기"><X size={22}/></button>
+    <button type="button" className="home-popup-close" onClick={requestClose} aria-label="창 닫기"><X size={22}/></button>
     <form id={formId} className="home-event-form" onSubmit={submit}>
       <div className="home-event-date">
         <h2>일정 추가</h2>
@@ -106,8 +110,8 @@ export default function HomeEventDialog({ date, events, onClose, onSave }: {
       </div>
     </form>
     <div className="home-popup-actions home-event-actions">
-      <button type="button" className="button secondary" onClick={onClose}>취소</button>
+      <button type="button" className="button secondary" onClick={requestClose}>취소</button>
       <button type="submit" form={formId} className="button primary">일정 저장</button>
     </div>
-  </Dialog>;
+  </Dialog>{confirmation}</>;
 }

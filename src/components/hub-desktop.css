@@ -167,6 +167,8 @@
     border-radius: 50%;
     background: currentColor;
   }
+  /* Closed rail: 취미 always shows as its own icon, the same size as the other menu icons. */
+  .hub-desktop-rail[data-expanded=false] .hub-rail-hobby-root { min-height: 39px; color: inherit; font-weight: 400; }
   .hub-desktop-rail[data-expanded=false] :is(.hub-rail-link, .hub-rail-hobby-root) {
     justify-content: center;
     width: 44px;

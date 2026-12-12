@@ -80,11 +80,11 @@ function DesktopRail({ section }: { section: string }) {
       <nav id="hub-desktop-pages" aria-label="PC 주 메뉴">
         <div className="hub-rail-primary">{desktopPages.map(pageLink)}</div>
         <div className="hub-rail-hobbies">
-          {(expanded || section === 'hobbies') && <Link className="hub-rail-hobby-root" href="/hobbies/" aria-label="취미"
+          <Link className="hub-rail-hobby-root" href="/hobbies/" aria-label="취미" title={expanded ? undefined : '취미'}
             aria-current={section === 'hobbies' ? 'page' : undefined} onClick={() => setExpanded(false)}>
-            <Layers3 size={16} aria-hidden="true"/><span className="hub-rail-label" aria-hidden="true">취미</span>
+            <Layers3 size={expanded ? 16 : 18} aria-hidden="true"/><span className="hub-rail-label" aria-hidden="true">취미</span>
             {expanded && <ChevronDown size={15} aria-hidden="true"/>}
-          </Link>}
+          </Link>
           <div className="hub-rail-hobby-links" role="group" aria-label="취미">{hobbyShortcuts.map(pageLink)}</div>
         </div>
         <div className="hub-rail-utility">{utilityPages.map(pageLink)}</div>

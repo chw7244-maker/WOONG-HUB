@@ -36,7 +36,7 @@
   }
   :root[data-theme='dark'] .app-shell .main-content :is(.audio-hub, .games-hub, .music-hub) .page-actions,
   :root[data-theme='dark'] .app-shell .main-content .news-hub .news-page-heading .news-heading-actions { background: color-mix(in srgb, var(--panel) 60%, transparent); border-color: var(--border); }
-  .app-shell .main-content :is(.audio-hub, .games-hub, .music-hub) .page-actions :is(.page-action-add, .page-action-menu > summary) { width: 42px; height: 42px; }
+  .app-shell .main-content :is(.audio-hub, .games-hub, .music-hub) .page-actions :is(.page-action-add, .page-action-menu > summary) { width: var(--hub-hit); height: var(--hub-hit); }
   .app-shell .main-content :is(.audio-hub, .games-hub, .music-hub) .page-actions .page-action-menu > summary,
   .app-shell .main-content .news-hub .news-page-heading .news-heading-actions .button.secondary { border: 0; background: transparent; box-shadow: none; }
 

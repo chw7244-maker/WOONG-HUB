@@ -168,3 +168,46 @@ a:is(.button, .icon-button, .text-button) {
 @media (max-width: 360px) {
   .event-close-confirm .dialog-footer { flex-direction: column; align-items: stretch; }
 }
+
+@media (max-width: 760px), (pointer: coarse) {
+  .journal-home .home-card-link,
+  .app-shell .main-content .section-filters > summary,
+  .app-shell .main-content .my-games .my-games-filter-trigger,
+  .dialog.home-popup .dialog-footer .button,
+  .steam-account-actions :is(.text-button, .steam-sign-in),
+  .main-content .spotify-back,
+  .spotify-account-heading .icon-button,
+  .app-shell .main-content .game-view-toggle.icon-toggle button,
+  .main-content .game-view-toggle button,
+  .dialog .watch-editor-group .watch-segments button {
+    min-width: var(--hub-hit);
+    min-height: var(--hub-hit);
+  }
+  .steam-account-actions .steam-sign-in { align-items: center; }
+  .dialog .watch-editor-group .watch-segments button { white-space: nowrap; padding-inline: 2px; }
+}
+@media (max-width: 760px) {
+  .watch-popup-local .watch-popup-search-space[data-compact=true] {
+    display: block;
+    padding: 0 10px;
+    border-radius: var(--hub-field);
+  }
+  .watch-popup-search-space[data-compact=true] .watch-popup-preview { display: none; }
+  .watch-popup-search-space[data-compact=true] .work-popup-result-space {
+    height: auto;
+    overflow: visible;
+    padding: 0;
+    overflow-wrap: anywhere;
+  }
+  .watch-popup-form :is(input, .form-error) { scroll-margin-block: 12px; }
+}
+@media (max-width: 379px) {
+  .watch-overview-types { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dialog .watch-editor-group .watch-segments {
+    display: grid;
+    grid-auto-flow: row;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-radius: var(--hub-tile);
+  }
+  .watch-popup-local .watch-popup-form > .entry-form { gap: 12px; padding-block: 10px; }
+}

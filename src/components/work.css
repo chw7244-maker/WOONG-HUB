@@ -213,7 +213,7 @@
   .work-filters { gap: 3px; padding-bottom: 7px; border-bottom: 1px solid var(--border); }
   .work-filter-group + .work-filter-group { border: 0; padding: 0; }
   .work-types, .work-categories { display: flex; flex-wrap: wrap; gap: 5px; }
-  .work-types button, .work-categories button { min-height: 34px; font-size: 13px; padding-inline: 9px; border-radius: 999px; background: var(--panel); }
+  .work-types button, .work-categories button { min-width: var(--hub-hit); min-height: var(--hub-hit); font-size: 13px; padding-inline: 9px; border-radius: 999px; background: var(--panel); }
   .work-types button { gap: 4px; }
   .work-records { border: 0; padding-inline-start: 0; }
   .work-record-row[data-selected] { background: transparent; }

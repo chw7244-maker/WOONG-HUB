@@ -62,6 +62,7 @@ export default function GameLibraryFilter({ values, count, onChange, active, gro
 
   return <>
     <button ref={trigger} type="button" className="my-games-filter-trigger" aria-haspopup="dialog"
+      aria-label={changed ? '게임 필터 및 정렬, 적용 ' + changed + '개' : '게임 필터 및 정렬'}
       aria-expanded={open} aria-controls={id} onClick={show}>
       <span>필터<span className="my-games-filter-long"> · 정렬</span></span>{changed > 0 && <span className="my-games-filter-badge">{changed}</span>}
     </button>

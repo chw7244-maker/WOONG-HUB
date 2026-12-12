@@ -149,7 +149,7 @@
     line-height: 1.5;
   }
   .news-line {
-    grid-template-columns: 6px minmax(0, 1fr) 34px; grid-template-areas: 'dot title mark' 'dot meta more';
+    grid-template-columns: 6px minmax(0, 1fr) var(--hub-hit); grid-template-areas: 'dot title mark' 'dot meta more';
     gap: 2px 10px; min-height: 64px; padding: 8px 2px 8px 10px;
   }
   .news-line-unread { grid-area: dot; align-self: start; margin-top: 9px; }
@@ -157,6 +157,9 @@
   .news-line-title em, .news-line-category, .news-line-source, .news-line-time { display: none; }
   .news-line-meta { grid-area: meta; display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; color: var(--muted); font-size: 12px; white-space: nowrap; }
   .news-line-meta b { color: var(--news-accent); font-weight: 700; }
+  .app-shell:not(.journal-home) .main-content .news-hub .news-line-icon {
+    width: var(--hub-hit); height: var(--hub-hit);
+  }
   .news-bookmark.news-line-icon { grid-area: mark; }
   .news-line-more.news-line-icon { grid-area: more; }
   .news-line + .news-line::before { left: 10px; right: 6px; }

@@ -37,7 +37,7 @@
   .mobile-half-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 12px; }
   .mobile-half { display: flex; flex-direction: column; min-height: 150px; }
   .mobile-half h2 { font-size: 13px; font-weight: 600; color: var(--today-muted); }
-  .mobile-round-add { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--accent-strong); color: var(--on-accent); }
+  .mobile-round-add { display: grid; place-items: center; width: var(--hub-hit); height: var(--hub-hit); border-radius: 50%; background: var(--accent-strong); color: var(--on-accent); }
   .mobile-tasks-body { display: flex; flex: 1; flex-direction: column; justify-content: space-between; gap: 8px; margin-top: 4px; }
   .mobile-tasks-body b { font-size: 34px; line-height: 1.1; }
   .mobile-tasks-body small { color: var(--today-muted); font-size: 12px; }

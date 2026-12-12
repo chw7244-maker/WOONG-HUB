@@ -160,6 +160,10 @@ export function WatchEntryModal({ entry, entries, defaultType = 'webtoon', onClo
   const [manual, setManual] = useState(false);
   const request = useRef<AbortController | null>(null);
   const details = useRef<HTMLDetailsElement>(null);
+  const errorNotice = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (error) errorNotice.current?.scrollIntoView({block: 'nearest'});
+  }, [error]);
   const reading = isReadingType(type);
   const novel = type === 'novel';
   const book = type === 'book';
@@ -532,6 +536,7 @@ export function WatchEntryModal({ entry, entries, defaultType = 'webtoon', onClo
   const naverCoverAction = type === 'webtoon' && <button type="button" className="button secondary"
     disabled={busy || !naverQuery} onClick={() => void searchNaverCover()}>네이버웹툰 공식 표지 찾기</button>;
   const coverImage = reading ? readingCoverHidden ? '' : readingCoverPreview : type === 'anime' && season !== undefined && seasonInfo.posterPath ? watchPosterUrl(seasonInfo.posterPath) : catalogCoverUrl(catalog);
+  const hasPreview = type === 'webtoon' ? Boolean(webtoonCover?.imageUrl) : Boolean(coverImage);
   const selectedCover = type === 'webtoon'
     ? <WebtoonCandidateImage key={webtoonCover?.imageUrl} cover={webtoonCover} saved={Boolean(webtoonCover && old?.webtoonCover?.imageUrl === webtoonCover.imageUrl)}/>
     : <Cover key={coverImage} type={type} title="" image={coverImage}/>;
@@ -609,7 +614,7 @@ export function WatchEntryModal({ entry, entries, defaultType = 'webtoon', onClo
           </div>
         </div>
         {editorDetails}
-        {error && <p role="alert" className="form-error">{error}</p>}
+        {error && <p ref={errorNotice} role="alert" className="form-error">{error}</p>}
         {credits}
       </form>
       <div className="home-popup-actions home-work-actions">
@@ -644,7 +649,7 @@ export function WatchEntryModal({ entry, entries, defaultType = 'webtoon', onClo
           disabled={busy || !title.trim() || searchDisabled} onClick={() => void search()}><Search size={16} aria-hidden="true"/>{busy ? '검색 중' : '검색'}</button>
       </div>}
       {naverCoverAction}
-      {popupStyle ? <section className="watch-popup-search-space" aria-label="검색과 표지">
+      {popupStyle ? <section className="watch-popup-search-space" data-compact={!hasPreview && !count} aria-label="검색과 표지">
         <aside className="watch-popup-preview" aria-label="선택한 표지"><strong>선택한 표지</strong>{selectedCover}</aside>
         <div className="work-popup-result-space">{resultState}{readingResults}{mediaResults}</div>
       </section> : <>
@@ -680,7 +685,7 @@ export function WatchEntryModal({ entry, entries, defaultType = 'webtoon', onClo
       {statusPicker}
       {popupStyle ? <PopupStarRating rating={rating} onChange={setRating}/> : <WatchRating rating={rating} onChange={setRating}/>}
       {editorDetails}
-      {error && <p role="alert" className="form-error">{error}</p>}
+      {error && <p ref={errorNotice} role="alert" className="form-error">{error}</p>}
       {credits}
     </div><div className="dialog-footer"><button type="button" className="button secondary" onClick={onClose}>취소</button><button type="submit" className="button primary">{entry ? '변경사항 저장' : book ? '내 서재에 저장' : '보관함에 저장'}</button></div></form>
   </Dialog>;
